@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { adminLogin, adminLogout, getAdminSession, type AdminSession } from '@workspace/api-client-react';
-import { ArrowLeft, ArrowUpRight, Check, LogOut } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff, LogOut } from 'lucide-react';
 import { PortalShell } from '@/components/portal-shell';
 
 const WRITE_OPTIONS = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' as const };
@@ -30,6 +30,7 @@ export default function AdminPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const expiryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -196,10 +197,16 @@ export default function AdminPage() {
             <p className="admin-lede">Sign in to look after the HABLAR space.</p>
             {notice && <p className="form-status admin-notice" role="status" data-testid="text-admin-notice">{notice}</p>}
             <form className="admin-form" onSubmit={submit} noValidate>
-              <label className="form-label" htmlFor="admin-email">Email address</label>
+              <p className="admin-required-note">Both fields are required.</p>
+              <label className="form-label" htmlFor="admin-email">Email address <span aria-hidden="true">*</span></label>
               <input className="contact-input" id="admin-email" name="email" type="email" autoComplete="username" inputMode="email" required maxLength={254} disabled={submitting} data-testid="input-admin-email" />
-              <label className="form-label" htmlFor="admin-password">Password</label>
-              <input className="contact-input" id="admin-password" name="password" type="password" autoComplete="current-password" required maxLength={1024} disabled={submitting} aria-describedby={error ? 'admin-error' : undefined} data-testid="input-admin-password" />
+              <label className="form-label" htmlFor="admin-password">Password <span aria-hidden="true">*</span></label>
+              <div className="admin-password-field">
+                <input className="contact-input" id="admin-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required maxLength={1024} disabled={submitting} aria-describedby={error ? 'admin-error' : undefined} data-testid="input-admin-password" />
+                <button className="admin-password-toggle" type="button" onClick={() => setShowPassword((shown) => !shown)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-controls="admin-password" disabled={submitting}>
+                  {showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+                </button>
+              </div>
               <button className="button-primary form-submit" type="submit" disabled={submitting} data-testid="button-admin-login">
                 {submitting ? 'Signing you in…' : 'Sign in'}
                 <ArrowUpRight size={17} aria-hidden="true" />

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { adminLogin, adminLogout, getAdminSession, type AdminSession } from '@workspace/api-client-react';
 import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff, LogOut } from 'lucide-react';
 import { PortalShell } from '@/components/portal-shell';
+import { BrandLogo } from '@/components/brand-logo';
 
 const WRITE_OPTIONS = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' as const };
 const READ_OPTIONS = { credentials: 'same-origin' as const };
@@ -183,6 +184,9 @@ export default function AdminPage() {
   return (
     <PortalShell labelledBy="admin-heading" admin>
       <section className="admin-card" aria-busy={phase === 'checking'}>
+        <Link href="/" className="admin-card-logo" aria-label="HABLAR home">
+          <BrandLogo src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`} alt="HABLAR — Your safe space to express" />
+        </Link>
         {phase === 'checking' && (
           <div className="admin-skeleton" role="status" aria-live="polite" data-testid="status-admin-checking">
             <span className="visually-hidden">Checking your session</span>

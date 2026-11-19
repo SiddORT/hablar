@@ -1103,7 +1103,7 @@ html[data-theme="yellow-orange"] {
 
 /* Portal and admin pages: isolated from landing scroll effects. */
 .portal-page { min-height: 100dvh; display: flex; flex-direction: column; background: var(--theme-page); color: var(--theme-text); position: relative; overflow: hidden; }
-.portal-page--admin { background: linear-gradient(to bottom, #fff0df 0%, #fbe0eb 25%, #e1efff 50%, #dff4e9 75%, #eee3fa 100%); }
+.portal-page--admin { background: linear-gradient(to bottom, color-mix(in srgb, #fff0df 80%, black) 0%, color-mix(in srgb, #fbe0eb 80%, black) 25%, color-mix(in srgb, #e1efff 80%, black) 50%, color-mix(in srgb, #dff4e9 80%, black) 75%, color-mix(in srgb, #eee3fa 80%, black) 100%); }
 .portal-page--admin::before { display: none; }
 .portal-page--admin .portal-main { padding-top: 24px; padding-bottom: 16px; }
 .admin-card-logo { display: block; width: 110px; margin: 0 auto 18px; text-decoration: none; }

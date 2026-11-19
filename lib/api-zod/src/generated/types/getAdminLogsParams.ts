@@ -13,4 +13,12 @@ before?: string;
  * @maximum 100
  */
 limit?: number;
+/**
+ * Inclusive session start date in Asia/Kolkata
+ */
+startDate?: Date;
+/**
+ * Inclusive session start date in Asia/Kolkata
+ */
+endDate?: Date;
 };

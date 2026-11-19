@@ -18,7 +18,9 @@ export const getAdminLogsQueryLimitMax = 100;
 
 export const GetAdminLogsQueryParams = zod.object({
   "before": zod.coerce.string().uuid().optional(),
-  "limit": zod.coerce.number().int().min(1).max(getAdminLogsQueryLimitMax).default(getAdminLogsQueryLimitDefault)
+  "limit": zod.coerce.number().int().min(1).max(getAdminLogsQueryLimitMax).default(getAdminLogsQueryLimitDefault),
+  "startDate": zod.date().optional().describe('Inclusive session start date in Asia/Kolkata'),
+  "endDate": zod.date().optional().describe('Inclusive session start date in Asia/Kolkata')
 })
 
 export const GetAdminLogsResponse = zod.object({
@@ -26,6 +28,7 @@ export const GetAdminLogsResponse = zod.object({
   "items": zod.array(zod.object({
   "sessionId": zod.string(),
   "userId": zod.string(),
+  "userName": zod.string(),
   "startTime": zod.string(),
   "lastActivity": zod.string(),
   "idleDeadline": zod.string(),

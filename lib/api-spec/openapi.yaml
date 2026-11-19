@@ -25,6 +25,14 @@ paths:
         - in: query
           name: limit
           schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+        - in: query
+          name: startDate
+          description: Inclusive session start date in Asia/Kolkata
+          schema: {type: string, format: date}
+        - in: query
+          name: endDate
+          description: Inclusive session start date in Asia/Kolkata
+          schema: {type: string, format: date}
       responses:
         "200":
           description: Session history in stable ID order; timestamps are UTC
@@ -156,10 +164,11 @@ components:
             $ref: "#/components/schemas/AdminLog"
     AdminLog:
       type: object
-      required: [sessionId, userId, startTime, lastActivity, idleDeadline, absoluteDeadline, stopTime, stopReason, processedAt, events]
+      required: [sessionId, userId, userName, startTime, lastActivity, idleDeadline, absoluteDeadline, stopTime, stopReason, processedAt, events]
       properties:
         sessionId: {type: string}
         userId: {type: string}
+        userName: {type: string}
         startTime: {type: string}
         lastActivity: {type: string}
         idleDeadline: {type: string}

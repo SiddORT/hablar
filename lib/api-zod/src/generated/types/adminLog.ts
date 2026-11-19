@@ -10,6 +10,7 @@ import type { AdminLogEvent } from './adminLogEvent';
 export interface AdminLog {
   sessionId: string;
   userId: string;
+  userName: string;
   startTime: string;
   lastActivity: string;
   idleDeadline: string;

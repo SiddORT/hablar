@@ -17,6 +17,7 @@ export interface AdminLogEvent {
 export interface AdminLog {
   sessionId: string;
   userId: string;
+  userName: string;
   startTime: string;
   lastActivity: string;
   idleDeadline: string;
@@ -109,5 +110,13 @@ before?: string;
  * @maximum 100
  */
 limit?: number;
+/**
+ * Inclusive session start date in Asia/Kolkata
+ */
+startDate?: string;
+/**
+ * Inclusive session start date in Asia/Kolkata
+ */
+endDate?: string;
 };
 

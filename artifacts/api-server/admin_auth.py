@@ -4,7 +4,9 @@ import ipaddress
 import os
 import secrets
 import uuid
+from datetime import date
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
@@ -204,16 +206,43 @@ async def activity_logs(
     request: Request,
     before: uuid.UUID | None = None,
     limit: int = Query(default=25, ge=1, le=100),
+    startDate: date | None = None,
+    endDate: date | None = None,
 ):
     """Allowlisted session/audit details only; never expose verifiers or tokens."""
     async with request.app.state.db_pool.acquire() as conn, conn.transaction():
         current, _ = await locked_session(conn, request)
         if not current:
             return unauthorized()
-        rows = await conn.fetch(
-            "SELECT * FROM auth_sessions WHERE ($1::uuid IS NULL OR id < $1::uuid) "
-            "ORDER BY id DESC LIMIT $2", before, limit + 1,
-        )
+        if startDate and endDate and startDate > endDate:
+            raise HTTPException(422, "Start date must be on or before end date.")
+        rows = []
+        cursor = before
+        filtered = startDate is not None or endDate is not None
+        batch_size = 100 if filtered else limit + 1
+        # Session dates are encrypted: scan bounded batches and filter BEFORE
+        # pagination, so matching records outside the first page are included.
+        while len(rows) <= limit:
+            batch = await conn.fetch(
+                "SELECT s.*, u.payload AS user_payload, u.key_version AS user_version, "
+                "u.role_id, r.payload AS role_payload, r.key_version AS role_version "
+                "FROM auth_sessions s LEFT JOIN users u ON u.id=s.user_id "
+                "LEFT JOIN roles r ON r.id=u.role_id "
+                "WHERE ($1::uuid IS NULL OR s.id < $1::uuid) "
+                "ORDER BY s.id DESC LIMIT $2", cursor, batch_size,
+            )
+            for row in batch:
+                if filtered:
+                    started = instant(decrypt("auth_sessions", row)["start_time"])
+                    local_date = started.astimezone(ZoneInfo("Asia/Kolkata")).date()
+                    if startDate and local_date < startDate or endDate and local_date > endDate:
+                        continue
+                rows.append(row)
+                if len(rows) > limit:
+                    break
+            if len(batch) < batch_size or not filtered:
+                break
+            cursor = batch[-1]["id"]
         page = rows[:limit]
         events = await conn.fetch(
             "SELECT * FROM auth_audit WHERE session_id = ANY($1::uuid[])",
@@ -231,9 +260,20 @@ async def activity_logs(
     items = []
     for row in page:
         data = decrypt("auth_sessions", row)
+        user_data = decrypt("users", {
+            "id": row["user_id"], "payload": row["user_payload"],
+            "key_version": row["user_version"],
+        }) if row.get("user_payload") is not None else {}
+        role_data = decrypt("roles", {
+            "id": row["role_id"], "payload": row["role_payload"],
+            "key_version": row["role_version"],
+        }) if row.get("role_payload") is not None else {}
+        user_name = (user_data.get("display_name") or user_data.get("name")
+                     or role_data.get("label", "").capitalize() or "Unknown user")
         end = expired(data, now())
         items.append({
             "sessionId": str(row["id"]), "userId": str(row["user_id"]),
+            "userName": user_name,
             "startTime": data["start_time"], "lastActivity": data["last_activity"],
             "idleDeadline": data["idle_deadline"],
             "absoluteDeadline": data["absolute_deadline"],

@@ -1,7 +1,7 @@
 import json
 import unittest
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -68,3 +68,45 @@ class ActivityLogTests(unittest.IsolatedAsyncioTestCase):
             response = await admin_auth.activity_logs(request, None, 25)
         self.assertEqual(json.loads(response.body), {"items": [], "nextCursor": None})
         self.assertEqual(conn.fetch.await_count, 1)
+
+    async def test_date_filter_scans_past_first_batch_and_uses_inclusive_india_dates(self):
+        uid = uuid.uuid4()
+        def row(start):
+            return {
+                "id": uuid.uuid4(), "user_id": uid,
+                "user_payload": b"user", "user_version": 1,
+                "data": {
+                    "start_time": start, "last_activity": start,
+                    "idle_deadline": "2099-01-01T00:00:00+00:00",
+                    "absolute_deadline": "2099-01-02T00:00:00+00:00",
+                    "stop_time": None, "stop_reason": None, "processed_at": None,
+                },
+            }
+        excluded = [row("2026-11-18T18:29:59+00:00") for _ in range(100)]
+        included = row("2026-11-18T18:30:00+00:00")
+        last_second = row("2026-11-19T18:29:59+00:00")
+        tomorrow = row("2026-11-19T18:30:00+00:00")
+        request, conn = self.request()
+        conn.fetch.side_effect = [excluded, [included, last_second, tomorrow], []]
+        def decode(table, entry):
+            return {"name": "Test Admin", "verifier": "never-expose"} if table == "users" else entry["data"]
+        with patch.object(admin_auth, "locked_session", AsyncMock(return_value=({"id": uid}, {}))), \
+             patch.object(admin_auth, "decrypt", side_effect=decode):
+            response = await admin_auth.activity_logs(
+                request, None, 25, date(2026, 11, 19), date(2026, 11, 19))
+        payload = json.loads(response.body)
+        self.assertEqual([v["sessionId"] for v in payload["items"]],
+                         [str(included["id"]), str(last_second["id"])])
+        self.assertEqual(payload["items"][0]["userName"], "Test Admin")
+        self.assertNotIn("never-expose", response.body.decode())
+        self.assertIsNone(payload["nextCursor"])
+        self.assertEqual(conn.fetch.await_count, 3)
+
+    async def test_inverted_dates_rejected(self):
+        request, conn = self.request()
+        with patch.object(admin_auth, "locked_session", AsyncMock(return_value=({"id": uuid.uuid4()}, {}))):
+            with self.assertRaises(admin_auth.HTTPException) as error:
+                await admin_auth.activity_logs(
+                    request, None, 25, date(2026, 11, 20), date(2026, 11, 19))
+        self.assertEqual(error.exception.status_code, 422)
+        conn.fetch.assert_not_awaited()

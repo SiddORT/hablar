@@ -27,6 +27,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from admin_auth import router as auth_router
 from languages import router as languages_router
+from issues import router as issues_router
 from auth_store import provision, reconcile, reconciliation_loop
 
 from email_delivery import (
@@ -351,6 +352,7 @@ app = FastAPI(
 app.state.limiter = limiter
 app.include_router(auth_router)
 app.include_router(languages_router)
+app.include_router(issues_router)
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 
@@ -380,7 +382,9 @@ async def validation_error_handler(
     # Do not echo Pydantic's `input` field: it can contain contact information.
     return JSONResponse(
         status_code=422,
-        content={"detail": "Enter a language name of 1–100 characters and a valid status, page, and page size."
+        content={"detail": "Enter an issue name of 1–100 characters, a description of 1–2000 characters, and valid filters."
+                 if _request.url.path.startswith("/api/auth/issues")
+                 else "Enter a language name of 1–100 characters and a valid status, page, and page size."
                  if _request.url.path.startswith("/api/auth/languages")
                  else "Check your email and password." if _request.url.path.startswith("/api/auth/")
                  else "Check your contact details and required consent."},

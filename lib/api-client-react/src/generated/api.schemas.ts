@@ -5,6 +5,55 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface IssueInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  description: string;
+}
+
+export type IssueStatusInputStatus = typeof IssueStatusInputStatus[keyof typeof IssueStatusInputStatus];
+
+
+export const IssueStatusInputStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
+} as const;
+
+export interface IssueStatusInput {
+  status: IssueStatusInputStatus;
+}
+
+export type IssueStatus = typeof IssueStatus[keyof typeof IssueStatus];
+
+
+export const IssueStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
+} as const;
+
+export interface Issue {
+  id: string;
+  name: string;
+  description: string;
+  status: IssueStatus;
+  createdAt: string;
+}
+
+export interface IssuePage {
+  items: Issue[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 export interface LanguageInput {
   /**
      * Trimmed display name; case-insensitively unique
@@ -145,6 +194,32 @@ export type AuthIntentParameter = typeof AuthIntentParameter[keyof typeof AuthIn
 
 export const AuthIntentParameter = {
   admin: 'admin',
+} as const;
+
+export type GetIssuesParams = {
+/**
+ * @minimum 1
+ * @maximum 1000000
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+status?: GetIssuesStatus;
+/**
+ * @maxLength 200
+ */
+search?: string;
+};
+
+export type GetIssuesStatus = typeof GetIssuesStatus[keyof typeof GetIssuesStatus];
+
+
+export const GetIssuesStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
 } as const;
 
 export type GetLanguagesParams = {

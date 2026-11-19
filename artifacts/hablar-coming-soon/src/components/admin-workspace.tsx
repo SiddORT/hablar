@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { getAdminLogs, type AdminLog } from '@workspace/api-client-react';
-import { ChevronDown, ChevronLeft, ChevronRight, Database, Filter, History, Languages, ListTree, LogOut, Menu, RefreshCw, UserRound, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Database, Filter, History, Languages, ListTree, LogOut, Menu, RefreshCw, UserRound, X } from 'lucide-react';
 import { LanguageMaster } from '@/components/language-master';
+import { IssueMaster } from '@/components/issue-master';
 import { BrandLogo } from '@/components/brand-logo';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import './admin-workspace.css';
@@ -373,6 +374,13 @@ function Sidebar({ open, onClose, path }: { open: boolean; onClose: () => void; 
                   <Languages size={15} aria-hidden="true" /> Language Master
                 </Link>
               </li>
+              <li>
+                <Link href="/admin/masters/issues" onClick={onClose}
+                  className={`aw-side-link${path === '/admin/masters/issues' ? ' is-active' : ''}`}
+                  aria-current={path === '/admin/masters/issues' ? 'page' : undefined} data-testid="link-nav-issues">
+                  <ClipboardList size={15} aria-hidden="true" /> Issue Master
+                </Link>
+              </li>
             </ul>
           </li>
           <li>
@@ -393,6 +401,7 @@ export function AdminWorkspace({ onLogout, loggingOut, error, onAuthLost }: Prop
   const path = location.replace(/\/$/, '');
   const isLogs = path === '/admin/activity-logs';
   const isLanguages = path === '/admin/masters/languages';
+  const isIssues = path === '/admin/masters/issues';
   const [sideOpen, setSideOpen] = useState(false);
   useEffect(() => { setSideOpen(false); }, [path]);
   return (
@@ -417,10 +426,11 @@ export function AdminWorkspace({ onLogout, loggingOut, error, onAuthLost }: Prop
       </header>
       <div className="aw-body">
         <Sidebar open={sideOpen} onClose={() => setSideOpen(false)} path={path} />
-        <main className={`aw-main${isLogs || isLanguages ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
+        <main className={`aw-main${isLogs || isLanguages || isIssues ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
           {error && <p className="form-status form-status--error aw-error" role="alert">{error}</p>}
           {isLogs ? <ActivityLogs onAuthLost={onAuthLost} />
             : isLanguages ? <LanguageMaster onAuthLost={onAuthLost} />
+            : isIssues ? <IssueMaster onAuthLost={onAuthLost} />
             : <h1 className="visually-hidden" id="admin-heading">HABLAR admin</h1>}
         </main>
       </div>

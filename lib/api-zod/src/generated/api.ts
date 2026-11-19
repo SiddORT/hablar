@@ -8,6 +8,122 @@
 import * as zod from 'zod';
 
 
+export const getIssuesQueryPageDefault = 1;
+export const getIssuesQueryPageMax = 1000000;
+
+export const getIssuesQueryPageSizeDefault = 10;
+export const getIssuesQueryPageSizeMax = 100;
+
+export const getIssuesQuerySearchMax = 200;
+
+
+
+export const GetIssuesQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(getIssuesQueryPageMax).default(getIssuesQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(getIssuesQueryPageSizeMax).default(getIssuesQueryPageSizeDefault),
+  "status": zod.enum(['Active', 'Inactive']).optional(),
+  "search": zod.coerce.string().max(getIssuesQuerySearchMax).optional()
+})
+
+export const GetIssuesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date()
+})),
+  "total": zod.number().int(),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+export const CreateIssueHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const createIssueBodyNameMax = 100;
+
+export const createIssueBodyDescriptionMax = 2000;
+
+
+
+export const CreateIssueBody = zod.object({
+  "name": zod.string().min(1).max(createIssueBodyNameMax),
+  "description": zod.string().min(1).max(createIssueBodyDescriptionMax)
+})
+
+export const CreateIssueResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const UpdateIssueParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const UpdateIssueHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const updateIssueBodyNameMax = 100;
+
+export const updateIssueBodyDescriptionMax = 2000;
+
+
+
+export const UpdateIssueBody = zod.object({
+  "name": zod.string().min(1).max(updateIssueBodyNameMax),
+  "description": zod.string().min(1).max(updateIssueBodyDescriptionMax)
+})
+
+export const UpdateIssueResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const DeleteIssueParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const DeleteIssueHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const DeleteIssueResponse = zod.void()
+
+
+export const SetIssueStatusParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const SetIssueStatusHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const SetIssueStatusBody = zod.object({
+  "status": zod.enum(['Active', 'Inactive'])
+})
+
+export const SetIssueStatusResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date()
+})
+
+
 /**
  * @summary List languages for a superadmin
  */

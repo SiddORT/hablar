@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { getAdminLogs, type AdminLog } from '@workspace/api-client-react';
-import { ChevronDown, ChevronLeft, ChevronRight, History, ListTree, LogOut, RefreshCw, UserRound } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Filter, History, ListTree, LogOut, RefreshCw, UserRound } from 'lucide-react';
 import { BrandLogo } from '@/components/brand-logo';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import './admin-workspace.css';
@@ -149,6 +149,7 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
   const [stack, setStack] = useState<(string | undefined)[]>([undefined]);
   const cursor = stack[stack.length - 1];
   const [filters, setFilters] = useState<Filters>({});
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [draftStart, setDraftStart] = useState('');
   const [draftEnd, setDraftEnd] = useState('');
   const [filterError, setFilterError] = useState<string | null>(null);
@@ -221,12 +222,21 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
           <h1 id="aw-logs-heading" ref={headingRef} tabIndex={-1}>Activity Logs</h1>
           <p className="aw-muted">Superadmin sessions and audit history. Times shown in India Standard Time. Pages use stable session ID order.</p>
         </div>
-        <button type="button" className="aw-btn" onClick={refresh} disabled={loading} data-testid="button-refresh-logs">
-          <RefreshCw size={16} aria-hidden="true" className={loading ? 'aw-spin' : undefined} /> Refresh
-        </button>
+        <div className="aw-logs-actions">
+          <button type="button" className="aw-btn aw-filter-toggle" onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen} aria-controls="aw-date-filters"
+            aria-label={`${filtersOpen ? 'Hide' : 'Show'} filters${filtered ? ' (date range applied)' : ''}`}
+            data-testid="button-toggle-filters">
+            <Filter size={16} aria-hidden="true" />
+            {filtered && <span className="aw-filter-dot" aria-hidden="true" />}
+          </button>
+          <button type="button" className="aw-btn" onClick={refresh} disabled={loading} data-testid="button-refresh-logs">
+            <RefreshCw size={16} aria-hidden="true" className={loading ? 'aw-spin' : undefined} /> Refresh
+          </button>
+        </div>
       </div>
 
-      <form className="aw-filters" onSubmit={apply} noValidate aria-label="Filter by session start date (IST)">
+      <form id="aw-date-filters" className="aw-filters" hidden={!filtersOpen} onSubmit={apply} noValidate aria-label="Filter by session start date (IST)">
         <div className="aw-filter-field">
           <label htmlFor="aw-start">From (session start, IST)</label>
           <input id="aw-start" type="date" value={draftStart} max={draftEnd || undefined} onChange={(e) => setDraftStart(e.target.value)}

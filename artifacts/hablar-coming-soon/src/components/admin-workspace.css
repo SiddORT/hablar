@@ -39,6 +39,11 @@
 .aw-main { width: min(1040px, calc(100% - 32px)); margin: 0 auto; padding: 32px 0 64px; outline: none; }
 .aw-error { margin-bottom: 20px; }
 .aw-logs-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.aw-logs-actions { display: flex; align-items: center; gap: 8px; }
+.aw-filter-toggle { position: relative; justify-content: center; width: 44px; padding: 10px; }
+.aw-filter-toggle[aria-expanded="true"] { color: var(--theme-accent); border-color: var(--theme-accent); background: var(--theme-accent-soft); }
+.aw-filter-dot { position: absolute; right: 7px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--theme-accent); }
+.aw-filters[hidden] { display: none; }
 .aw-logs-head h1 { font: 700 clamp(30px, 5vw, 44px)/1.1 'Montserrat', sans-serif; letter-spacing: -.04em; margin: 8px 0 6px; outline: none; }
 .aw-muted { color: var(--theme-muted); font-size: 14px; margin: 0; }
 .aw-btn {

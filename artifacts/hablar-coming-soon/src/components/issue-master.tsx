@@ -47,6 +47,14 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(draft.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [draft]);
+
+  useEffect(() => {
     const ctrl = new AbortController();
     setState((s) => ({ kind: 'loading', prev: s.kind === 'ok' ? s.data : s.kind === 'loading' ? s.prev : undefined }));
     getIssues({ page, pageSize, ...(filter !== 'All' ? { status: filter } : {}), ...(search ? { search } : {}) }, { ...READ, signal: ctrl.signal })
@@ -245,9 +253,10 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
             <Search size={15} aria-hidden="true" />
             <input id="im-search" ref={searchRef} type="search" className="lm-input" placeholder="Search name or description"
               value={draft} maxLength={200} onChange={(e) => setDraft(e.target.value)} data-testid="input-search-issues" />
+            {draft && <button type="button" className="im-search-clear" onClick={clearSearch} aria-label="Clear issue search" data-testid="button-clear-search-issues">
+              <X size={15} aria-hidden="true" />
+            </button>}
           </span>
-          <button type="submit" className="aw-btn" disabled={loading} data-testid="button-search-issues">Search</button>
-          <button type="button" className="aw-btn" onClick={clearSearch} disabled={!search && !draft} data-testid="button-clear-search-issues">Clear</button>
         </form>
       </div>
 

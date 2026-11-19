@@ -41,8 +41,17 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
   const returnTo = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const addBtn = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(draftSearch.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [draftSearch]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -230,12 +239,13 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
           <label htmlFor="lm-search" className="visually-hidden">Search language name</label>
           <span className="im-search-field">
             <Search size={15} aria-hidden="true" />
-            <input id="lm-search" type="search" className="lm-input" value={draftSearch} maxLength={200}
+            <input id="lm-search" ref={searchRef} type="search" className="lm-input" value={draftSearch} maxLength={200}
               placeholder="Search language name" onChange={(event) => setDraftSearch(event.target.value)} data-testid="input-search-languages" />
+            {draftSearch && <button type="button" className="im-search-clear" aria-label="Clear language search" data-testid="button-clear-search-languages"
+              onClick={() => { setSearch(''); setDraftSearch(''); setPage(1); searchRef.current?.focus(); }}>
+              <X size={15} aria-hidden="true" />
+            </button>}
           </span>
-          <button type="submit" className="aw-btn" disabled={loading} data-testid="button-search-languages">Search</button>
-          <button type="button" className="aw-btn" disabled={!search && !draftSearch} data-testid="button-clear-search-languages"
-            onClick={() => { setSearch(''); setDraftSearch(''); setPage(1); }}>Clear</button>
         </form>
       </div>
 

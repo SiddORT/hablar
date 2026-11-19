@@ -180,7 +180,7 @@ export default function AdminPage() {
   }
 
   return (
-    <PortalShell labelledBy="admin-heading">
+    <PortalShell labelledBy="admin-heading" admin>
       <section className="admin-card" aria-busy={phase === 'checking'}>
         {phase === 'checking' && (
           <div className="admin-skeleton" role="status" aria-live="polite" data-testid="status-admin-checking">

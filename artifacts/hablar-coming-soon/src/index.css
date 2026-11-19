@@ -798,7 +798,7 @@ a { color: inherit; }
 }
 
 /* Theme tokens shared by the landing page and the policy pages. */
-html {
+html, .portal-page--admin {
   --theme-page: #fffdf8;
   --theme-text: #454545;
   --theme-muted: #6f6966;
@@ -1103,6 +1103,9 @@ html[data-theme="yellow-orange"] {
 
 /* Portal and admin pages: isolated from landing scroll effects. */
 .portal-page { min-height: 100dvh; display: flex; flex-direction: column; background: var(--theme-page); color: var(--theme-text); position: relative; overflow: hidden; }
+.portal-background { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .22; pointer-events: none; }
+.portal-page--admin::after { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, #fffdf8b8, #f4d7df45, #e3f5ed99); pointer-events: none; }
+.portal-page--admin > header, .portal-page--admin > main, .portal-page--admin > footer { position: relative; z-index: 1; }
 .portal-page::before { content: ''; position: absolute; width: 620px; height: 620px; border-radius: 50%; left: -240px; top: -220px; background: var(--theme-hero-glow); opacity: .45; pointer-events: none; }
 .portal-top { position: relative; width: min(1120px, calc(100% - 40px)); margin: 0 auto; padding: 22px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .portal-top .brand-mini { width: 72px; height: auto; overflow: visible; }

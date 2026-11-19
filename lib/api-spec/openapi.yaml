@@ -13,6 +13,100 @@ tags:
   - name: waitlist
     description: HABLAR launch notification signups
 paths:
+  /auth/languages:
+    get:
+      operationId: getLanguages
+      tags: [auth]
+      summary: List languages for a superadmin
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+        - {in: query, name: status, schema: {type: string, enum: [Active, Inactive]}}
+      responses:
+        "200":
+          description: Filtered languages in creation order, with page clamped to available pages
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/LanguagePage"}
+        "401": {description: No active superadmin session}
+        "422": {description: Invalid pagination or status}
+    post:
+      operationId: createLanguage
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LanguageInput"}
+      responses:
+        "201":
+          description: Active language created
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Language"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "409": {description: Language name already exists}
+        "422": {description: Invalid language name}
+  /auth/languages/{id}:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: updateLanguage
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LanguageInput"}
+      responses:
+        "200":
+          description: Language renamed
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Language"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: Language not found}
+        "409": {description: Language name already exists}
+        "422": {description: Invalid language name}
+    delete:
+      operationId: deleteLanguage
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      responses:
+        "204": {description: Language deleted}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: Language not found}
+  /auth/languages/{id}/status:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    patch:
+      operationId: setLanguageStatus
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LanguageStatusInput"}
+      responses:
+        "200":
+          description: Language status set explicitly
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Language"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: Language not found}
+        "422": {description: Invalid status}
   /auth/logs:
     get:
       operationId: getAdminLogs
@@ -153,6 +247,37 @@ components:
           schema:
             $ref: "#/components/schemas/AdminSession"
   schemas:
+    LanguageInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100, description: Trimmed display name; case-insensitively unique}
+    LanguageStatusInput:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {type: string, enum: [Active, Inactive]}
+    Language:
+      type: object
+      required: [id, name, status, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        status: {type: string, enum: [Active, Inactive]}
+        createdAt: {type: string, format: date-time}
+    LanguagePage:
+      type: object
+      required: [items, total, page, pageSize, totalPages]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/Language"}
+        total: {type: integer}
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalPages: {type: integer}
     AdminLogs:
       type: object
       required: [items, nextCursor]

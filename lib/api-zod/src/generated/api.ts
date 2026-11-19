@@ -9,6 +9,112 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary List languages for a superadmin
+ */
+export const getLanguagesQueryPageDefault = 1;
+export const getLanguagesQueryPageMax = 1000000;
+
+export const getLanguagesQueryPageSizeDefault = 10;
+export const getLanguagesQueryPageSizeMax = 100;
+
+
+
+export const GetLanguagesQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(getLanguagesQueryPageMax).default(getLanguagesQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(getLanguagesQueryPageSizeMax).default(getLanguagesQueryPageSizeDefault),
+  "status": zod.enum(['Active', 'Inactive']).optional()
+})
+
+export const GetLanguagesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date()
+})),
+  "total": zod.number().int(),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+export const CreateLanguageHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const createLanguageBodyNameMax = 100;
+
+
+
+export const CreateLanguageBody = zod.object({
+  "name": zod.string().min(1).max(createLanguageBodyNameMax).describe('Trimmed display name; case-insensitively unique')
+})
+
+export const CreateLanguageResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const UpdateLanguageParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const UpdateLanguageHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const updateLanguageBodyNameMax = 100;
+
+
+
+export const UpdateLanguageBody = zod.object({
+  "name": zod.string().min(1).max(updateLanguageBodyNameMax).describe('Trimmed display name; case-insensitively unique')
+})
+
+export const UpdateLanguageResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const DeleteLanguageParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const DeleteLanguageHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const DeleteLanguageResponse = zod.void()
+
+
+export const SetLanguageStatusParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const SetLanguageStatusHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const SetLanguageStatusBody = zod.object({
+  "status": zod.enum(['Active', 'Inactive'])
+})
+
+export const SetLanguageStatusResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
  * @summary Read superadmin session history and authentication audit events
  */
 export const getAdminLogsQueryLimitDefault = 25;

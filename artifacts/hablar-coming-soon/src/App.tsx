@@ -557,6 +557,7 @@ function Router() {
             <Route path="/" component={Home} />
             <Route path="/portals" component={PortalsPage} />
             <Route path="/portal" component={PortalsPage} />
+            <Route path="/admin/masters/languages" component={AdminPage} />
             <Route path="/admin/*?" component={AdminPage} />
             <Route path="/privacy"><LegalPage footer={<Footer />} /></Route>
             <Route component={NotFound} />

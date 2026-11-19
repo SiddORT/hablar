@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { getAdminLogs, type AdminLog } from '@workspace/api-client-react';
-import { ChevronDown, ChevronLeft, ChevronRight, Filter, History, ListTree, LogOut, RefreshCw, UserRound } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Database, Filter, History, Languages, ListTree, LogOut, Menu, RefreshCw, UserRound, X } from 'lucide-react';
+import { LanguageMaster } from '@/components/language-master';
 import { BrandLogo } from '@/components/brand-logo';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import './admin-workspace.css';
@@ -348,21 +349,81 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
   );
 }
 
+function Sidebar({ open, onClose, path }: { open: boolean; onClose: () => void; path: string }) {
+  const inMasters = path.startsWith('/admin/masters');
+  const [mastersOpen, setMastersOpen] = useState(inMasters);
+  useEffect(() => { if (inMasters) setMastersOpen(true); }, [inMasters]);
+  return (
+    <>
+      <div className={`aw-side-scrim${open ? ' is-open' : ''}`} onClick={onClose} aria-hidden="true" />
+      <nav id="aw-sidebar" className={`aw-side${open ? ' is-open' : ''}`} aria-label="Admin navigation"
+        onKeyDown={(e) => { if (e.key === 'Escape' && open) { onClose(); document.getElementById('aw-side-toggle')?.focus(); } }}>
+        <ul className="aw-side-list">
+          <li>
+            <button type="button" className={`aw-side-item${inMasters ? ' is-within' : ''}`} aria-expanded={mastersOpen} aria-controls="aw-masters-sub"
+              onClick={() => setMastersOpen((v) => !v)} data-testid="button-nav-masters">
+              <Database size={17} aria-hidden="true" /> <span>Masters</span>
+              <ChevronDown size={15} aria-hidden="true" className="aw-side-chev" />
+            </button>
+            <ul id="aw-masters-sub" className="aw-side-sub" hidden={!mastersOpen}>
+              <li>
+                <Link href="/admin/masters/languages" onClick={onClose}
+                  className={`aw-side-link${path === '/admin/masters/languages' ? ' is-active' : ''}`}
+                  aria-current={path === '/admin/masters/languages' ? 'page' : undefined} data-testid="link-nav-languages">
+                  <Languages size={15} aria-hidden="true" /> Language Master
+                </Link>
+              </li>
+            </ul>
+          </li>
+          <li>
+            <Link href="/admin/activity-logs" onClick={onClose}
+              className={`aw-side-item${path === '/admin/activity-logs' ? ' is-active' : ''}`}
+              aria-current={path === '/admin/activity-logs' ? 'page' : undefined} data-testid="link-nav-activity-logs">
+              <History size={17} aria-hidden="true" /> <span>Activity Logs</span>
+            </Link>
+          </li>
+        </ul>
+      </nav>
+    </>
+  );
+}
+
 export function AdminWorkspace({ onLogout, loggingOut, error, onAuthLost }: Props) {
   const [location] = useLocation();
-  const isLogs = location.replace(/\/$/, '') === '/admin/activity-logs';
+  const path = location.replace(/\/$/, '');
+  const isLogs = path === '/admin/activity-logs';
+  const isLanguages = path === '/admin/masters/languages';
+  const [sideOpen, setSideOpen] = useState(false);
+  useEffect(() => { setSideOpen(false); }, [path]);
   return (
-    <div className="aw-shell">
+    <div className="aw-shell" onKeyDown={(event) => {
+      if (event.key === 'Escape' && sideOpen) {
+        event.preventDefault();
+        setSideOpen(false);
+        document.getElementById('aw-side-toggle')?.focus();
+      }
+    }}>
       <header className="aw-nav">
-        <Link href="/admin" className="aw-logo" aria-label="HABLAR admin home" data-testid="link-admin-home">
-          <BrandLogo src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`} alt="HABLAR" />
-        </Link>
+        <div className="aw-nav-left">
+          <button id="aw-side-toggle" type="button" className="aw-side-toggle" aria-controls="aw-sidebar" aria-expanded={sideOpen}
+            aria-label={sideOpen ? 'Close navigation' : 'Open navigation'} onClick={() => setSideOpen((v) => !v)} data-testid="button-toggle-sidebar">
+            {sideOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+          </button>
+          <Link href="/admin" className="aw-logo" aria-label="HABLAR admin home" data-testid="link-admin-home">
+            <BrandLogo src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`} alt="HABLAR" />
+          </Link>
+        </div>
         <ProfileMenu onLogout={onLogout} loggingOut={loggingOut} />
       </header>
-      <main className={`aw-main${isLogs ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
-        {error && <p className="form-status form-status--error aw-error" role="alert">{error}</p>}
-        {isLogs ? <ActivityLogs onAuthLost={onAuthLost} /> : <h1 className="visually-hidden" id="admin-heading">HABLAR admin</h1>}
-      </main>
+      <div className="aw-body">
+        <Sidebar open={sideOpen} onClose={() => setSideOpen(false)} path={path} />
+        <main className={`aw-main${isLogs || isLanguages ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
+          {error && <p className="form-status form-status--error aw-error" role="alert">{error}</p>}
+          {isLogs ? <ActivityLogs onAuthLost={onAuthLost} />
+            : isLanguages ? <LanguageMaster onAuthLost={onAuthLost} />
+            : <h1 className="visually-hidden" id="admin-heading">HABLAR admin</h1>}
+        </main>
+      </div>
     </div>
   );
 }

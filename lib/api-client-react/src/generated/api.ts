@@ -25,7 +25,12 @@ import type {
   AdminSessionResponse,
   ApiError,
   GetAdminLogsParams,
+  GetLanguagesParams,
   HealthStatus,
+  Language,
+  LanguageInput,
+  LanguagePage,
+  LanguageStatusInput,
   WaitlistSignupInput,
   WaitlistSignupResponse
 } from './api.schemas';
@@ -56,6 +61,406 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetLanguagesUrl = (params?: GetLanguagesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/languages?${stringifiedParams}` : `/api/auth/languages`
+}
+
+/**
+ * @summary List languages for a superadmin
+ */
+export const getLanguages = async (params?: GetLanguagesParams, options?: Parameters<typeof customFetch>[1]): Promise<LanguagePage> => {
+
+  return customFetch<LanguagePage>(getGetLanguagesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLanguagesQueryKey = (params?: GetLanguagesParams,) => {
+    return [
+    `/api/auth/languages`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetLanguagesQueryOptions = <TData = Awaited<ReturnType<typeof getLanguages>>, TError = ErrorType<void>>(params?: GetLanguagesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLanguages>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLanguagesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLanguages>>> = ({ signal }) => getLanguages(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLanguages>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLanguagesQueryResult = NonNullable<Awaited<ReturnType<typeof getLanguages>>>
+export type GetLanguagesQueryError = ErrorType<void>
+
+
+/**
+ * @summary List languages for a superadmin
+ */
+
+export function useGetLanguages<TData = Awaited<ReturnType<typeof getLanguages>>, TError = ErrorType<void>>(
+ params?: GetLanguagesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLanguages>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLanguagesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateLanguageUrl = () => {
+
+
+
+
+  return `/api/auth/languages`
+}
+
+export const createLanguage = async (languageInput: LanguageInput, options?: Parameters<typeof customFetch>[1]): Promise<Language> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Language>(getCreateLanguageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(languageInput)
+  }
+);}
+
+
+
+
+
+export const getCreateLanguageMutationKey = () => ['createLanguage'] as const;
+
+export const getCreateLanguageMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLanguage>>, TError,CreateLanguageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createLanguage>>, TError,CreateLanguageMutationVariables, TContext> => {
+
+const mutationKey = getCreateLanguageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createLanguage>>, CreateLanguageMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createLanguage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateLanguageMutationResult = NonNullable<Awaited<ReturnType<typeof createLanguage>>>
+    export type CreateLanguageMutationBody = BodyType<LanguageInput>
+    export type CreateLanguageMutationError = ErrorType<void>
+    export type CreateLanguageMutationVariables = {data: BodyType<LanguageInput>}
+
+    export const useCreateLanguage = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLanguage>>, TError,CreateLanguageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createLanguage>>,
+        TError,
+        CreateLanguageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateLanguageMutationOptions(options));
+    }
+
+export const getUpdateLanguageUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/languages/${id}`
+}
+
+export const updateLanguage = async (id: string,
+    languageInput: LanguageInput, options?: Parameters<typeof customFetch>[1]): Promise<Language> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Language>(getUpdateLanguageUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(languageInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateLanguageMutationKey = () => ['updateLanguage'] as const;
+
+export const getUpdateLanguageMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLanguage>>, TError,UpdateLanguageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateLanguage>>, TError,UpdateLanguageMutationVariables, TContext> => {
+
+const mutationKey = getUpdateLanguageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateLanguage>>, UpdateLanguageMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateLanguage(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateLanguageMutationResult = NonNullable<Awaited<ReturnType<typeof updateLanguage>>>
+    export type UpdateLanguageMutationBody = BodyType<LanguageInput>
+    export type UpdateLanguageMutationError = ErrorType<void>
+    export type UpdateLanguageMutationVariables = {id: string;data: BodyType<LanguageInput>}
+
+    export const useUpdateLanguage = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLanguage>>, TError,UpdateLanguageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateLanguage>>,
+        TError,
+        UpdateLanguageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateLanguageMutationOptions(options));
+    }
+
+export const getDeleteLanguageUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/languages/${id}`
+}
+
+export const deleteLanguage = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteLanguageUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteLanguageMutationKey = () => ['deleteLanguage'] as const;
+
+export const getDeleteLanguageMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteLanguage>>, TError,DeleteLanguageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteLanguage>>, TError,DeleteLanguageMutationVariables, TContext> => {
+
+const mutationKey = getDeleteLanguageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteLanguage>>, DeleteLanguageMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteLanguage(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteLanguageMutationResult = NonNullable<Awaited<ReturnType<typeof deleteLanguage>>>
+
+    export type DeleteLanguageMutationError = ErrorType<void>
+    export type DeleteLanguageMutationVariables = {id: string}
+
+    export const useDeleteLanguage = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteLanguage>>, TError,DeleteLanguageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteLanguage>>,
+        TError,
+        DeleteLanguageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteLanguageMutationOptions(options));
+    }
+
+export const getSetLanguageStatusUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/languages/${id}/status`
+}
+
+export const setLanguageStatus = async (id: string,
+    languageStatusInput: LanguageStatusInput, options?: Parameters<typeof customFetch>[1]): Promise<Language> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Language>(getSetLanguageStatusUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(languageStatusInput)
+  }
+);}
+
+
+
+
+
+export const getSetLanguageStatusMutationKey = () => ['setLanguageStatus'] as const;
+
+export const getSetLanguageStatusMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLanguageStatus>>, TError,SetLanguageStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setLanguageStatus>>, TError,SetLanguageStatusMutationVariables, TContext> => {
+
+const mutationKey = getSetLanguageStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setLanguageStatus>>, SetLanguageStatusMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setLanguageStatus(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetLanguageStatusMutationResult = NonNullable<Awaited<ReturnType<typeof setLanguageStatus>>>
+    export type SetLanguageStatusMutationBody = BodyType<LanguageStatusInput>
+    export type SetLanguageStatusMutationError = ErrorType<void>
+    export type SetLanguageStatusMutationVariables = {id: string;data: BodyType<LanguageStatusInput>}
+
+    export const useSetLanguageStatus = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLanguageStatus>>, TError,SetLanguageStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setLanguageStatus>>,
+        TError,
+        SetLanguageStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetLanguageStatusMutationOptions(options));
+    }
 
 export const getGetAdminLogsUrl = (params?: GetAdminLogsParams,) => {
   const normalizedParams = new URLSearchParams();

@@ -5,6 +5,50 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface LanguageInput {
+  /**
+     * Trimmed display name; case-insensitively unique
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+}
+
+export type LanguageStatusInputStatus = typeof LanguageStatusInputStatus[keyof typeof LanguageStatusInputStatus];
+
+
+export const LanguageStatusInputStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
+} as const;
+
+export interface LanguageStatusInput {
+  status: LanguageStatusInputStatus;
+}
+
+export type LanguageStatus = typeof LanguageStatus[keyof typeof LanguageStatus];
+
+
+export const LanguageStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
+} as const;
+
+export interface Language {
+  id: string;
+  name: string;
+  status: LanguageStatus;
+  createdAt: string;
+}
+
+export interface LanguagePage {
+  items: Language[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 export interface AdminLogEvent {
   id: string;
   event: string;
@@ -101,6 +145,28 @@ export type AuthIntentParameter = typeof AuthIntentParameter[keyof typeof AuthIn
 
 export const AuthIntentParameter = {
   admin: 'admin',
+} as const;
+
+export type GetLanguagesParams = {
+/**
+ * @minimum 1
+ * @maximum 1000000
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+status?: GetLanguagesStatus;
+};
+
+export type GetLanguagesStatus = typeof GetLanguagesStatus[keyof typeof GetLanguagesStatus];
+
+
+export const GetLanguagesStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
 } as const;
 
 export type GetAdminLogsParams = {

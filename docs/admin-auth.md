@@ -101,6 +101,31 @@ permanently. Password KDF concurrency is bounded per process.
 
 Launch-email bearer authorization remains separate and unchanged.
 
+## Language Master
+
+Signed-in superadmins can open `/admin/masters/languages` from Masters in the
+workspace sidebar. Activity Logs remains available from navigation and the
+profile menu. Language names are trimmed, limited to 100 characters, and unique
+case-insensitively; new languages are Active. Deleting requires confirmation.
+Status filters apply before pagination; server responses clamp unavailable pages.
+
+The additive `0002_languages.sql` migration creates only the language catalog;
+it does not alter contacts, authentication, or encryption. Apply it through the
+same migration process above before starting this API version. Catalog names,
+status and creation metadata are not authentication or personal data and are
+stored as ordinary columns. There is no initial catalog.
+
+Management endpoints live at `/api/auth/languages` (GET/POST),
+`/api/auth/languages/{id}` (PUT/DELETE), and
+`/api/auth/languages/{id}/status` (PATCH with an explicit status).
+All require an active, enabled superadmin; writes reuse Origin, Fetch Metadata
+and intent checks. The cookie path and session expiry policy are unchanged.
+
+Focused disposable-schema checks:
+`LANGUAGE_POSTGRES_TESTS=1 uv run --locked python -m unittest discover -s artifacts/api-server/tests -p test_languages.py -v`.
+They exercise real PostgreSQL constraints and the ASGI endpoints, without
+reading or changing the application's catalog or waitlist records.
+
 ## Crawler handling
 
 All three route roots and descendants receive initial noindex metadata in Vite

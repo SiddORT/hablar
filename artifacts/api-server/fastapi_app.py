@@ -8,6 +8,7 @@ import os
 import re
 import secrets
 import smtplib
+from contextlib import suppress
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from typing import Annotated
@@ -24,6 +25,8 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_v
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
+from admin_auth import router as auth_router
+from auth_store import provision, reconcile, reconciliation_loop
 
 from email_delivery import (
     admin_notification_message,
@@ -323,8 +326,15 @@ async def lifespan(app: FastAPI):
         command_timeout=10,
     )
     try:
+        await provision(app.state.db_pool)
+        await reconcile(app.state.db_pool)
+        auth_cleanup = asyncio.create_task(reconciliation_loop(app.state.db_pool))
         yield
     finally:
+        if "auth_cleanup" in locals():
+            auth_cleanup.cancel()
+            with suppress(asyncio.CancelledError):
+                await auth_cleanup
         await app.state.db_pool.close()
 
 
@@ -338,6 +348,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.state.limiter = limiter
+app.include_router(auth_router)
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 
@@ -346,6 +357,13 @@ async def reject_oversized_requests(request: Request, call_next):
     content_length = request.headers.get("content-length")
     if content_length and content_length.isdigit() and int(content_length) > MAX_BODY_BYTES:
         return JSONResponse(status_code=413, content={"detail": "Request is too large."})
+    if request.url.path.startswith("/api/auth/"):
+        body = bytearray()
+        async for chunk in request.stream():
+            body.extend(chunk)
+            if len(body) > MAX_BODY_BYTES:
+                return JSONResponse(status_code=413, content={"detail": "Request is too large."})
+        request._body = bytes(body)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -360,7 +378,8 @@ async def validation_error_handler(
     # Do not echo Pydantic's `input` field: it can contain contact information.
     return JSONResponse(
         status_code=422,
-        content={"detail": "Check your contact details and required consent."},
+        content={"detail": "Check your email and password." if _request.url.path.startswith("/api/auth/")
+                 else "Check your contact details and required consent."},
     )
 
 

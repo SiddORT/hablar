@@ -43,6 +43,10 @@ _Populate as you build — non-obvious choices a reader couldn't infer from the 
 
 _Describe the high-level user-facing capabilities of this app once they exist._
 
+- Private portal selection and superadmin-only sign-in/logout: see
+  `docs/admin-auth.md` for secret-based bootstrap, encrypted session/audit
+  lifecycle, proxy trust, crawler routing and additive migration instructions.
+
 ## User preferences
 
 _Populate as you build — explicit user instructions worth remembering across sessions._

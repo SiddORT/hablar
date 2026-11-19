@@ -1,0 +1,243 @@
+"""Cookie authentication is separate from the existing launch-operator bearer API."""
+import asyncio
+import ipaddress
+import os
+import secrets
+import uuid
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from auth_crypto import VERSION, decrypt, encrypt, lookup, password_hash, password_matches
+from auth_store import (audit, duration, expired, flush_logout, instant, now, save_session,
+                        stamp, stop)
+
+router = APIRouter(prefix="/api/auth", tags=["auth"])
+COOKIE = "hablar_admin"
+_password_slots = asyncio.Semaphore(2)
+_dummy_verifier = None
+
+
+class LoginInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(min_length=1, max_length=254)
+    password: str = Field(min_length=1, max_length=1024)
+
+
+def secure_cookie():
+    return os.environ.get("AUTH_COOKIE_SECURE", "true").lower() != "false"
+
+
+def trusted_peer(request):
+    peer = request.client.host if request.client else ""
+    try:
+        return any(ipaddress.ip_address(peer) in ipaddress.ip_network(network.strip())
+                   for network in os.environ.get("AUTH_TRUSTED_PROXY_CIDRS", "").split(",")
+                   if network.strip())
+    except ValueError:
+        return False
+
+
+def client_details(request):
+    peer = request.client.host if request.client else None
+    # Accept only a single address, and only from an explicitly trusted direct peer.
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if trusted_peer(request) and forwarded and "," not in forwarded:
+        try:
+            peer = str(ipaddress.ip_address(forwarded))
+        except ValueError:
+            pass
+    return {"ip": peer, "user_agent": request.headers.get("user-agent", "")[:512]}
+
+
+def require_intent(request):
+    if request.headers.get("x-hablar-intent") != "admin":
+        raise HTTPException(403, "Same-origin admin request required.")
+    if request.headers.get("sec-fetch-site") not in (None, "same-origin", "none"):
+        raise HTTPException(403, "Same-origin admin request required.")
+    origin = request.headers.get("origin", "")
+    allowed = {value.strip().rstrip("/") for value in
+               os.environ.get("AUTH_ALLOWED_ORIGINS", "").split(",") if value.strip()}
+    # Host is supplied by the reverse proxy. Do not trust arbitrary forwarded hosts.
+    scheme = "https" if secure_cookie() else request.url.scheme
+    allowed.add(f"{scheme}://{request.headers.get('host', '')}")
+    if origin not in allowed or urlsplit(origin).scheme not in {"https", "http"}:
+        raise HTTPException(403, "Same-origin admin request required.")
+
+
+def clear_cookie(response):
+    response.delete_cookie(COOKIE, path="/api/auth", secure=secure_cookie(),
+                           httponly=True, samesite="strict")
+
+
+def unauthorized():
+    response = JSONResponse({"detail": "Sign in to continue."}, status_code=401)
+    clear_cookie(response)
+    return response
+
+
+def session_response(data):
+    return {"authenticated": True, "role": "superadmin",
+            "idleExpiresAt": data["idle_deadline"],
+            "absoluteExpiresAt": data["absolute_deadline"]}
+
+
+async def throttle(pool, email, ip):
+    """Count every attempt before KDF, across workers/restarts; no account lockout."""
+    at = now()
+    keys = sorted([(lookup("throttle-email", email), 10),
+                   (lookup("throttle-ip", ip or "unknown"), 30)], key=lambda entry: entry[0])
+    blocked = False
+    async with pool.acquire() as conn, conn.transaction():
+        for digest, limit in keys:
+            record_id = digest.hex()
+            await conn.execute(
+                "INSERT INTO auth_throttles VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+                digest, encrypt("auth_throttles", record_id, {"attempts": []}), VERSION)
+            row = await conn.fetchrow(
+                "SELECT * FROM auth_throttles WHERE lookup_hash=$1 FOR UPDATE", digest)
+            data = decrypt("auth_throttles", row, record_id)
+            attempts = [t for t in data["attempts"] if (at - instant(t)).total_seconds() < 900]
+            blocked |= len(attempts) >= limit
+            if len(attempts) < limit:
+                attempts.append(stamp(at))
+            await conn.execute("UPDATE auth_throttles SET payload=$2,key_version=$3 WHERE lookup_hash=$1",
+                               digest, encrypt("auth_throttles", record_id, {"attempts": attempts}), VERSION)
+    if blocked:
+        raise HTTPException(429, "Too many sign-in attempts. Try again later.",
+                            headers={"Retry-After": "900"})
+
+
+async def authorized(conn, row):
+    user = await conn.fetchrow(
+        "SELECT u.*,r.payload AS role_payload,r.key_version AS role_version "
+        "FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=$1", row["user_id"])
+    if not user:
+        return False
+    role = decrypt("roles", {"id": user["role_id"], "payload": user["role_payload"],
+                            "key_version": user["role_version"]})
+    return decrypt("users", user).get("enabled") is True and role["label"] == "superadmin"
+
+
+async def locked_session(conn, request):
+    token = request.cookies.get(COOKIE, "")
+    if not token or len(token) > 128:
+        return None, None
+    row = await conn.fetchrow("SELECT * FROM auth_sessions WHERE token_hash=$1 FOR UPDATE",
+                              lookup("session", token))
+    if not row:
+        return None, None
+    data = decrypt("auth_sessions", row)
+    at = now()
+    end = expired(data, at)
+    if end:
+        stop(data, *end, at)
+        await save_session(conn, row, data, None)
+        return None, None
+    if data["stop_time"] is not None or not await authorized(conn, row):
+        if data["stop_time"] is None:
+            stop(data, at, "revocation", at)
+        await save_session(conn, row, data, None)
+        return None, None
+    return row, data
+
+
+@router.post("/login")
+async def login(request: Request, payload: LoginInput):
+    global _dummy_verifier
+    require_intent(request)
+    pool = request.app.state.db_pool
+    email = payload.email.strip().lower()
+    details = client_details(request)
+    await throttle(pool, email, details["ip"])
+    async with pool.acquire() as conn:
+        user = await conn.fetchrow("SELECT * FROM users WHERE email_lookup_hash=$1", lookup("email", email))
+    data = decrypt("users", user) if user else None
+    async with _password_slots:
+        if _dummy_verifier is None:
+            _dummy_verifier = await asyncio.to_thread(password_hash, secrets.token_urlsafe(32))
+        valid = await asyncio.to_thread(password_matches, payload.password,
+                                        data["verifier"] if data else _dummy_verifier)
+    if not valid or not data or not data.get("enabled"):
+        raise HTTPException(401, "Email or password is incorrect.")
+    token, sid, event_id = secrets.token_urlsafe(32), uuid.uuid4(), uuid.uuid4()
+    async with pool.acquire() as conn, conn.transaction():
+        # Serialize against account changes and re-check server-owned authorization.
+        await conn.fetchrow("SELECT id FROM users WHERE id=$1 FOR UPDATE", user["id"])
+        if not await authorized(conn, {"user_id": user["id"]}):
+            raise HTTPException(401, "Email or password is incorrect.")
+        previous, old_data = await locked_session(conn, request)
+        if previous:
+            at = now()
+            stop(old_data, at, "revocation", at)
+            await save_session(conn, previous, old_data, None)
+        at = now()
+        absolute = at + duration("AUTH_ABSOLUTE_SECONDS", 28800)
+        content = {"start_time": stamp(at), "last_activity": stamp(at),
+                   "idle_deadline": stamp(min(at + duration("AUTH_IDLE_SECONDS", 1800), absolute)),
+                   "absolute_deadline": stamp(absolute), "stop_time": None,
+                   "stop_reason": None, "processed_at": None,
+                   "login_event_id": str(event_id), "logout_event_id": None}
+        await conn.execute("INSERT INTO auth_sessions VALUES($1,$2,$3,$4,$5)",
+                           sid, user["id"], lookup("session", token),
+                           encrypt("auth_sessions", sid, content), VERSION)
+        await audit(conn, event_id, user["id"], sid,
+                    {"event": "login", "timestamp": stamp(at), **details})
+    response = JSONResponse(session_response(content))
+    response.set_cookie(COOKIE, token, path="/api/auth", httponly=True,
+                        secure=secure_cookie(), samesite="strict",
+                        max_age=int(duration("AUTH_ABSOLUTE_SECONDS", 28800).total_seconds()))
+    return response
+
+
+@router.get("/session")
+async def current_session(request: Request):
+    async with request.app.state.db_pool.acquire() as conn, conn.transaction():
+        row, data = await locked_session(conn, request)
+    return session_response(data) if row else unauthorized()
+
+
+@router.post("/activity")
+async def activity(request: Request):
+    require_intent(request)
+    async with request.app.state.db_pool.acquire() as conn, conn.transaction():
+        row, data = await locked_session(conn, request)
+        if row:
+            at = now()
+            data["last_activity"] = stamp(at)
+            data["idle_deadline"] = stamp(min(at + duration("AUTH_IDLE_SECONDS", 1800),
+                                               instant(data["absolute_deadline"])))
+            await save_session(conn, row, data, row["token_hash"])
+    return session_response(data) if row else unauthorized()
+
+
+@router.post("/logout")
+async def logout(request: Request):
+    require_intent(request)
+    pool = request.app.state.db_pool
+    # Commit invalidation BEFORE attempting the audit insert. Pending audit content
+    # is encrypted with session history so a crash/write failure can be retried.
+    async with pool.acquire() as conn, conn.transaction():
+        row, data = await locked_session(conn, request)
+        if row:
+            at = now()
+            event_id = uuid.uuid4()
+            stop(data, at, "logout", at)
+            data["logout_event_id"] = str(event_id)
+            data["pending_logout"] = {"event": "logout", "timestamp": stamp(at),
+                                      **client_details(request)}
+            await save_session(conn, row, data, None)
+    response = Response(status_code=204)
+    if row:
+        try:
+            async with pool.acquire() as conn, conn.transaction():
+                current = await conn.fetchrow(
+                    "SELECT * FROM auth_sessions WHERE id=$1 FOR UPDATE", row["id"])
+                await flush_logout(conn, current, decrypt("auth_sessions", current))
+        except Exception:
+            response = JSONResponse(
+                {"detail": "Signed out. The logout audit is queued for recovery."}, status_code=503)
+    clear_cookie(response)
+    return response

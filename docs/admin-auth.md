@@ -1,0 +1,140 @@
+# HABLAR private portals and authentication
+
+`/portals` and `/portal` select a portal; only Admin is available. `/admin`
+provides superadmin sign-in, confirmation and logout, not a dashboard.
+
+## Setup (no production action is automatic)
+
+Apply migrations through the existing reviewed process before starting the new
+API. `uv run --locked python artifacts/api-server/migrate.py apply` works in the
+workspace; in the API image use `python migrate.py apply`. For a legacy database
+without migration history, run `baseline` first: it verifies the existing
+waitlist schema and records the original migration's checksum without changing
+its tables. Do not modify an applied migration. Startup does not migrate.
+The development post-merge script runs `migrate.py setup`: this baselines a
+verified legacy waitlist schema only when migration history is absent, then
+applies tracked SQL migrations. It does not use schema push, which would omit
+the audit immutability trigger. Production still requires an operator-approved
+migration; no production changes are made by this task.
+
+Set `ADMIN_BOOTSTRAP_PASSWORD` in workspace/container secrets to the initial
+password supplied by the owner (12–1024 characters). Never place its value in
+source, SQL, command arguments, docs or logs. Restart the API. Provisioning is
+transactional and serialized, creates `superadmin` and `admin@hablar.co.in`, and
+never resets an existing user's password. Missing configuration creates no
+default account/password. Remove the bootstrap secret after provisioning if
+desired; keep it available securely for a new, empty environment.
+
+Keep the **existing** `SESSION_SECRET` unchanged. Auth uses new HKDF domain
+separation, independent of contact protection, and AES-256-GCM with fresh 96-bit
+nonces and table/record/field/version binding. Authentication blobs include
+email, role label, scrypt verifier, status, and timestamps. Scrypt uses a fresh
+128-bit salt, N=131072, r=8, p=1, 32-byte output. It is one-way; encrypting the
+verifier payload is an additional at-rest layer, not password encryption.
+Key versions are validated; unknown versions fail closed. Future key rotation
+requires a coordinated decrypt/re-encrypt and lookup-hash migration, never a
+casual secret change. Existing waitlist encryption/derivation is unmodified.
+
+Opaque UUIDs, foreign keys, keyed lookup hashes (including session token
+digests), nullable token lookup for revocation, and key-version metadata remain
+operational columns. No plaintext authentication dates or role labels are
+stored in those columns. Migration history is operational metadata, not
+authentication content.
+
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `AUTH_IDLE_SECONDS` | `1800` | Server-enforced inactivity lifetime |
+| `AUTH_ABSOLUTE_SECONDS` | `28800` | Non-sliding maximum lifetime |
+| `AUTH_COOKIE_SECURE` | `true` | Secure cookie; use `false` only for isolated HTTP development |
+| `AUTH_ALLOWED_ORIGINS` | empty | Optional comma-separated exact allowed browser origins when the reverse proxy changes Host |
+| `AUTH_TRUSTED_PROXY_CIDRS` | empty | Explicit direct-peer proxy IPs/CIDRs permitted to supply one overwritten X-Forwarded-For address |
+
+Lifetimes must be 1–604800 seconds. Configure known, narrow proxy CIDRs only;
+never `0.0.0.0/0` or `::/0`. Uvicorn proxy-header rewriting is disabled so
+untrusted forwarding headers cannot change the security principal's address.
+Without trusted proxy configuration audits intentionally record the direct
+peer. Nginx overwrites X-Forwarded-For; do not attach untrusted containers to a
+trusted network. Cookies are HttpOnly, SameSite=Strict, host-only, scoped to
+`/api/auth`; set and clear attributes match. Use HTTPS publicly.
+
+Writes require `X-Hablar-Intent: admin` and an approved Origin; cross-site
+Fetch Metadata is rejected. No permissive CORS is enabled. Payloads are bounded.
+The application emits `SameSite=Strict`. In this workspace the external Replit
+Preview proxy was observed rewriting it to `SameSite=None` while preserving
+Secure and HttpOnly, to support the embedded preview. Origin/intent enforcement
+is therefore mandatory even when the application asks for Strict. The direct
+application response was verified as Strict; do not weaken production cookie
+configuration to reproduce the preview's transport behavior.
+Login errors do not disclose whether the email exists. Durable keyed account
+and IP attempt windows limit attempts to 10/account and 30/IP per 15 minutes.
+Counters survive restarts; they expire logically rather than locking accounts
+permanently. Password KDF concurrency is bounded per process.
+
+## Lifecycle and audit
+
+- Login rotates the cookie and revokes any previous session in that browser.
+  Session creation and login audit commit together, or neither succeeds.
+- `GET /api/auth/session` authorizes without extending idle time. Only deliberate
+  authenticated `POST /api/auth/activity` extends it. The minimal current UI has
+  no keep-alive action or background activity writes.
+- Each authorized request rejects expiry/revocation immediately. Startup and a
+  30-second background reconciliation scan encrypted session histories in
+  bounded batches. Row locks and deterministic event IDs make repeats safe.
+- History stores start, last activity, idle/absolute deadlines, stop reason,
+  effective stop time and processing time. Actual timeout is the earlier
+  deadline, not the next request or cleanup time. Active stops are null.
+  Timeout creates no invented logout event or end IP/browser. Closing a tab
+  does nothing server-side.
+- Explicit logout first commits token invalidation and an encrypted pending
+  audit event. It then appends the audit and clears the pending copy. An audit
+  failure returns 503 **after invalidation**, clears the cookie, and leaves the
+  pending record for restart-safe reconciliation. A database failure before
+  invalidation is not claimed as successful logout; the client offers retry.
+- Audit payloads hold server UTC timestamp, event type, peer/trusted client IP,
+  bounded user agent and relational user/session associations. Database trigger
+  blocks audit UPDATE/DELETE. No audit viewer or management API is exposed.
+- `auth_store.revoke_session(pool, session_id)` is a server-side operator
+  primitive for exact-time revocation, not an HTTP endpoint. Do not manually
+  delete session rows or edit token digests as a replacement for this primitive.
+
+Launch-email bearer authorization remains separate and unchanged.
+
+## Crawler handling
+
+All three route roots and descendants receive initial noindex metadata in Vite
+development. Static generation emits private route HTML; Vite preview and nginx
+serve the private head rather than the public home fallback for descendants.
+Client navigation also updates metadata. Robots disallows these roots; the
+public sitemap remains limited to `/` and `/privacy`. Other static hosts must
+rewrite private roots/descendants to `/admin/index.html`, not `/index.html`.
+Crawler directives are not access control; the API enforces sessions/roles.
+
+No regression suites, release checks or release builds are authorized for this
+change. Use only direct feature-specific verification, with disposable
+authentication fixtures for invalid passwords/throttling.
+
+### Verification performed
+
+- Direct isolated-schema checks passed for provisioning, bounded input, CSRF,
+  login and cookie attributes, read-only refresh, deliberate activity, rotation,
+  idle/absolute expiry, restart-style reconciliation, revocation, logout,
+  encrypted history/audits, throttling and audit immutability.
+- Injected audit failures verified atomic login rollback, committed logout
+  invalidation, and idempotent recovery of the encrypted pending logout event.
+  Disposable schema was removed afterward; the requested account was not used
+  for invalid-password or throttling checks.
+- The requested account completed browser login, refresh and logout. An aborted
+  logout kept the signed-in screen with an honest retry message; retry cleared
+  the cookie and refresh stayed logged out.
+- Browser checks found no horizontal overflow or unnamed controls on portal,
+  login and signed-in screens at 320, 768 and 1280 pixels wide.
+- Direct private-route HTML/robots/sitemap checks passed, including descendants.
+  The static-head generator and preview middleware were checked directly,
+  without a release build.
+- Not verified: a built production image/nginx runtime or deployed production
+  behavior. No deployment, release builds, regression suites or release checks
+  were run. The browser's login-Origin measurement was inconclusive, but login
+  succeeded through the server's mandatory Origin check and isolated cross-origin
+  requests were rejected.

@@ -1,4 +1,5 @@
 export * from "./waitlist";
+export * from "./auth";
 // Export your models here. Add one export per file
 // export * from "./posts";
 //

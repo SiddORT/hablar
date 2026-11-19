@@ -11,6 +11,8 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import NotFound from '@/pages/not-found';
 import LegalPage from '@/pages/legal';
+import PortalsPage from '@/pages/portals';
+import AdminPage from '@/pages/admin';
 import { usePageSeo } from '@/lib/use-page-seo';
 import { ListeningMoment, OurServices, AboutHablar, PurposeMission } from '@/components/landing-story';
 import { ThemeProvider, ThemeSelector } from '@/components/theme-selector';
@@ -450,10 +452,11 @@ function Router() {
   const [dockState, setDockState] = useState({ visible: true, launchVisible: true });
   const [showReturnToTop, setShowReturnToTop] = useState(false);
   const isLegalPage = location === '/privacy';
+  const isPortalPage = location === '/portals' || location === '/portal' || location === '/admin';
   usePageSeo(location);
   useEffect(() => {
     const scrollport = document.querySelector<HTMLElement>('.app-scrollport');
-    if (!scrollport) return;
+    if (!scrollport || isPortalPage) return;
 
     const updateVisibility = () => {
       const scrollTop = scrollport.scrollTop;
@@ -464,8 +467,9 @@ function Router() {
     updateVisibility();
     scrollport.addEventListener('scroll', updateVisibility, { passive: true });
     return () => scrollport.removeEventListener('scroll', updateVisibility);
-  }, [location]);
+  }, [location, isPortalPage]);
   useEffect(() => {
+    if (isPortalPage) return;
     const signupSection = document.getElementById('launch-note');
     const scrollport = document.querySelector<HTMLElement>('.app-scrollport');
     if (!scrollport) return;
@@ -544,17 +548,21 @@ function Router() {
       window.removeEventListener('resize', updateAfterScroll);
       dock?.removeEventListener('focusout', updateAfterScroll);
     };
-  }, [location]);
+  }, [location, isPortalPage]);
   return (
     <RoutedErrorBoundary>
       <>
         <div className="app-scrollport">
           <Switch>
             <Route path="/" component={Home} />
+            <Route path="/portals" component={PortalsPage} />
+            <Route path="/portal" component={PortalsPage} />
+            <Route path="/admin" component={AdminPage} />
             <Route path="/privacy"><LegalPage footer={<Footer />} /></Route>
             <Route component={NotFound} />
           </Switch>
         </div>
+        {!isPortalPage && (<>
         <div
           className={`launch-sticky-dock${dockState.launchVisible ? '' : ' is-launch-hidden'}${dockState.visible ? '' : ' is-content-section-visible'}${isLegalPage ? ' is-legal-page' : ''}`}
           aria-hidden={!dockState.visible}
@@ -599,6 +607,7 @@ function Router() {
         >
           <ArrowUp size={19} aria-hidden="true" />
         </button>
+        </>)}
       </>
     </RoutedErrorBoundary>
   );

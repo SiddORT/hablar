@@ -9,6 +9,68 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Start a superadmin session
+ */
+export const AdminLoginHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const adminLoginBodyEmailMax = 254;
+
+export const adminLoginBodyPasswordMax = 1024;
+
+
+
+export const AdminLoginBody = zod.object({
+  "email": zod.string().max(adminLoginBodyEmailMax),
+  "password": zod.string().min(1).max(adminLoginBodyPasswordMax)
+})
+
+export const AdminLoginResponse = zod.object({
+  "authenticated": zod.boolean(),
+  "role": zod.enum(['superadmin']),
+  "idleExpiresAt": zod.coerce.date(),
+  "absoluteExpiresAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Read session without extending idle time
+ */
+export const GetAdminSessionResponse = zod.object({
+  "authenticated": zod.boolean(),
+  "role": zod.enum(['superadmin']),
+  "idleExpiresAt": zod.coerce.date(),
+  "absoluteExpiresAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Deliberate authenticated activity
+ */
+export const AdminActivityHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const AdminActivityResponse = zod.object({
+  "authenticated": zod.boolean(),
+  "role": zod.enum(['superadmin']),
+  "idleExpiresAt": zod.coerce.date(),
+  "absoluteExpiresAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Revoke current session and record explicit logout
+ */
+export const AdminLogoutHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const AdminLogoutResponse = zod.void()
+
+
+/**
  * Returns server health status
  * @summary Health check
  */

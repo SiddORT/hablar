@@ -1,0 +1,37 @@
+import { Link } from 'wouter';
+import { ArrowUpRight, Headphones, MessageCircle, ShieldCheck } from 'lucide-react';
+import { PortalShell } from '@/components/portal-shell';
+
+export default function PortalsPage() {
+  return (
+    <PortalShell labelledBy="portals-heading">
+      <div className="portal-intro">
+        <span className="section-kicker">HABLAR portals</span>
+        <h1 id="portals-heading">Choose your <span>doorway</span></h1>
+        <p>Each person who helps HABLAR listen will have their own space. For now, one door is open.</p>
+      </div>
+      <ul className="portal-grid" role="list">
+        <li className="portal-card portal-card--open" data-testid="card-portal-admin">
+          <span className="portal-card__icon" aria-hidden="true"><ShieldCheck size={22} /></span>
+          <h2>Admin</h2>
+          <p>Sign in to look after the HABLAR space.</p>
+          <Link href="/admin" className="button-primary portal-card__action" data-testid="link-portal-admin">
+            Go to Admin sign in <ArrowUpRight size={17} aria-hidden="true" />
+          </Link>
+        </li>
+        <li className="portal-card" data-testid="card-portal-agent">
+          <span className="portal-card__icon" aria-hidden="true"><Headphones size={22} /></span>
+          <h2>Agent</h2>
+          <p>A place for our listeners to settle in before each conversation.</p>
+          <span className="portal-soon" data-testid="status-portal-agent">Coming soon</span>
+        </li>
+        <li className="portal-card" data-testid="card-portal-caller">
+          <span className="portal-card__icon" aria-hidden="true"><MessageCircle size={22} /></span>
+          <h2>Caller</h2>
+          <p>Your own quiet corner to reach someone who will listen.</p>
+          <span className="portal-soon" data-testid="status-portal-caller">Coming soon</span>
+        </li>
+      </ul>
+    </PortalShell>
+  );
+}

@@ -5,6 +5,30 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface AdminLoginInput {
+  /** @maxLength 254 */
+  email: string;
+  /**
+     * @minLength 1
+     * @maxLength 1024
+     */
+  password: string;
+}
+
+export type AdminSessionRole = typeof AdminSessionRole[keyof typeof AdminSessionRole];
+
+
+export const AdminSessionRole = {
+  superadmin: 'superadmin',
+} as const;
+
+export interface AdminSession {
+  authenticated: boolean;
+  role: AdminSessionRole;
+  idleExpiresAt: string;
+  absoluteExpiresAt: string;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -34,4 +58,16 @@ export interface WaitlistSignupResponse {
 export interface ApiError {
   detail: string;
 }
+
+/**
+ * Authenticated superadmin session
+ */
+export type AdminSessionResponse = AdminSession;
+
+export type AuthIntentParameter = typeof AuthIntentParameter[keyof typeof AuthIntentParameter];
+
+
+export const AuthIntentParameter = {
+  admin: 'admin',
+} as const;
 

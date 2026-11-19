@@ -2,6 +2,9 @@ export const landingTitle = 'HABLAR — A Human Listening Space, Coming Soon';
 export const landingDescription = 'HABLAR is developing a human listening space. Discover our purpose and philosophy, read the Privacy Notice, and request one launch update.';
 
 export const publicPaths = ['/', '/privacy'] as const;
+export const privatePaths = ['/admin', '/portal', '/portals'] as const;
+export const isPrivatePath = (path: string) =>
+  privatePaths.some((root) => path === root || path.startsWith(`${root}/`));
 
 export function normalizeSiteOrigin(value: string): string {
   if (!value.trim()) return '';
@@ -22,6 +25,10 @@ export function normalizeSiteOrigin(value: string): string {
 }
 
 export function pageMetadata(path: string) {
+  if (isPrivatePath(path)) return {
+    title: `${path === '/admin' || path.startsWith('/admin/') ? 'Admin sign in' : 'Portals'} | HABLAR`,
+    description: 'Private HABLAR portal access.',
+  };
   if (path === '/') return { title: landingTitle, description: landingDescription };
   if (path === '/privacy') {
     const title = 'Privacy Notice';
@@ -81,9 +88,10 @@ export function seoHead(path: string, origin: string) {
 }
 
 export function robotsText(origin: string) {
+  const privateRules = privatePaths.map((path) => `Disallow: ${path}`).join('\n');
   return origin
-    ? `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`
-    : 'User-agent: *\nDisallow: /\n';
+    ? `User-agent: *\nAllow: /\n${privateRules}\nSitemap: ${origin}/sitemap.xml\n`
+    : `User-agent: *\nDisallow: /\n${privateRules}\n`;
 }
 
 export function sitemapXml(origin: string) {

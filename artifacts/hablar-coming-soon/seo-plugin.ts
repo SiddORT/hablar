@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Plugin } from 'vite';
-import { publicPaths, robotsText, seoHead, sitemapXml } from './src/lib/seo';
+import { isPrivatePath, privatePaths, publicPaths, robotsText, seoHead, sitemapXml } from './src/lib/seo';
 
 const start = '<!-- hablar-seo:start -->';
 const end = '<!-- hablar-seo:end -->';
@@ -32,6 +32,10 @@ export function seoPlugin(origin: string, base: string): Plugin {
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         const route = routeFromUrl(request.url || '/');
+        if (isPrivatePath(route)) {
+          response.setHeader('X-Robots-Tag', 'noindex, nofollow');
+          response.setHeader('Cache-Control', 'no-store');
+        }
         if (route !== '/robots.txt' && route !== '/sitemap.xml') return next();
         response.setHeader('Content-Type', route === '/robots.txt' ? 'text/plain; charset=utf-8' : 'application/xml; charset=utf-8');
         response.end(route === '/robots.txt' ? robotsText(origin) : sitemapXml(origin));
@@ -40,9 +44,13 @@ export function seoPlugin(origin: string, base: string): Plugin {
     configurePreviewServer(server) {
       // Vite's SPA fallback otherwise returns the home head for extensionless
       // policy URLs, even when the route's index.html exists on disk.
-      server.middlewares.use((request, _response, next) => {
+      server.middlewares.use((request, response, next) => {
         const route = routeFromUrl(request.url || '/');
-        if (route === '/privacy') {
+        if (isPrivatePath(route)) {
+          response.setHeader('X-Robots-Tag', 'noindex, nofollow');
+          response.setHeader('Cache-Control', 'no-store');
+          request.url = `${base.replace(/\/$/, '')}/admin/index.html`;
+        } else if (route === '/privacy') {
           request.url = `${base.replace(/\/$/, '')}${route}/index.html`;
         }
         next();
@@ -54,7 +62,7 @@ export function seoPlugin(origin: string, base: string): Plugin {
       await Promise.all([
         writeFile(path.join(options.dir, 'robots.txt'), robotsText(origin)),
         writeFile(path.join(options.dir, 'sitemap.xml'), sitemapXml(origin)),
-        ...publicPaths.filter((route) => route !== '/').map(async (route) => {
+        ...[...publicPaths, ...privatePaths].filter((route) => route !== '/').map(async (route) => {
           const directory = path.join(options.dir!, route.slice(1));
           await mkdir(directory, { recursive: true });
           await writeFile(path.join(directory, 'index.html'), replaceHead(html, route, origin));

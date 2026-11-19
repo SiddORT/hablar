@@ -7,7 +7,8 @@ from pathlib import Path
 
 import asyncpg
 
-MIGRATIONS = Path("/app/migrations")
+MIGRATIONS = (Path("/app/migrations") if Path("/app/migrations").is_dir()
+              else Path(__file__).resolve().parents[2] / "lib/db/drizzle")
 INITIAL = "0000_initial.sql"
 HISTORY = "public.hablar_schema_migrations"
 LOCK_ID = 726184203
@@ -231,7 +232,7 @@ async def apply(conn):
 
 async def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("baseline", "apply"))
+    parser.add_argument("command", choices=("baseline", "apply", "setup"))
     command = parser.parse_args().command
 
     url = os.environ.get("DATABASE_URL")
@@ -245,6 +246,11 @@ async def main():
             if command == "baseline":
                 await baseline(conn)
             else:
+                if command == "setup":
+                    legacy = await conn.fetchval("SELECT to_regclass('public.waitlist_signups')")
+                    history = await conn.fetchval("SELECT to_regclass($1)", HISTORY)
+                    if legacy and not history:
+                        await baseline(conn)
                 await apply(conn)
         finally:
             await conn.execute("SELECT pg_advisory_unlock($1)", LOCK_ID)

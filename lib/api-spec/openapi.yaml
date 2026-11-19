@@ -13,6 +13,62 @@ tags:
   - name: waitlist
     description: HABLAR launch notification signups
 paths:
+  /auth/login:
+    post:
+      operationId: adminLogin
+      tags: [auth]
+      summary: Start a superadmin session
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLoginInput"
+      responses:
+        "200":
+          $ref: "#/components/responses/AdminSession"
+        "401":
+          description: Invalid credentials
+        "403":
+          description: Same-origin intent required
+        "429":
+          description: Too many attempts
+  /auth/session:
+    get:
+      operationId: getAdminSession
+      tags: [auth]
+      summary: Read session without extending idle time
+      responses:
+        "200":
+          $ref: "#/components/responses/AdminSession"
+        "401":
+          description: No active superadmin session
+  /auth/activity:
+    post:
+      operationId: adminActivity
+      tags: [auth]
+      summary: Deliberate authenticated activity
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      responses:
+        "200":
+          $ref: "#/components/responses/AdminSession"
+        "401":
+          description: No active session
+  /auth/logout:
+    post:
+      operationId: adminLogout
+      tags: [auth]
+      summary: Revoke current session and record explicit logout
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      responses:
+        "204":
+          description: Session invalidated
+        "503":
+          description: Session invalidated but logout audit could not be saved
   /healthz:
     get:
       operationId: healthCheck
@@ -52,7 +108,49 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 components:
+  parameters:
+    AuthIntent:
+      in: header
+      name: X-Hablar-Intent
+      required: true
+      schema:
+        type: string
+        enum: [admin]
+  responses:
+    AdminSession:
+      description: Authenticated superadmin session
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AdminSession"
   schemas:
+    AdminLoginInput:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+    AdminSession:
+      type: object
+      required: [authenticated, role, idleExpiresAt, absoluteExpiresAt]
+      properties:
+        authenticated:
+          type: boolean
+        role:
+          type: string
+          enum: [superadmin]
+        idleExpiresAt:
+          type: string
+          format: date-time
+        absoluteExpiresAt:
+          type: string
+          format: date-time
     HealthStatus:
       type: object
       properties:

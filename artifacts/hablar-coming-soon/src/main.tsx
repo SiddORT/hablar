@@ -6,6 +6,9 @@ import { SiteLoader } from '@/components/site-loader';
 
 import './index.css';
 
+const initialPath = window.location.pathname.slice(import.meta.env.BASE_URL.replace(/\/$/, '').length);
+const isPrivateEntry = /^\/(admin|portal|portals)(\/|$)/.test(initialPath);
+
 createRoot(document.getElementById('root')!, {
   // Keeps caught errors off reportError(), which would raise the dev overlay.
   onCaughtError: (error, errorInfo) => {
@@ -15,7 +18,7 @@ createRoot(document.getElementById('root')!, {
   <ErrorBoundary>
     <>
       <App />
-      <SiteLoader />
+      {!isPrivateEntry && <SiteLoader />}
     </>
   </ErrorBoundary>,
 );

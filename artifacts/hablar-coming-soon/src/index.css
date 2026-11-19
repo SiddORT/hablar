@@ -1106,13 +1106,13 @@ html[data-theme="yellow-orange"] {
 .portal-page--admin {
   background: linear-gradient(
     to bottom,
-    #ffe347 0%,
-    #ffe347 8%,
-    #ffbc78 24%,
-    #f8a8cd 42%,
-    #f28e92 60%,
-    #94c7f5 80%,
-    #93d9b0 100%
+    #fff7d6 0%,
+    #fff7d6 8%,
+    #ffead6 24%,
+    #fbe5ef 42%,
+    #fbe2e3 60%,
+    #e4effb 80%,
+    #e3f2e9 100%
   );
 }
 .portal-page--admin::before { display: none; }

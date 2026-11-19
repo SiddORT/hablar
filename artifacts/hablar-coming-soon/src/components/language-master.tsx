@@ -5,7 +5,7 @@ import {
   getLanguages, createLanguage, updateLanguage, deleteLanguage, setLanguageStatus, getAdminSession,
   type Language, type LanguagePage,
 } from '@workspace/api-client-react';
-import { ChevronLeft, ChevronRight, Languages, Pencil, Plus, Power, RefreshCw, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Languages, Pencil, Plus, Power, RefreshCw, Search, Trash2, X } from 'lucide-react';
 
 type Filter = 'All' | 'Active' | 'Inactive';
 const WRITE = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' as const };
@@ -20,6 +20,8 @@ type Editing = { mode: 'add' } | { mode: 'edit'; lang: Language } | null;
 
 export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) => void }) {
   const [filter, setFilter] = useState<Filter>('All');
+  const [search, setSearch] = useState('');
+  const [draftSearch, setDraftSearch] = useState('');
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
   const [tick, setTick] = useState(0);
@@ -45,7 +47,7 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
   useEffect(() => {
     const ctrl = new AbortController();
     setState((s) => ({ kind: 'loading', prev: s.kind === 'ok' ? s.data : s.kind === 'loading' ? s.prev : undefined }));
-    getLanguages({ page, pageSize, ...(filter !== 'All' ? { status: filter } : {}) }, { ...READ, signal: ctrl.signal })
+    getLanguages({ page, pageSize, ...(filter !== 'All' ? { status: filter } : {}), ...(search ? { search } : {}) }, { ...READ, signal: ctrl.signal })
       .then((data) => {
         if (ctrl.signal.aborted) return;
         setState({ kind: 'ok', data });
@@ -58,7 +60,7 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
         setState({ kind: 'error', message: err instanceof TypeError ? 'The connection was interrupted.' : 'We could not load languages.' });
       });
     return () => ctrl.abort();
-  }, [page, pageSize, filter, tick]);
+  }, [page, pageSize, filter, search, tick]);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
@@ -219,6 +221,22 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
           ))}
         </div>
         {data && <span className="aw-muted" data-testid="text-language-total">{data.total} language{data.total === 1 ? '' : 's'}</span>}
+        <form className="im-search" role="search" aria-label="Search languages" onSubmit={(event) => {
+          event.preventDefault();
+          const value = draftSearch.trim();
+          setDraftSearch(value); setPage(1);
+          if (value === search) refresh(); else setSearch(value);
+        }}>
+          <label htmlFor="lm-search" className="visually-hidden">Search language name</label>
+          <span className="im-search-field">
+            <Search size={15} aria-hidden="true" />
+            <input id="lm-search" type="search" className="lm-input" value={draftSearch} maxLength={200}
+              placeholder="Search language name" onChange={(event) => setDraftSearch(event.target.value)} data-testid="input-search-languages" />
+          </span>
+          <button type="submit" className="aw-btn" disabled={loading} data-testid="button-search-languages">Search</button>
+          <button type="button" className="aw-btn" disabled={!search && !draftSearch} data-testid="button-clear-search-languages"
+            onClick={() => { setSearch(''); setDraftSearch(''); setPage(1); }}>Clear</button>
+        </form>
       </div>
 
       <div aria-live="polite" className="lm-notice-slot">
@@ -241,7 +259,7 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
         {state.kind === 'ok' && items.length === 0 && (
           <div className="aw-state" data-testid="text-languages-empty">
             <Languages size={28} aria-hidden="true" />
-            <p>{filter === 'All' ? 'No languages yet. Add the first one.' : `No ${filter.toLowerCase()} languages.`}</p>
+            <p>{search ? 'No languages match your search.' : filter === 'All' ? 'No languages yet. Add the first one.' : `No ${filter.toLowerCase()} languages.`}</p>
           </div>
         )}
         {(showSkeleton || items.length > 0) && (

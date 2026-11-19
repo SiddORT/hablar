@@ -84,7 +84,7 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
     }
     if (s === 409) return 'An issue with this name already exists.';
     if (s === 404) return 'That issue no longer exists. The list has been refreshed.';
-    if (s === 400 || s === 422) return 'Use a name of 1 to 100 characters and a description of 1 to 2000 characters.';
+    if (s === 400 || s === 422) return 'Use a name of 1 to 100 characters and an optional description of up to 2000 characters.';
     if (err instanceof TypeError) return 'The connection was interrupted. Nothing was confirmed as saved.';
     return fallback;
   }
@@ -121,7 +121,6 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
     const d = desc.trim();
     if (!n) { setFormError('Enter an issue name.'); return; }
     if (n.length > 100) { setFormError('Use 100 characters or fewer for the name.'); return; }
-    if (!d) { setFormError('Enter a description.'); return; }
     if (d.length > 2000) { setFormError('Use 2000 characters or fewer for the description.'); return; }
     busy.current = true; setSaving(true); setFormError(null);
     try {
@@ -239,6 +238,7 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
               onClick={() => { setFilter(f); setPage(1); }} data-testid={`filter-issues-${f.toLowerCase()}`}>{f}</button>
           ))}
         </div>
+        {data && <span className="aw-muted" data-testid="text-issue-total">{data.total} issue{data.total === 1 ? '' : 's'}{search ? ' found' : ''}</span>}
         <form className="im-search" role="search" onSubmit={applySearch} aria-label="Search issues">
           <label htmlFor="im-search" className="visually-hidden">Search name or description</label>
           <span className="im-search-field">
@@ -249,7 +249,6 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
           <button type="submit" className="aw-btn" disabled={loading} data-testid="button-search-issues">Search</button>
           <button type="button" className="aw-btn" onClick={clearSearch} disabled={!search && !draft} data-testid="button-clear-search-issues">Clear</button>
         </form>
-        {data && <span className="aw-muted" data-testid="text-issue-total">{data.total} issue{data.total === 1 ? '' : 's'}{search ? ' found' : ''}</span>}
       </div>
 
       <div aria-live="polite" className="lm-notice-slot">
@@ -297,7 +296,7 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
                       <tr key={issue.id} data-testid={`row-issue-${issue.id}`}>
                         <td className="lm-sr">{startRow + i + 1}</td>
                         <td className="lm-name im-name" data-testid={`text-issue-name-${issue.id}`}>{issue.name}</td>
-                        <td className="im-desc" data-testid={`text-issue-description-${issue.id}`}>{issue.description}</td>
+                        <td className="im-desc" data-testid={`text-issue-description-${issue.id}`}>{issue.description || '—'}</td>
                         <td><span className={`aw-pill ${issue.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-issue-${issue.id}`}>{issue.status}</span></td>
                         <td>
                           <div className="lm-actions">
@@ -363,12 +362,12 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
                 aria-invalid={!!formError && (!name.trim() || name.trim().length > 100)}
                 aria-describedby={formError ? 'im-form-err im-name-hint' : 'im-name-hint'} data-testid="input-issue-name" />
               <div className="lm-hint" id="im-name-hint"><span>Unique, case-insensitive.</span><span>{name.trim().length}/100</span></div>
-              <label htmlFor="im-desc" className="lm-label im-gap">Description</label>
+              <label htmlFor="im-desc" className="lm-label im-gap">Description (optional)</label>
               <textarea id="im-desc" className="lm-input im-textarea" value={desc} maxLength={2000} rows={5}
                 onChange={(e) => { setDesc(e.target.value); if (formError) setFormError(null); }}
-                aria-invalid={!!formError && !!name.trim() && (!desc.trim() || desc.trim().length > 2000)}
+                aria-invalid={!!formError && desc.trim().length > 2000}
                 aria-describedby={formError ? 'im-form-err im-desc-hint' : 'im-desc-hint'} data-testid="input-issue-description" />
-              <div className="lm-hint" id="im-desc-hint"><span>Required.</span><span>{desc.trim().length}/2000</span></div>
+              <div className="lm-hint" id="im-desc-hint"><span>Optional.</span><span>{desc.trim().length}/2000</span></div>
               {formError && <p id="im-form-err" className="form-status form-status--error" role="alert" data-testid="text-issue-form-error">{formError}</p>}
               <div className="lm-dialog-actions">
                 <DialogPrimitive.Close asChild>

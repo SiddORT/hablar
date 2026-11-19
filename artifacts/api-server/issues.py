@@ -16,7 +16,7 @@ Status = Literal["Active", "Inactive"]
 class IssueInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=100)
-    description: str = Field(min_length=1, max_length=2000)
+    description: str = Field(default="", max_length=2000)
 
     @field_validator("name", "description", mode="before")
     @classmethod

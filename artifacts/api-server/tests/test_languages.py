@@ -170,3 +170,12 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sorted(await asyncio.gather(create("Spanish"), create(" spanish "))), [201, 409])
         with self.assertRaises(asyncpg.UniqueViolationError):
             await self.pool.execute("INSERT INTO languages(name) VALUES('SPANISH')")
+
+    async def test_search_is_case_insensitive_and_filters_before_pagination(self):
+        for name in ("English", "Hindi", "French"):
+            await self.request("POST", body={"name": name})
+        code, result = await self.request(suffix="?search=EN&pageSize=1&page=2")
+        self.assertEqual((code, result["total"], result["totalPages"], result["items"][0]["name"]),
+                         (200, 2, 2, "French"))
+        _, literal = await self.request(suffix="?search=%25")
+        self.assertEqual(literal["total"], 0)

@@ -18,11 +18,12 @@ class IssueValidationTests(unittest.TestCase):
     def test_trimmed_input(self):
         value = issues.IssueInput(name="  Work  ", description="  A difficult day  ")
         self.assertEqual((value.name, value.description), ("Work", "A difficult day"))
+        self.assertEqual(issues.IssueInput(name="Name").description, "")
+        self.assertEqual(issues.IssueInput(name="Name", description="  ").description, "")
 
     def test_invalid_values(self):
         for payload in (
             {"name": " ", "description": "Valid"},
-            {"name": "Name", "description": " "},
             {"name": "x" * 101, "description": "Valid"},
             {"name": "Name", "description": "x" * 2001},
             {"name": "Name", "description": "Valid", "status": "Active"},
@@ -46,6 +47,8 @@ class IssueDatabaseTests(unittest.IsolatedAsyncioTestCase):
         async with self.pool.acquire() as conn:
             await conn.execute((Path(__file__).resolve().parents[3] /
                                 "lib/db/drizzle/0003_issues.sql").read_text())
+            await conn.execute((Path(__file__).resolve().parents[3] /
+                                "lib/db/drizzle/0004_optional_issue_description.sql").read_text())
         self.request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(db_pool=self.pool)))
         self.auth = patch.object(issues, "locked_session", AsyncMock(return_value=({"id": uuid.uuid4()}, {})))
         self.intent = patch.object(issues, "require_intent")
@@ -109,3 +112,14 @@ class IssueDatabaseTests(unittest.IsolatedAsyncioTestCase):
                 await issues.create_issue(self.request, issues.IssueInput(name="Blocked", description="Blocked"))
             self.assertEqual(blocked.exception.status_code, 403)
         self.assertEqual((await self.listing())["total"], 0)
+
+    async def test_description_can_be_omitted_and_cleared(self):
+        created = await issues.create_issue(self.request, issues.IssueInput(name="No description"))
+        self.assertEqual(created["description"], "")
+        updated = await issues.update_issue(uuid.UUID(created["id"]), self.request,
+                                           issues.IssueInput(name="No description", description="Some details"))
+        self.assertEqual(updated["description"], "Some details")
+        cleared = await issues.update_issue(uuid.UUID(created["id"]), self.request,
+                                           issues.IssueInput(name="No description", description=" "))
+        self.assertEqual(cleared["description"], "")
+        self.assertEqual((await self.listing())["items"][0]["description"], "")

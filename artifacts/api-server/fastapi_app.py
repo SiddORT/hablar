@@ -382,7 +382,7 @@ async def validation_error_handler(
     # Do not echo Pydantic's `input` field: it can contain contact information.
     return JSONResponse(
         status_code=422,
-        content={"detail": "Enter an issue name of 1–100 characters, a description of 1–2000 characters, and valid filters."
+        content={"detail": "Enter an issue name of 1–100 characters, an optional description of up to 2000 characters, and valid filters."
                  if _request.url.path.startswith("/api/auth/issues")
                  else "Enter a language name of 1–100 characters and a valid status, page, and page size."
                  if _request.url.path.startswith("/api/auth/languages")

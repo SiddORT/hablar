@@ -46,13 +46,14 @@ export const CreateIssueHeader = zod.object({
 
 export const createIssueBodyNameMax = 100;
 
+export const createIssueBodyDescriptionDefault = ``;
 export const createIssueBodyDescriptionMax = 2000;
 
 
 
 export const CreateIssueBody = zod.object({
   "name": zod.string().min(1).max(createIssueBodyNameMax),
-  "description": zod.string().min(1).max(createIssueBodyDescriptionMax)
+  "description": zod.string().max(createIssueBodyDescriptionMax).default(createIssueBodyDescriptionDefault)
 })
 
 export const CreateIssueResponse = zod.object({
@@ -74,13 +75,14 @@ export const UpdateIssueHeader = zod.object({
 
 export const updateIssueBodyNameMax = 100;
 
+export const updateIssueBodyDescriptionDefault = ``;
 export const updateIssueBodyDescriptionMax = 2000;
 
 
 
 export const UpdateIssueBody = zod.object({
   "name": zod.string().min(1).max(updateIssueBodyNameMax),
-  "description": zod.string().min(1).max(updateIssueBodyDescriptionMax)
+  "description": zod.string().max(updateIssueBodyDescriptionMax).default(updateIssueBodyDescriptionDefault)
 })
 
 export const UpdateIssueResponse = zod.object({
@@ -133,12 +135,15 @@ export const getLanguagesQueryPageMax = 1000000;
 export const getLanguagesQueryPageSizeDefault = 10;
 export const getLanguagesQueryPageSizeMax = 100;
 
+export const getLanguagesQuerySearchMax = 200;
+
 
 
 export const GetLanguagesQueryParams = zod.object({
   "page": zod.coerce.number().int().min(1).max(getLanguagesQueryPageMax).default(getLanguagesQueryPageDefault),
   "pageSize": zod.coerce.number().int().min(1).max(getLanguagesQueryPageSizeMax).default(getLanguagesQueryPageSizeDefault),
-  "status": zod.enum(['Active', 'Inactive']).optional()
+  "status": zod.enum(['Active', 'Inactive']).optional(),
+  "search": zod.coerce.string().max(getLanguagesQuerySearchMax).optional()
 })
 
 export const GetLanguagesResponse = zod.object({

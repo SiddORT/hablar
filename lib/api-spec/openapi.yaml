@@ -116,6 +116,7 @@ paths:
         - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
         - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
         - {in: query, name: status, schema: {type: string, enum: [Active, Inactive]}}
+        - {in: query, name: search, schema: {type: string, maxLength: 200}}
       responses:
         "200":
           description: Filtered languages in creation order, with page clamped to available pages
@@ -344,10 +345,10 @@ components:
     IssueInput:
       type: object
       additionalProperties: false
-      required: [name, description]
+      required: [name]
       properties:
         name: {type: string, minLength: 1, maxLength: 100}
-        description: {type: string, minLength: 1, maxLength: 2000}
+        description: {type: string, maxLength: 2000, default: ""}
     IssueStatusInput:
       type: object
       additionalProperties: false

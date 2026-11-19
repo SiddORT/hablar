@@ -39,6 +39,7 @@ async def list_languages(
     page: int = Query(default=1, ge=1, le=1_000_000),
     pageSize: int = Query(default=10, ge=1, le=100),
     status: Status | None = None,
+    search: str = Query(default="", max_length=200),
 ):
     async with request.app.state.db_pool.acquire() as conn, conn.transaction():
         current, _ = await locked_session(conn, request)
@@ -50,6 +51,7 @@ async def list_languages(
             """
             WITH filtered AS MATERIALIZED (
                 SELECT * FROM languages WHERE ($1::varchar IS NULL OR status=$1)
+                AND ($4::text = '' OR strpos(lower(name),lower($4)) > 0)
             ), summary AS (
                 SELECT count(*)::int AS total FROM filtered
             ), bounds AS (
@@ -61,7 +63,7 @@ async def list_languages(
                 SELECT * FROM filtered ORDER BY created_at,id
                 LIMIT $3 OFFSET (least($2,b.pages)-1)*$3
             ) l ON true ORDER BY l.created_at,l.id
-            """, status, page, pageSize)
+            """, status, page, pageSize, search.strip())
     return {"items": [language(row) for row in rows if row["id"] is not None],
             "total": rows[0]["total"], "page": rows[0]["page"],
             "pageSize": pageSize, "totalPages": rows[0]["pages"]}

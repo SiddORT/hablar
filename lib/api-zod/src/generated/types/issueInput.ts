@@ -12,9 +12,6 @@ export interface IssueInput {
      * @maxLength 100
      */
   name: string;
-  /**
-     * @minLength 1
-     * @maxLength 2000
-     */
-  description: string;
+  /** @maxLength 2000 */
+  description?: string;
 }

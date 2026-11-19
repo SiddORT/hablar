@@ -19,4 +19,8 @@ page?: number;
  */
 pageSize?: number;
 status?: GetLanguagesStatus;
+/**
+ * @maxLength 200
+ */
+search?: string;
 };

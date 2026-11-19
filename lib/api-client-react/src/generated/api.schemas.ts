@@ -11,11 +11,8 @@ export interface IssueInput {
      * @maxLength 100
      */
   name: string;
-  /**
-     * @minLength 1
-     * @maxLength 2000
-     */
-  description: string;
+  /** @maxLength 2000 */
+  description?: string;
 }
 
 export type IssueStatusInputStatus = typeof IssueStatusInputStatus[keyof typeof IssueStatusInputStatus];
@@ -234,6 +231,10 @@ page?: number;
  */
 pageSize?: number;
 status?: GetLanguagesStatus;
+/**
+ * @maxLength 200
+ */
+search?: string;
 };
 
 export type GetLanguagesStatus = typeof GetLanguagesStatus[keyof typeof GetLanguagesStatus];

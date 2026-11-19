@@ -6,7 +6,6 @@ import { BrandLogo } from '@/components/brand-logo';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import './admin-workspace.css';
 
-const PAGE_SIZE = 20;
 const fmt = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric',
   hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
@@ -146,6 +145,7 @@ function EventsDrawer({ log, onClose, returnFocus }: { log: AdminLog | null; onC
 }
 
 function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
+  const [pageSize, setPageSize] = useState(20);
   const [stack, setStack] = useState<(string | undefined)[]>([undefined]);
   const cursor = stack[stack.length - 1];
   const [filters, setFilters] = useState<Filters>({});
@@ -165,7 +165,7 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
     const ctrl = new AbortController();
     setSelected(null);
     setState({ kind: 'loading' });
-    const params: { before?: string; limit: number; startDate?: string; endDate?: string } = { limit: PAGE_SIZE };
+    const params: { before?: string; limit: number; startDate?: string; endDate?: string } = { limit: pageSize };
     if (cursor) params.before = cursor;
     if (filters.startDate) params.startDate = filters.startDate;
     if (filters.endDate) params.endDate = filters.endDate;
@@ -182,7 +182,7 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
         setState({ kind: 'error', message: s === 400 ? 'Those dates could not be used. Please check the range.' : err instanceof TypeError ? 'The connection was interrupted.' : 'We could not load activity logs.' });
       });
     return () => ctrl.abort();
-  }, [cursor, filters, tick]);
+  }, [cursor, filters, tick, pageSize]);
 
   const refresh = useCallback(() => { setSelected(null); setTick((t) => t + 1); }, []);
   const page = stack.length;
@@ -273,6 +273,7 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
             <table className="aw-table">
               <thead>
                 <tr>
+                  <th scope="col">Sr. No.</th>
                   <th scope="col">User</th>
                   <th scope="col">Session ID</th>
                   <th scope="col">Status</th>
@@ -289,10 +290,11 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
               <tbody>
                 {loading
                   ? [0, 1, 2, 3].map((i) => (
-                    <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 11 }, (_, j) => <td key={j}><i /></td>)}</tr>
+                    <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 12 }, (_, j) => <td key={j}><i /></td>)}</tr>
                   ))
-                  : state.kind === 'ok' && state.items.map((log) => (
+                  : state.kind === 'ok' && state.items.map((log, index) => (
                     <tr key={log.sessionId} data-testid={`row-session-${log.sessionId}`}>
+                      <td>{(page - 1) * pageSize + index + 1}</td>
                       <td><span className="aw-user">{log.userName}</span><span className="aw-mono aw-sub">{log.userId}</span></td>
                       <td className="aw-mono aw-id">{log.sessionId}</td>
                       <td><span className={`aw-pill ${log.stopTime ? '' : 'aw-pill--live'}`}>{log.stopTime ? 'Ended' : 'Open'}</span></td>
@@ -318,15 +320,27 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
       </div>
 
       <nav className="aw-pager" aria-label="Activity log pages">
+        <label className="aw-page-size">
+          Rows per page
+          <select value={pageSize} disabled={loading} data-testid="select-logs-page-size"
+            onChange={(event) => { setSelected(null); setStack([undefined]); setPageSize(Number(event.target.value)); }}>
+            {[10, 20, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+          </select>
+        </label>
+        <div className="aw-page-controls">
         <button type="button" className="aw-btn" disabled={page <= 1 || loading}
           onClick={() => go((s) => s.slice(0, -1))} data-testid="button-prev-logs">
           <ChevronLeft size={16} aria-hidden="true" /> Previous
         </button>
-        <span className="aw-muted" data-testid="text-logs-page">Page {page}</span>
+        <span className="aw-muted aw-page-summary" data-testid="text-logs-page" aria-live="polite">
+          Page {page}
+          {state.kind === 'ok' && <small>{state.items.length ? `Rows ${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + state.items.length}` : '0 rows'}</small>}
+        </span>
         <button type="button" className="aw-btn" disabled={state.kind !== 'ok' || !state.next}
           onClick={() => { if (state.kind === 'ok' && state.next) { const n = state.next; go((s) => [...s, n]); } }} data-testid="button-next-logs">
           Next <ChevronRight size={16} aria-hidden="true" />
         </button>
+        </div>
       </nav>
 
       <EventsDrawer log={selected} onClose={() => setSelected(null)} returnFocus={() => { if (eventsTrigger.current?.isConnected) eventsTrigger.current.focus(); }} />

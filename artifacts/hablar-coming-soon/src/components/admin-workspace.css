@@ -83,7 +83,13 @@
 .aw-skel i { display: block; height: 14px; border-radius: 8px; background: var(--theme-surface-warm); animation: aw-pulse 1.2s ease-in-out infinite alternate; }
 .aw-skel i:nth-child(1) { width: 40%; } .aw-skel i:nth-child(2) { width: 85%; } .aw-skel i:nth-child(3) { width: 65%; }
 @keyframes aw-pulse { from { opacity: .5; } to { opacity: 1; } }
-.aw-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
+.aw-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; }
+.aw-page-size { display: flex; align-items: center; gap: 10px; color: var(--theme-muted); font-size: 14px; }
+.aw-page-size select { min-height: 44px; border: 1px solid var(--theme-border); border-radius: 12px; padding: 8px; background: var(--theme-surface); color: var(--theme-text); font: inherit; }
+.aw-page-size select:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.aw-page-controls { display: flex; align-items: center; gap: 12px; }
+.aw-page-summary { text-align: center; white-space: nowrap; }
+.aw-page-summary small { display: block; font-size: 11px; }
 @media (max-width: 560px) {
   .aw-role { font-size: 13px; }
   .aw-session { padding: 16px; }

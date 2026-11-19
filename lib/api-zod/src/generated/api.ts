@@ -9,6 +9,42 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Read superadmin session history and authentication audit events
+ */
+export const getAdminLogsQueryLimitDefault = 25;
+export const getAdminLogsQueryLimitMax = 100;
+
+
+
+export const GetAdminLogsQueryParams = zod.object({
+  "before": zod.coerce.string().uuid().optional(),
+  "limit": zod.coerce.number().int().min(1).max(getAdminLogsQueryLimitMax).default(getAdminLogsQueryLimitDefault)
+})
+
+export const GetAdminLogsResponse = zod.object({
+  "nextCursor": zod.string().nullable(),
+  "items": zod.array(zod.object({
+  "sessionId": zod.string(),
+  "userId": zod.string(),
+  "startTime": zod.string(),
+  "lastActivity": zod.string(),
+  "idleDeadline": zod.string(),
+  "absoluteDeadline": zod.string(),
+  "stopTime": zod.string().nullable(),
+  "stopReason": zod.string().nullable(),
+  "processedAt": zod.string().nullable(),
+  "events": zod.array(zod.object({
+  "id": zod.string(),
+  "event": zod.string(),
+  "timestamp": zod.string(),
+  "ip": zod.string().nullable(),
+  "userAgent": zod.string()
+}))
+}))
+})
+
+
+/**
  * @summary Start a superadmin session
  */
 export const AdminLoginHeader = zod.object({

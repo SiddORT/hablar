@@ -5,6 +5,37 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface AdminLogEvent {
+  id: string;
+  event: string;
+  timestamp: string;
+  /** @nullable */
+  ip: string | null;
+  userAgent: string;
+}
+
+export interface AdminLog {
+  sessionId: string;
+  userId: string;
+  startTime: string;
+  lastActivity: string;
+  idleDeadline: string;
+  absoluteDeadline: string;
+  /** @nullable */
+  stopTime: string | null;
+  /** @nullable */
+  stopReason: string | null;
+  /** @nullable */
+  processedAt: string | null;
+  events: AdminLogEvent[];
+}
+
+export interface AdminLogs {
+  /** @nullable */
+  nextCursor: string | null;
+  items: AdminLog[];
+}
+
 export interface AdminLoginInput {
   /** @maxLength 254 */
   email: string;
@@ -70,4 +101,13 @@ export type AuthIntentParameter = typeof AuthIntentParameter[keyof typeof AuthIn
 export const AuthIntentParameter = {
   admin: 'admin',
 } as const;
+
+export type GetAdminLogsParams = {
+before?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+};
 

@@ -452,7 +452,7 @@ function Router() {
   const [dockState, setDockState] = useState({ visible: true, launchVisible: true });
   const [showReturnToTop, setShowReturnToTop] = useState(false);
   const isLegalPage = location === '/privacy';
-  const isPortalPage = location === '/portals' || location === '/portal' || location === '/admin';
+  const isPortalPage = location === '/portals' || location === '/portal' || location === '/admin' || location.startsWith('/admin/');
   usePageSeo(location);
   useEffect(() => {
     const scrollport = document.querySelector<HTMLElement>('.app-scrollport');
@@ -557,7 +557,7 @@ function Router() {
             <Route path="/" component={Home} />
             <Route path="/portals" component={PortalsPage} />
             <Route path="/portal" component={PortalsPage} />
-            <Route path="/admin" component={AdminPage} />
+            <Route path="/admin/*?" component={AdminPage} />
             <Route path="/privacy"><LegalPage footer={<Footer />} /></Route>
             <Route component={NotFound} />
           </Switch>

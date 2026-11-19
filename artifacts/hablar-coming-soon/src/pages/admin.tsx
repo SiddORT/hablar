@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { adminLogin, adminLogout, getAdminSession, type AdminSession } from '@workspace/api-client-react';
-import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff, LogOut } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Eye, EyeOff } from 'lucide-react';
+import { AdminWorkspace } from '@/components/admin-workspace';
 import { PortalShell } from '@/components/portal-shell';
 import { BrandLogo } from '@/components/brand-logo';
 
@@ -35,7 +36,6 @@ export default function AdminPage() {
   const [loggingOut, setLoggingOut] = useState(false);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const expiryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const generation = useRef(0);
 
   const clearPrivate = useCallback((message: string | null) => {
@@ -117,7 +117,7 @@ export default function AdminPage() {
   }, [phase]);
 
   useEffect(() => {
-    if (phase === 'signed-in') headingRef.current?.focus();
+    if (phase === 'signed-in') document.getElementById('admin-main')?.focus({ preventScroll: true });
   }, [phase]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -181,6 +181,17 @@ export default function AdminPage() {
     }
   }
 
+  if (phase === 'signed-in' && session) {
+    return (
+      <AdminWorkspace
+        onLogout={() => { void logout(); }}
+        loggingOut={loggingOut}
+        error={error}
+        onAuthLost={clearPrivate}
+      />
+    );
+  }
+
   return (
     <PortalShell labelledBy="admin-heading" admin>
       <section className="admin-card" aria-busy={phase === 'checking'}>
@@ -223,18 +234,6 @@ export default function AdminPage() {
           </>
         )}
 
-        {phase === 'signed-in' && session && (
-          <>
-            <span className="admin-check" aria-hidden="true"><Check size={22} /></span>
-            <h1 id="admin-heading" ref={headingRef} tabIndex={-1} data-testid="text-admin-signed-in">You're signed in</h1>
-            <p className="admin-lede">Signed in as superadmin.</p>
-            {error && <p className="form-status form-status--error" role="alert">{error}</p>}
-            <button className="button-quiet admin-logout" type="button" onClick={logout} disabled={loggingOut} data-testid="button-admin-logout">
-              <LogOut size={17} aria-hidden="true" />
-              {loggingOut ? 'Signing out…' : 'Log out'}
-            </button>
-          </>
-        )}
       </section>
     </PortalShell>
   );

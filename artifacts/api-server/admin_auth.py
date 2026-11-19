@@ -6,7 +6,7 @@ import secrets
 import uuid
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -197,6 +197,55 @@ async def current_session(request: Request):
     async with request.app.state.db_pool.acquire() as conn, conn.transaction():
         row, data = await locked_session(conn, request)
     return session_response(data) if row else unauthorized()
+
+
+@router.get("/logs")
+async def activity_logs(
+    request: Request,
+    before: uuid.UUID | None = None,
+    limit: int = Query(default=25, ge=1, le=100),
+):
+    """Allowlisted session/audit details only; never expose verifiers or tokens."""
+    async with request.app.state.db_pool.acquire() as conn, conn.transaction():
+        current, _ = await locked_session(conn, request)
+        if not current:
+            return unauthorized()
+        rows = await conn.fetch(
+            "SELECT * FROM auth_sessions WHERE ($1::uuid IS NULL OR id < $1::uuid) "
+            "ORDER BY id DESC LIMIT $2", before, limit + 1,
+        )
+        page = rows[:limit]
+        events = await conn.fetch(
+            "SELECT * FROM auth_audit WHERE session_id = ANY($1::uuid[])",
+            [row["id"] for row in page],
+        ) if page else []
+
+    grouped = {}
+    for event in events:
+        data = decrypt("auth_audit", event)
+        grouped.setdefault(event["session_id"], []).append({
+            "id": str(event["id"]), "event": data["event"],
+            "timestamp": data["timestamp"], "ip": data.get("ip"),
+            "userAgent": data.get("user_agent", ""),
+        })
+    items = []
+    for row in page:
+        data = decrypt("auth_sessions", row)
+        end = expired(data, now())
+        items.append({
+            "sessionId": str(row["id"]), "userId": str(row["user_id"]),
+            "startTime": data["start_time"], "lastActivity": data["last_activity"],
+            "idleDeadline": data["idle_deadline"],
+            "absoluteDeadline": data["absolute_deadline"],
+            "stopTime": stamp(end[0]) if end else data["stop_time"],
+            "stopReason": end[1] if end else data["stop_reason"],
+            "processedAt": data["processed_at"],
+            "events": sorted(grouped.get(row["id"], []), key=lambda e: e["timestamp"]),
+        })
+    return JSONResponse(
+        {"items": items, "nextCursor": str(page[-1]["id"]) if len(rows) > limit else None},
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @router.post("/activity")

@@ -6,12 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './adminLog';
+export * from './adminLogEvent';
 export * from './adminLoginInput';
+export * from './adminLogs';
 export * from './adminSession';
 export * from './adminSessionResponse';
 export * from './adminSessionRole';
 export * from './apiError';
 export * from './authIntentParameter';
+export * from './getAdminLogsParams';
 export * from './healthStatus';
 export * from './waitlistSignupInput';
 export * from './waitlistSignupResponse';

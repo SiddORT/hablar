@@ -798,7 +798,7 @@ a { color: inherit; }
 }
 
 /* Theme tokens shared by the landing page and the policy pages. */
-html, .portal-page--admin {
+html, .portal-page--admin, .aw-shell {
   --theme-page: #fffdf8;
   --theme-text: #454545;
   --theme-muted: #6f6966;

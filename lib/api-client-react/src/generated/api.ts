@@ -21,8 +21,10 @@ import type {
 
 import type {
   AdminLoginInput,
+  AdminLogs,
   AdminSessionResponse,
   ApiError,
+  GetAdminLogsParams,
   HealthStatus,
   WaitlistSignupInput,
   WaitlistSignupResponse
@@ -54,6 +56,90 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetAdminLogsUrl = (params?: GetAdminLogsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/logs?${stringifiedParams}` : `/api/auth/logs`
+}
+
+/**
+ * @summary Read superadmin session history and authentication audit events
+ */
+export const getAdminLogs = async (params?: GetAdminLogsParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminLogs> => {
+
+  return customFetch<AdminLogs>(getGetAdminLogsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminLogsQueryKey = (params?: GetAdminLogsParams,) => {
+    return [
+    `/api/auth/logs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAdminLogsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminLogs>>, TError = ErrorType<void>>(params?: GetAdminLogsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminLogs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminLogsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminLogs>>> = ({ signal }) => getAdminLogs(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminLogs>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminLogsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminLogs>>>
+export type GetAdminLogsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Read superadmin session history and authentication audit events
+ */
+
+export function useGetAdminLogs<TData = Awaited<ReturnType<typeof getAdminLogs>>, TError = ErrorType<void>>(
+ params?: GetAdminLogsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminLogs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminLogsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getAdminLoginUrl = () => {
 

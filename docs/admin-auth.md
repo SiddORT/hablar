@@ -35,7 +35,7 @@ allowed). Links are built only from it, never from request headers. Without it,
   the token is stored. The link works once and lasts 72 hours
   (`AGENT_INVITE_SECONDS`, up to 604800). A new invitation replaces earlier
   links; changing the agent's email or making them Inactive invalidates the link.
-- Setting a password (12–1024 characters) ends the agent's sessions. Passwords
+- Setting a password (8–1024 characters) ends the agent's sessions. Passwords
   use the same scrypt and per-column encryption as the superadmin's. There is no
   forgot-password screen: resend an invitation.
 - `/api/agent/set-password`, `login`, `session` and `logout`. Writes require
@@ -87,7 +87,7 @@ the audit immutability trigger. Production still requires an operator-approved
 migration; no production changes are made by this task.
 
 Set `ADMIN_BOOTSTRAP_PASSWORD` in workspace/container secrets to the initial
-password supplied by the owner (12–1024 characters). Never place its value in
+password supplied by the owner (8–1024 characters). Never place its value in
 source, SQL, command arguments, docs or logs. Restart the API. Provisioning is
 transactional and serialized, creates `superadmin` and `admin@hablar.co.in`, and
 never resets an existing user's password. Missing configuration creates no

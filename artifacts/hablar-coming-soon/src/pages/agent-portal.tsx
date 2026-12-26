@@ -103,7 +103,7 @@ function PasswordLinkPage({ reset = false }: { reset?: boolean }) {
     if (submitting) return;
     const data = new FormData(event.currentTarget);
     const password = String(data.get('password') || '');
-    if (password.length < 12) { setError('Use a password of at least 12 characters.'); return; }
+    if (password.length < 8) { setError('Use a password of at least 8 characters.'); return; }
     if (password !== data.get('confirm')) { setError('The two passwords do not match.'); return; }
     setError(null);
     setSubmitting(true);
@@ -135,9 +135,9 @@ function PasswordLinkPage({ reset = false }: { reset?: boolean }) {
         </p>
       ) : (
         <>
-          <p className="admin-lede">Choose a password of at least 12 characters.</p>
+          <p className="admin-lede">Choose a password of at least 8 characters.</p>
           <form className="admin-form" onSubmit={submit} noValidate>
-            <PasswordField name="password" label="New password" autoComplete="new-password" minLength={12} disabled={submitting} />
+            <PasswordField name="password" label="New password" autoComplete="new-password" minLength={8} disabled={submitting} />
             <PasswordField name="confirm" label="Confirm password" autoComplete="new-password" disabled={submitting} />
             <button className="button-primary form-submit" type="submit" disabled={submitting} data-testid="button-set-password">
               {submitting ? 'Saving…' : 'Set password'} <ArrowUpRight size={17} aria-hidden="true" />

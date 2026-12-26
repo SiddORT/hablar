@@ -143,7 +143,7 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(bytes(row["token_hash"]), lookup("agent-invite", token))
         self.assertNotIn(token.encode(), b"".join(v for v in row.values() if isinstance(v, bytes)))
 
-        self.assertEqual(await self.set_password(token, "too short"), 422)
+        self.assertEqual(await self.set_password(token, "short"), 422)
         self.assertEqual(await self.set_password(token), 204)
         self.assertEqual(await self.set_password(token, "another long password"), 400)
         status, _, session = await self.login()
@@ -194,6 +194,15 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.session(session), 401)
         self.assertEqual((await self.login())[0], 401)
         self.assertEqual((await self.login("a replacement password"))[0], 200)
+
+    async def test_password_minimum_is_eight_characters_to_set_and_reset(self):
+        for path, link in (("/api/agent/set-password", self.link),
+                           ("/api/agent/reset-password", self.reset_link)):
+            token = await link()
+            status, body, _ = await call("POST", path, {"token": token, "password": "a" * 7})
+            self.assertEqual((status, body["detail"]), (422, "Use a password of 8 to 1024 characters."), path)
+            self.assertEqual((await call("POST", path, {"token": token, "password": "b" * 8}))[0], 204, path)
+            self.assertEqual((await self.login("b" * 8))[0], 200, path)
 
     async def test_expired_password_reset_link_is_rejected(self):
         await self.signed_in()

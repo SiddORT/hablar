@@ -65,8 +65,8 @@ async def provision(pool):
         if not password:
             logger.warning("Admin account not provisioned: ADMIN_BOOTSTRAP_PASSWORD is missing.")
             return
-        if not 12 <= len(password) <= 1024:
-            logger.warning("Admin account not provisioned: ADMIN_BOOTSTRAP_PASSWORD must contain 12–1024 characters.")
+        if not 8 <= len(password) <= 1024:
+            logger.warning("Admin account not provisioned: ADMIN_BOOTSTRAP_PASSWORD must contain 8–1024 characters.")
             return
         verifier = await asyncio.to_thread(password_hash, password)
         uid = uuid.uuid4()

@@ -1372,7 +1372,7 @@ components:
       required: [token, password]
       properties:
         token: {type: string, minLength: 1, maxLength: 128}
-        password: {type: string, minLength: 12, maxLength: 1024}
+        password: {type: string, minLength: 8, maxLength: 1024}
     AgentPasswordResetRequestInput:
       type: object
       additionalProperties: false
@@ -1390,7 +1390,7 @@ components:
       required: [token, password]
       properties:
         token: {type: string, minLength: 1, maxLength: 128}
-        password: {type: string, minLength: 1, maxLength: 1024}
+        password: {type: string, minLength: 8, maxLength: 1024}
     AgentLoginInput:
       type: object
       additionalProperties: false

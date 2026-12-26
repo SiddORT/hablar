@@ -257,7 +257,7 @@ export const SetAgentPasswordHeader = zod.object({
 
 export const setAgentPasswordBodyTokenMax = 128;
 
-export const setAgentPasswordBodyPasswordMin = 12;
+export const setAgentPasswordBodyPasswordMin = 8;
 export const setAgentPasswordBodyPasswordMax = 1024;
 
 
@@ -293,13 +293,14 @@ export const ResetAgentPasswordHeader = zod.object({
 
 export const resetAgentPasswordBodyTokenMax = 128;
 
+export const resetAgentPasswordBodyPasswordMin = 8;
 export const resetAgentPasswordBodyPasswordMax = 1024;
 
 
 
 export const ResetAgentPasswordBody = zod.object({
   "token": zod.string().min(1).max(resetAgentPasswordBodyTokenMax),
-  "password": zod.string().min(1).max(resetAgentPasswordBodyPasswordMax)
+  "password": zod.string().min(resetAgentPasswordBodyPasswordMin).max(resetAgentPasswordBodyPasswordMax)
 })
 
 export const ResetAgentPasswordResponse = zod.void()

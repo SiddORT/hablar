@@ -13,7 +13,7 @@ export interface AgentPasswordResetInput {
      */
   token: string;
   /**
-     * @minLength 1
+     * @minLength 8
      * @maxLength 1024
      */
   password: string;

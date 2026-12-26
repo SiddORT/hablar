@@ -59,6 +59,8 @@ import type {
   TemplateChannel,
   TemplateEvent,
   WaitlistContactPage,
+  WaitlistExportCount,
+  WaitlistExportCountInput,
   WaitlistExportInput,
   WaitlistSignupInput,
   WaitlistSignupResponse,
@@ -2637,6 +2639,94 @@ export const useExportWaitlistContacts = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getExportWaitlistContactsMutationOptions(options));
+    }
+
+export const getCountWaitlistExportContactsUrl = () => {
+
+
+
+
+  return `/api/auth/waitlist/export/count`
+}
+
+/**
+ * @summary Count waitlist contacts matching export signup dates
+ */
+export const countWaitlistExportContacts = async (waitlistExportCountInput: WaitlistExportCountInput, options?: Parameters<typeof customFetch>[1]): Promise<WaitlistExportCount> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<WaitlistExportCount>(getCountWaitlistExportContactsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(waitlistExportCountInput)
+  }
+);}
+
+
+
+
+
+export const getCountWaitlistExportContactsMutationKey = () => ['countWaitlistExportContacts'] as const;
+
+export const getCountWaitlistExportContactsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof countWaitlistExportContacts>>, TError,CountWaitlistExportContactsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof countWaitlistExportContacts>>, TError,CountWaitlistExportContactsMutationVariables, TContext> => {
+
+const mutationKey = getCountWaitlistExportContactsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof countWaitlistExportContacts>>, CountWaitlistExportContactsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  countWaitlistExportContacts(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CountWaitlistExportContactsMutationResult = NonNullable<Awaited<ReturnType<typeof countWaitlistExportContacts>>>
+    export type CountWaitlistExportContactsMutationBody = BodyType<WaitlistExportCountInput>
+    export type CountWaitlistExportContactsMutationError = ErrorType<void>
+    export type CountWaitlistExportContactsMutationVariables = {data: BodyType<WaitlistExportCountInput>}
+
+    /**
+ * @summary Count waitlist contacts matching export signup dates
+ */
+export const useCountWaitlistExportContacts = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof countWaitlistExportContacts>>, TError,CountWaitlistExportContactsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof countWaitlistExportContacts>>,
+        TError,
+        CountWaitlistExportContactsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCountWaitlistExportContactsMutationOptions(options));
     }
 
 export const getGetAdminLogsUrl = (params?: GetAdminLogsParams,) => {

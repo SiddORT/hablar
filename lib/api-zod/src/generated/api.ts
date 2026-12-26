@@ -938,6 +938,27 @@ export const ExportWaitlistContactsResponse = zod.unknown()
 
 
 /**
+ * @summary Count waitlist contacts matching export signup dates
+ */
+export const CountWaitlistExportContactsHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const CountWaitlistExportContactsBody = zod.object({
+  "startDate": zod.coerce.date().optional().describe('Inclusive first signup date in the system timezone; omit for no lower bound'),
+  "endDate": zod.coerce.date().optional().describe('Inclusive last signup date in the system timezone; omit for no upper bound')
+})
+
+export const countWaitlistExportContactsResponseCountMin = 0;
+
+
+
+export const CountWaitlistExportContactsResponse = zod.object({
+  "count": zod.number().int().min(countWaitlistExportContactsResponseCountMin)
+})
+
+
+/**
  * @summary Read superadmin session history and authentication audit events
  */
 export const getAdminLogsQueryLimitDefault = 25;

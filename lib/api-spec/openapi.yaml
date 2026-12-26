@@ -608,6 +608,27 @@ paths:
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
         "422": {description: "Unknown format, invalid date or start date after end date"}
+  /auth/waitlist/export/count:
+    post:
+      operationId: countWaitlistExportContacts
+      tags: [auth]
+      summary: Count waitlist contacts matching export signup dates
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/WaitlistExportCountInput"}
+      responses:
+        "200":
+          description: Count of contacts that would be included by the date range
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/WaitlistExportCount"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "422": {description: Invalid date or start date after end date}
   /auth/logs:
     get:
       operationId: getAdminLogs
@@ -989,6 +1010,23 @@ components:
           type: string
           format: date
           description: Inclusive last signup date in the system timezone; omit for no upper bound
+    WaitlistExportCountInput:
+      type: object
+      additionalProperties: false
+      properties:
+        startDate:
+          type: string
+          format: date
+          description: Inclusive first signup date in the system timezone; omit for no lower bound
+        endDate:
+          type: string
+          format: date
+          description: Inclusive last signup date in the system timezone; omit for no upper bound
+    WaitlistExportCount:
+      type: object
+      required: [count]
+      properties:
+        count: {type: integer, minimum: 0}
     WaitlistContact:
       type: object
       required: [id, email, phone, signedUpAt]

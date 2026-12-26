@@ -109,6 +109,9 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
     async def export(self, format, dates=None, **options):
         return await self.view({"format": format, **(dates or {})}, action="export", **options)
 
+    async def count_export(self, dates=None, **options):
+        return await self.view(dates or {}, action="export/count", **options)
+
     async def add(self, field, value, days_ago):
         await self.pool.execute(
             f"INSERT INTO waitlist_signups ({field}_ciphertext, {field}_lookup_hash,"
@@ -207,6 +210,11 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(await self.audits()), 2)
 
     async def test_refused_exports_return_nothing_and_log_nothing(self):
+        for expected, options in ((401, {"authenticated": False}), (403, {"intent": False}),
+                                  (403, {"origin": "https://evil.invalid"})):
+            status, content = await self.count_export({"startDate": "2026-03-10"}, **options)
+            self.assertEqual(status, expected)
+            self.assertNotIn("count", content)
         for format in ("csv", "xlsx"):
             for expected, options in ((401, {"authenticated": False}), (403, {"intent": False}),
                                       (403, {"origin": "https://evil.invalid"})):
@@ -250,6 +258,9 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         for dates, names in cases:
             expected = [f"{name}@example.com" for name in names]
             with self.subTest(dates=dates):
+                count_status, count_body = await self.count_export(dates)
+                self.assertEqual(count_status, 200)
+                self.assertEqual(json.loads(count_body), {"count": len(names)})
                 self.assertEqual((await self.export("csv", dates))[0], 200)
                 self.assertEqual([row[1] for row in self.csv_rows()[1:]], expected)
                 self.assertEqual((await self.export("xlsx", dates))[0], 200)
@@ -283,6 +294,9 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(status, 422)
                     self.assertIn("valid dates", content)
                     self.assertNotIn(b"content-disposition", self.headers)
+            count_status, count_content = await self.count_export(dates)
+            self.assertEqual(count_status, 422)
+            self.assertIn("valid dates", count_content)
         self.assertEqual(await self.audits(), [])
 
     async def audits(self):

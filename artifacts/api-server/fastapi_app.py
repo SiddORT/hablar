@@ -294,10 +294,9 @@ class WaitlistViewInput(BaseModel):
     pageSize: int = Field(default=10, ge=1, le=100)
 
 
-class WaitlistExportInput(BaseModel):
+class WaitlistExportDateRange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    format: Literal["csv", "xlsx"]
     # Inclusive signup dates in the system timezone; omitted means unbounded.
     startDate: date | None = None
     endDate: date | None = None
@@ -313,10 +312,18 @@ class WaitlistExportInput(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def ordered_range(self) -> "WaitlistExportInput":
+    def ordered_range(self) -> "WaitlistExportDateRange":
         if self.startDate and self.endDate and self.startDate > self.endDate:
             raise ValueError("Start date must be on or before end date.")
         return self
+
+
+class WaitlistExportInput(WaitlistExportDateRange):
+    format: Literal["csv", "xlsx"]
+
+
+class WaitlistExportCountInput(WaitlistExportDateRange):
+    pass
 
 
 def _require_launch_operator(request: Request) -> None:
@@ -744,6 +751,31 @@ async def export_waitlist_contacts(request: Request, payload: WaitlistExportInpu
         media_type=MEDIA_TYPES[payload.format],
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@app.post("/api/auth/waitlist/export/count")
+async def count_waitlist_export_contacts(
+    request: Request, payload: WaitlistExportCountInput
+):
+    """Superadmin only. Return the export's matching count without contact data."""
+    require_intent(request)
+    display = await load_display_settings(request.app.state.db_pool)
+    async with request.app.state.db_pool.acquire() as connection:
+        session, _ = await locked_session(connection, request)
+        if not session:
+            return unauthorized()
+        count = await connection.fetchval(
+            """
+            SELECT COUNT(*)
+            FROM waitlist_signups
+            WHERE ($1::date IS NULL OR (created_at AT TIME ZONE $3)::date >= $1::date)
+              AND ($2::date IS NULL OR (created_at AT TIME ZONE $3)::date <= $2::date)
+            """,
+            payload.startDate,
+            payload.endDate,
+            display.timezone,
+        )
+    return {"count": count}
 
 
 @app.get("/", response_model=HealthResponse, include_in_schema=False)

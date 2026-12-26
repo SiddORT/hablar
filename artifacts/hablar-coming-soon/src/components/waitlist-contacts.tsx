@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { getExportWaitlistContactsUrl, viewWaitlistContacts, type WaitlistContactPage, type WaitlistExportInput } from '@workspace/api-client-react';
+import { countWaitlistExportContacts, getExportWaitlistContactsUrl, viewWaitlistContacts, type WaitlistContactPage, type WaitlistExportInput } from '@workspace/api-client-react';
 import { ChevronDown, Contact, Download, RefreshCw } from 'lucide-react';
 import { TablePager } from '@/components/table-pager';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -8,6 +8,11 @@ type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 
 
 type Format = WaitlistExportInput['format'];
 const FORMATS: { format: Format; name: string }[] = [{ format: 'csv', name: 'CSV' }, { format: 'xlsx', name: 'Excel' }];
+type ExportCountState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'ok'; count: number }
+  | { kind: 'error' };
 
 type Props = {
   onAuthLost: (message: string) => void;
@@ -49,8 +54,50 @@ export function WaitlistContacts({ onAuthLost, when }: Props) {
   // Signup dates limit exports only; the table always lists every contact.
   const [range, setRange] = useState({ startDate: '', endDate: '' });
   const [rangeError, setRangeError] = useState<string | null>(null);
+  const [exportCount, setExportCount] = useState<ExportCountState>({ kind: 'idle' });
   const startRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!range.startDate && !range.endDate) {
+      setExportCount({ kind: 'idle' });
+      return;
+    }
+    if ([startRef, endRef].some((ref) => ref.current?.validity.badInput)
+      || (range.startDate && range.endDate && range.startDate > range.endDate)) {
+      setExportCount({ kind: 'idle' });
+      return;
+    }
+
+    const ctrl = new AbortController();
+    setExportCount({ kind: 'loading' });
+    const timeout = window.setTimeout(() => {
+      countWaitlistExportContacts({
+        startDate: range.startDate || undefined,
+        endDate: range.endDate || undefined,
+      }, {
+        headers: { 'X-Hablar-Intent': 'admin' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: ctrl.signal,
+      }).then(({ count }) => {
+        if (!ctrl.signal.aborted) setExportCount({ kind: 'ok', count });
+      }).catch((err) => {
+        if (ctrl.signal.aborted) return;
+        const status = (err as { status?: unknown } | null)?.status;
+        if (status === 401 || status === 403) {
+          authRef.current('You were signed out. Please sign in again.');
+          return;
+        }
+        setExportCount({ kind: 'error' });
+      });
+    }, 200);
+
+    return () => {
+      window.clearTimeout(timeout);
+      ctrl.abort();
+    };
+  }, [range.startDate, range.endDate]);
 
   function changeRange(next: Partial<typeof range>) {
     setRange((r) => ({ ...r, ...next }));
@@ -168,18 +215,30 @@ export function WaitlistContacts({ onAuthLost, when }: Props) {
           <label htmlFor="aw-export-start">Export signups from</label>
           <input id="aw-export-start" ref={startRef} type="date" value={range.startDate} max={range.endDate || undefined}
             onChange={(e) => changeRange({ startDate: e.target.value })} aria-invalid={!!rangeError}
-            aria-describedby={rangeError ? 'aw-export-range-error' : 'aw-export-range-hint'} data-testid="input-export-start-date" />
+            aria-describedby={`${rangeError ? 'aw-export-range-error' : 'aw-export-range-hint'} aw-export-count`} data-testid="input-export-start-date" />
         </div>
         <div className="aw-filter-field">
           <label htmlFor="aw-export-end">To (inclusive)</label>
           <input id="aw-export-end" ref={endRef} type="date" value={range.endDate} min={range.startDate || undefined}
             onChange={(e) => changeRange({ endDate: e.target.value })} aria-invalid={!!rangeError}
-            aria-describedby={rangeError ? 'aw-export-range-error' : 'aw-export-range-hint'} data-testid="input-export-end-date" />
+            aria-describedby={`${rangeError ? 'aw-export-range-error' : 'aw-export-range-hint'} aw-export-count`} data-testid="input-export-end-date" />
         </div>
         <div className="aw-filter-actions">
           <button type="button" className="aw-btn" onClick={clearRange} data-testid="button-clear-export-dates">Clear dates</button>
         </div>
         <p id="aw-export-range-hint" className="aw-muted aw-filter-error">Leave both blank to export every contact. Dates do not filter the table below.</p>
+        <p id="aw-export-count" className="aw-muted aw-filter-error" role="status" aria-live="polite" data-testid="text-export-count">
+          {exportCount.kind === 'loading' && 'Checking how many contacts match these dates…'}
+          {exportCount.kind === 'ok' && `This export will include ${exportCount.count} contact${exportCount.count === 1 ? '' : 's'}.`}
+          {exportCount.kind === 'error' && 'Could not check the matching count. You can still export the selected dates.'}
+          {exportCount.kind === 'idle' && (range.startDate || range.endDate)
+            ? range.startDate && range.endDate && range.startDate > range.endDate
+              ? 'Start date must be on or before end date.'
+              : 'Choose a complete date to preview the export count.'
+            : exportCount.kind === 'idle'
+              ? 'Choose dates to preview how many contacts the export will include.'
+              : null}
+        </p>
         {rangeError && <p id="aw-export-range-error" className="form-status form-status--error aw-filter-error" role="alert">{rangeError}</p>}
       </div>
 

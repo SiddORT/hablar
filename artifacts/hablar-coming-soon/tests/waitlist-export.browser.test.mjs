@@ -61,6 +61,7 @@ function authenticatedSession() {
 async function openWaitlist({ exportResponse } = {}) {
   const page = await browser.newPage({ acceptDownloads: true });
   const exports = [];
+  const previews = [];
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
@@ -77,6 +78,19 @@ async function openWaitlist({ exportResponse } = {}) {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
+      });
+      return;
+    }
+    if (pathname === '/api/auth/waitlist/export/count') {
+      const input = JSON.parse(request.postData() || '{}');
+      previews.push(input);
+      const count = input.startDate === '2027-01-01' ? 0
+        : input.startDate === '2026-03-11' && input.endDate === '2026-03-12' ? 2 : 4;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'Cache-Control': 'no-store' },
+        body: JSON.stringify({ count }),
       });
       return;
     }
@@ -104,7 +118,7 @@ async function openWaitlist({ exportResponse } = {}) {
   });
   await page.goto(`${appUrl}/admin/waitlist`, { waitUntil: 'networkidle' });
   await page.getByRole('heading', { name: 'Waitlist', exact: true }).waitFor();
-  return { page, exports };
+  return { page, exports, previews };
 }
 
 test('one export menu downloads CSV and Excel and supports keyboard at 320px', async (t) => {
@@ -241,4 +255,25 @@ test('selected signup dates are sent with the export, and bad ranges are stopped
   await download();
   assert.deepEqual(exports[1], { format: 'csv' });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+});
+
+test('selected signup dates preview the server-matched export count', async (t) => {
+  const { page, previews } = await openWaitlist();
+  t.after(() => page.close());
+
+  await page.getByTestId('input-export-start-date').fill('2026-03-11');
+  await page.getByTestId('text-export-count').filter({ hasText: 'This export will include 4 contacts.' }).waitFor();
+  assert.deepEqual(previews[0], { startDate: '2026-03-11' });
+
+  await page.getByTestId('input-export-end-date').fill('2026-03-12');
+  await page.getByTestId('text-export-count').filter({ hasText: 'This export will include 2 contacts.' }).waitFor();
+  assert.deepEqual(previews[1], { startDate: '2026-03-11', endDate: '2026-03-12' });
+
+  await page.getByTestId('button-clear-export-dates').click();
+  await page.getByTestId('text-export-count').filter({ hasText: 'Choose dates to preview' }).waitFor();
+  assert.equal(previews.length, 2, 'Clearing dates does not send a stale range for preview');
+
+  await page.getByTestId('input-export-start-date').fill('2027-01-01');
+  await page.getByTestId('text-export-count').filter({ hasText: 'This export will include 0 contacts.' }).waitFor();
+  assert.deepEqual(previews[2], { startDate: '2027-01-01' });
 });

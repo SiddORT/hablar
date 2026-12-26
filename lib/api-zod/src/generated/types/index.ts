@@ -68,6 +68,8 @@ export * from './templateChannel';
 export * from './templateEvent';
 export * from './waitlistContact';
 export * from './waitlistContactPage';
+export * from './waitlistExportCount';
+export * from './waitlistExportCountInput';
 export * from './waitlistExportInput';
 export * from './waitlistExportInputFormat';
 export * from './waitlistSignupInput';

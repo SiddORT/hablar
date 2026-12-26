@@ -329,6 +329,18 @@ export interface WaitlistExportInput {
   endDate?: string;
 }
 
+export interface WaitlistExportCountInput {
+  /** Inclusive first signup date in the system timezone; omit for no lower bound */
+  startDate?: string;
+  /** Inclusive last signup date in the system timezone; omit for no upper bound */
+  endDate?: string;
+}
+
+export interface WaitlistExportCount {
+  /** @minimum 0 */
+  count: number;
+}
+
 export interface WaitlistContact {
   id: string;
   /** @nullable */

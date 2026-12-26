@@ -236,7 +236,7 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
                 await self.export(format)
         self.assertEqual(await self.audits(), [])
 
-    async def test_exports_only_the_selected_signup_dates_in_the_system_timezone(self):
+    async def test_viewing_and_export_match_the_same_signup_dates_in_the_system_timezone(self):
         await self.pool.execute("DELETE FROM waitlist_signups")
         # Default timezone is Asia/Kolkata (UTC+05:30): these sit either side of its midnights.
         for name, at in (("before", "2026-03-09T18:29:59+00:00"), ("first", "2026-03-09T18:30:00+00:00"),
@@ -265,7 +265,22 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual([row[1] for row in self.csv_rows()[1:]], expected)
                 self.assertEqual((await self.export("xlsx", dates))[0], 200)
                 self.assertEqual([row[1][1] for row in self.xlsx_rows()[1:]], expected)
-        events = [data for _, data in await self.audits()]
+                # One contact per page, so totals and paging must count matches only.
+                pages = max(1, len(expected))
+                seen = []
+                for number in range(1, pages + 1):
+                    status, content = await self.view({"page": number, "pageSize": 1, **dates})
+                    body = json.loads(content)
+                    self.assertEqual(status, 200)
+                    self.assertEqual((body["page"], body["total"], body["totalPages"]),
+                                     (number, len(expected), pages))
+                    seen += [item["email"] for item in body["items"]]
+                self.assertEqual(seen, expected)
+                status, content = await self.view({"page": 9, "pageSize": 1, **dates})
+                self.assertEqual(json.loads(content)["page"], pages)
+        logged = [data for _, data in await self.audits()]
+        events = [data for data in logged if data["event"] != "contacts_viewed"]
+        self.assertEqual(len(logged) - len(events), sum(1 + max(1, len(names)) for _, names in cases))
         self.assertEqual(len(events), 2 * len(cases))
         actual_ranges = []
         for data in events:
@@ -282,7 +297,7 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
             (dates.get("startDate"), dates.get("endDate"))
             for dates, _ in cases for _ in range(2)
         ]
-        self.assertEqual(sorted(actual_ranges), sorted(expected_ranges))
+        self.assertEqual(sorted(actual_ranges, key=str), sorted(expected_ranges, key=str))
 
     async def test_invalid_date_ranges_are_refused_and_not_logged(self):
         for dates in ({"startDate": "2026-03-11", "endDate": "2026-03-10"},
@@ -297,6 +312,11 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
             count_status, count_content = await self.count_export(dates)
             self.assertEqual(count_status, 422)
             self.assertIn("valid dates", count_content)
+            with self.subTest(dates=dates, action="view"):
+                status, content = await self.view(dates)
+                self.assertEqual(status, 422)
+                self.assertIn("dates", content)
+                self.assertNotIn(EMAIL, content)
         self.assertEqual(await self.audits(), [])
 
     async def audits(self):
@@ -316,7 +336,9 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(events), 2)
         for row, data in events:
             self.assertEqual((row["user_id"], row["session_id"]), (self.user, self.sid))
-            self.assertEqual(set(data), {"event", "timestamp", "ip", "user_agent"})
+            # Date-scope fields belong to exports, so they stay empty for a viewing.
+            self.assertEqual({field for field, value in data.items() if value is not None},
+                             {"event", "timestamp", "ip", "user_agent"})
             self.assertEqual(data["event"], "contacts_viewed")
 
     async def test_refused_requests_return_nothing_and_log_nothing(self):

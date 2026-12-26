@@ -58,10 +58,27 @@ function authenticatedSession() {
   };
 }
 
+// Made-up signups, one a day from 1 to 25 March 2026, newest first.
+const CONTACTS = Array.from({ length: 25 }, (_, index) => {
+  const day = String(25 - index).padStart(2, '0');
+  return { id: `contact-${day}`, email: `day${day}@example.com`, phone: null, signedUpAt: `2026-03-${day}T06:00:00+00:00` };
+});
+
+function viewPage({ page = 1, pageSize = 10, startDate, endDate }) {
+  const matches = CONTACTS.filter(({ signedUpAt }) => {
+    const date = signedUpAt.slice(0, 10);
+    return (!startDate || date >= startDate) && (!endDate || date <= endDate);
+  });
+  const totalPages = Math.max(1, Math.ceil(matches.length / pageSize));
+  const current = Math.min(page, totalPages);
+  return { items: matches.slice((current - 1) * pageSize, current * pageSize), total: matches.length, page: current, pageSize, totalPages };
+}
+
 async function openWaitlist({ exportResponse } = {}) {
   const page = await browser.newPage({ acceptDownloads: true });
   const exports = [];
   const previews = [];
+  const views = [];
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
@@ -74,18 +91,15 @@ async function openWaitlist({ exportResponse } = {}) {
       return;
     }
     if (pathname === '/api/auth/waitlist/view') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
-      });
+      const input = JSON.parse(request.postData() || '{}');
+      views.push(input);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(viewPage(input)) });
       return;
     }
     if (pathname === '/api/auth/waitlist/export/count') {
       const input = JSON.parse(request.postData() || '{}');
       previews.push(input);
-      const count = input.startDate === '2027-01-01' ? 0
-        : input.startDate === '2026-03-11' && input.endDate === '2026-03-12' ? 2 : 4;
+      const { total: count } = viewPage({ ...input, pageSize: 100 });
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -118,60 +132,181 @@ async function openWaitlist({ exportResponse } = {}) {
   });
   await page.goto(`${appUrl}/admin/waitlist`, { waitUntil: 'networkidle' });
   await page.getByRole('heading', { name: 'Waitlist', exact: true }).waitFor();
-  return { page, exports, previews };
+  return { page, exports, previews, views };
 }
 
-test('one export menu downloads CSV and Excel and supports keyboard at 320px', async (t) => {
-  const { page, exports } = await openWaitlist();
+const isFocused = (locator) => locator.evaluate((element) => element === document.activeElement);
+const fitsViewport = async (page, locator) => {
+  const box = await locator.boundingBox();
+  const { width } = page.viewportSize();
+  assert.ok(box && box.x >= 0 && box.x + box.width <= width, `Stays within ${width}px: ${JSON.stringify(box)}`);
+};
+const noSideScroll = async (page) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+
+async function chooseExport(page, scope, format) {
+  await page.getByTestId('button-export-waitlist').click();
+  await page.getByTestId(`radio-export-${scope}`).check();
+  await page.getByTestId(`radio-export-${format}`).check();
+  await page.getByTestId('button-confirm-export').click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+}
+
+async function download(page, scope, format) {
+  const pending = page.waitForEvent('download');
+  await chooseExport(page, scope, format);
+  assert.equal((await pending).suggestedFilename(), `hablar-waitlist-2026-12-26.${format}`);
+  await page.getByRole('button', { name: 'Export', exact: true }).waitFor();
+}
+
+async function applyDates(page, start, end) {
+  await page.getByTestId('input-signup-start-date').fill(start);
+  await page.getByTestId('input-signup-end-date').fill(end);
+  await page.getByTestId('button-apply-signup-dates').click();
+}
+
+const total = (page, text) => page.getByTestId('text-waitlist-total').filter({ hasText: new RegExp(`^${text}$`) }).waitFor();
+
+test('the collapsible date filter filters the table and keeps the range through paging', async (t) => {
+  const { page, views } = await openWaitlist();
+  t.after(() => page.close());
+
+  const toggle = page.getByTestId('button-toggle-waitlist-filters');
+  const start = page.getByTestId('input-signup-start-date');
+  await total(page, '25 contacts');
+  assert.equal(await start.isVisible(), false, 'Dates are hidden by default');
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+
+  await toggle.focus();
+  await toggle.press('Enter');
+  await start.waitFor();
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByText('day15@example.com').waitFor();
+
+  // Typing alone changes nothing; Apply returns to page 1.
+  await start.fill('2026-03-05');
+  assert.equal(views.length, 2);
+  await applyDates(page, '2026-03-05', '2026-03-19');
+  await total(page, '15 contacts');
+  assert.deepEqual(views.at(-1), { page: 1, pageSize: 10, startDate: '2026-03-05', endDate: '2026-03-19' });
+  await page.getByText('day19@example.com').waitFor();
+  assert.equal(await page.getByText('day20@example.com').count(), 0);
+
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByText('day05@example.com').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Next' }).isDisabled(), true);
+  await page.getByTestId('button-refresh-waitlist').click();
+  await page.getByText('day05@example.com').waitFor();
+  assert.deepEqual(views.at(-1), { page: 2, pageSize: 10, startDate: '2026-03-05', endDate: '2026-03-19' });
+
+  await page.getByRole('combobox').click();
+  await page.getByRole('option', { name: '20', exact: true }).click();
+  await page.getByText('day19@example.com').waitFor();
+  assert.deepEqual(views.at(-1), { page: 1, pageSize: 20, startDate: '2026-03-05', endDate: '2026-03-19' });
+
+  await toggle.click();
+  assert.equal(await start.isVisible(), false);
+  assert.equal(await toggle.getAttribute('aria-label'), 'Show filters (date range applied)');
+  assert.equal(await toggle.locator('.aw-filter-dot').count(), 1, 'Applied range is shown while collapsed');
+  await toggle.click();
+
+  // Either end may be blank.
+  await applyDates(page, '2026-03-24', '');
+  await total(page, '2 contacts');
+  await applyDates(page, '', '2026-03-01');
+  await total(page, '1 contact');
+  await applyDates(page, '2027-01-01', '');
+  await page.getByText('No signups match these dates.').waitFor();
+  await total(page, '0 contacts');
+
+  await page.getByTestId('button-clear-signup-dates').click();
+  await total(page, '25 contacts');
+  assert.equal(await start.inputValue(), '');
+  assert.equal(await toggle.locator('.aw-filter-dot').count(), 0);
+  assert.deepEqual(views.at(-1), { page: 1, pageSize: 20 });
+
+  // Bad ranges are stopped before anything is requested.
+  const requested = views.length;
+  await applyDates(page, '2026-03-11', '2026-03-10');
+  await page.getByRole('alert').filter({ hasText: 'Start date must be on or before end date.' }).waitFor();
+  await page.getByTestId('button-clear-signup-dates').click();
+  await start.focus();
+  await page.keyboard.type('03');
+  await page.getByTestId('button-apply-signup-dates').click();
+  await page.getByRole('alert').filter({ hasText: 'Enter complete, valid dates or clear them.' }).waitFor();
+  assert.equal(views.length, requested);
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  for (const id of ['input-signup-start-date', 'input-signup-end-date', 'button-apply-signup-dates', 'button-clear-signup-dates']) {
+    await fitsViewport(page, page.getByTestId(id));
+  }
+  await noSideScroll(page);
+});
+
+test('the export window downloads either scope as CSV or Excel', async (t) => {
+  const { page, exports, previews } = await openWaitlist();
   t.after(() => page.close());
 
   const trigger = page.getByTestId('button-export-waitlist');
-  assert.equal(await trigger.count(), 1);
-  assert.equal(await page.getByTestId('button-export-csv').count(), 0);
-  assert.equal(await page.getByTestId('button-export-xlsx').count(), 0);
-
-  await page.setViewportSize({ width: 320, height: 740 });
-  await trigger.focus();
-  await trigger.press('Enter');
-  const menu = page.getByRole('menu', { name: 'Export', exact: true });
-  await menu.waitFor();
-  assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), ['CSV', 'Excel']);
-
-  const menuBounds = await menu.boundingBox();
-  assert.ok(menuBounds && menuBounds.x >= 0 && menuBounds.x + menuBounds.width <= 320,
-    `Export menu stays within a 320px viewport: ${JSON.stringify(menuBounds)}`);
-  for (const item of await menu.getByRole('menuitem').all()) {
-    const size = await item.evaluate((element) => ({ width: element.offsetWidth, height: element.offsetHeight }));
-    assert.ok(size.height >= 44, `Menu option remains touch-sized: ${JSON.stringify(size)}`);
-  }
-
-  await page.keyboard.press('Escape');
-  await menu.waitFor({ state: 'hidden' });
-  assert.equal(await trigger.evaluate((button) => button === document.activeElement), true,
-    'Escape returns keyboard focus to the Export button');
+  const count = (text) => page.getByTestId('text-export-count').filter({ hasText: `This export will include ${text}.` }).waitFor();
+  const dialog = page.getByRole('dialog', { name: 'Export waitlist' });
+  const filtered = dialog.getByRole('radio', { name: 'Filtered entries' });
+  const all = dialog.getByRole('radio', { name: 'All entries' });
 
   await trigger.click();
-  await menu.waitFor();
-  const csvDownloadPromise = page.waitForEvent('download');
-  await menu.getByTestId('item-export-csv').click();
-  const csvDownload = await csvDownloadPromise;
-  assert.equal(csvDownload.suggestedFilename(), 'hablar-waitlist-2026-12-26.csv');
-  assert.deepEqual(exports[0], { format: 'csv' });
-  await menu.waitFor({ state: 'hidden' });
-  await page.getByRole('button', { name: 'Export', exact: true }).waitFor();
+  await dialog.waitFor();
+  assert.equal(await filtered.isDisabled(), true, 'Filtered entries needs an applied range');
+  assert.equal(await all.isChecked(), true);
+  await count('25 contacts');
+  assert.deepEqual(previews.at(-1), {});
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'button-export-waitlist');
 
+  await page.getByTestId('button-toggle-waitlist-filters').click();
+  await applyDates(page, '2026-03-05', '2026-03-19');
+  await total(page, '15 contacts');
+  // Typed but not applied dates are not used.
+  await page.getByTestId('input-signup-start-date').fill('2026-03-18');
+
+  const range = { startDate: '2026-03-05', endDate: '2026-03-19' };
+  // The window counts the chosen scope before anything is downloaded.
+  await trigger.click();
+  await count('15 contacts');
+  assert.deepEqual(previews.at(-1), range);
+  await all.check();
+  await count('25 contacts');
+  assert.deepEqual(previews.at(-1), {});
+  await page.getByTestId('button-cancel-export').click();
+  await dialog.waitFor({ state: 'hidden' });
+  for (const [scope, format] of [['filtered', 'csv'], ['filtered', 'xlsx'], ['all', 'csv'], ['all', 'xlsx']]) {
+    await download(page, scope, format);
+    assert.deepEqual(exports.at(-1), scope === 'filtered' ? { format, ...range } : { format });
+  }
+
+  // Keyboard only, on a narrow screen.
+  await page.setViewportSize({ width: 320, height: 740 });
   await trigger.focus();
-  await trigger.press('Space');
-  await menu.waitFor();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  assert.equal(await page.getByTestId('item-export-xlsx').evaluate((item) => item === document.activeElement), true,
-    'ArrowDown moves keyboard focus to Excel');
-  const excelDownloadPromise = page.waitForEvent('download');
   await page.keyboard.press('Enter');
-  const excelDownload = await excelDownloadPromise;
-  assert.equal(excelDownload.suggestedFilename(), 'hablar-waitlist-2026-12-26.xlsx');
-  assert.deepEqual(exports[1], { format: 'xlsx' });
+  await dialog.waitFor();
+  assert.equal(await isFocused(filtered), true);
+  await fitsViewport(page, dialog);
+  for (const label of await dialog.locator('.aw-choice').all()) {
+    await fitsViewport(page, label);
+    assert.ok((await label.boundingBox()).height >= 44);
+  }
+  await noSideScroll(page);
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await all.isChecked(), true);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await dialog.getByRole('radio', { name: 'Excel' }).isChecked(), true);
+  const pending = page.waitForEvent('download');
+  await page.keyboard.press('Enter');
+  await pending;
+  assert.deepEqual(exports.at(-1), { format: 'xlsx' });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'button-export-waitlist');
 });
 
 test('export progress, failure feedback, and signed-out response remain intact', async (t) => {
@@ -192,88 +327,22 @@ test('export progress, failure feedback, and signed-out response remain intact',
   t.after(() => page.close());
 
   const trigger = page.getByTestId('button-export-waitlist');
-  await trigger.click();
   const firstDownloadPromise = page.waitForEvent('download');
-  await page.getByTestId('item-export-csv').click();
+  await chooseExport(page, 'all', 'csv');
   await started;
   await page.getByRole('button', { name: 'Exporting CSV…' }).waitFor();
   assert.equal(await trigger.isDisabled(), true);
   assert.equal(exports.length, 1, 'Only one export request starts while the export is pending');
   releaseFirstExport();
-  const firstDownload = await firstDownloadPromise;
-  assert.equal(firstDownload.suggestedFilename(), 'hablar-waitlist-2026-12-26.csv');
+  assert.equal((await firstDownloadPromise).suggestedFilename(), 'hablar-waitlist-2026-12-26.csv');
   await page.getByRole('button', { name: 'Export', exact: true }).waitFor();
-  await page.getByRole('menu').waitFor({ state: 'hidden' });
+  // Focus comes back once the button is usable again.
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'button-export-waitlist');
 
-  await trigger.click();
-  await page.getByTestId('item-export-csv').click();
+  await chooseExport(page, 'all', 'csv');
   await page.getByTestId('text-export-error').filter({ hasText: 'We could not export the CSV file. Please try again.' }).waitFor();
-  await page.getByRole('menu').waitFor({ state: 'hidden' });
 
-  await trigger.click();
-  await page.getByTestId('item-export-xlsx').click();
+  await chooseExport(page, 'all', 'xlsx');
   await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
   assert.deepEqual(exports.map(({ format }) => format), ['csv', 'csv', 'xlsx']);
-});
-
-test('selected signup dates are sent with the export, and bad ranges are stopped', async (t) => {
-  const { page, exports } = await openWaitlist();
-  t.after(() => page.close());
-  await page.setViewportSize({ width: 320, height: 740 });
-
-  const start = page.getByTestId('input-export-start-date');
-  const end = page.getByTestId('input-export-end-date');
-  const chooseCsv = async () => {
-    await page.getByTestId('button-export-waitlist').click();
-    await page.getByTestId('item-export-csv').click();
-    await page.getByRole('menu').waitFor({ state: 'hidden' });
-  };
-  const download = async () => {
-    const pending = page.waitForEvent('download');
-    await chooseCsv();
-    await pending;
-  };
-
-  await start.fill('2026-03-11');
-  await end.fill('2026-03-10');
-  await chooseCsv();
-  await page.getByRole('alert').filter({ hasText: 'Start date must be on or before end date.' }).waitFor();
-  assert.equal(exports.length, 0);
-
-  await end.fill('2026-03-12');
-  await download();
-  assert.deepEqual(exports[0], { format: 'csv', startDate: '2026-03-11', endDate: '2026-03-12' });
-
-  await page.getByTestId('button-clear-export-dates').click();
-  await start.focus();
-  await page.keyboard.type('03');
-  await chooseCsv();
-  await page.getByRole('alert').filter({ hasText: 'Enter complete, valid dates or clear them.' }).waitFor();
-  assert.equal(exports.length, 1);
-
-  await page.getByTestId('button-clear-export-dates').click();
-  await download();
-  assert.deepEqual(exports[1], { format: 'csv' });
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
-});
-
-test('selected signup dates preview the server-matched export count', async (t) => {
-  const { page, previews } = await openWaitlist();
-  t.after(() => page.close());
-
-  await page.getByTestId('input-export-start-date').fill('2026-03-11');
-  await page.getByTestId('text-export-count').filter({ hasText: 'This export will include 4 contacts.' }).waitFor();
-  assert.deepEqual(previews[0], { startDate: '2026-03-11' });
-
-  await page.getByTestId('input-export-end-date').fill('2026-03-12');
-  await page.getByTestId('text-export-count').filter({ hasText: 'This export will include 2 contacts.' }).waitFor();
-  assert.deepEqual(previews[1], { startDate: '2026-03-11', endDate: '2026-03-12' });
-
-  await page.getByTestId('button-clear-export-dates').click();
-  await page.getByTestId('text-export-count').filter({ hasText: 'Choose dates to preview' }).waitFor();
-  assert.equal(previews.length, 2, 'Clearing dates does not send a stale range for preview');
-
-  await page.getByTestId('input-export-start-date').fill('2027-01-01');
-  await page.getByTestId('text-export-count').filter({ hasText: 'This export will include 0 contacts.' }).waitFor();
-  assert.deepEqual(previews[2], { startDate: '2027-01-01' });
 });

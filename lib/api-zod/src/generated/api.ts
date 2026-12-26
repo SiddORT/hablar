@@ -969,7 +969,7 @@ export const UpdateSmsSettingsResponse = zod.object({
 
 
 /**
- * @summary View waitlist contacts, newest first; every successful call is audited
+ * @summary View waitlist contacts, all or by signup date, newest first; every successful call is audited
  */
 export const ViewWaitlistContactsHeader = zod.object({
   "X-Hablar-Intent": zod.enum(['admin'])
@@ -985,7 +985,9 @@ export const viewWaitlistContactsBodyPageSizeMax = 100;
 
 export const ViewWaitlistContactsBody = zod.object({
   "page": zod.number().int().min(1).max(viewWaitlistContactsBodyPageMax).default(viewWaitlistContactsBodyPageDefault),
-  "pageSize": zod.number().int().min(1).max(viewWaitlistContactsBodyPageSizeMax).default(viewWaitlistContactsBodyPageSizeDefault)
+  "pageSize": zod.number().int().min(1).max(viewWaitlistContactsBodyPageSizeMax).default(viewWaitlistContactsBodyPageSizeDefault),
+  "startDate": zod.coerce.date().optional().describe('Inclusive first signup date in the system timezone; omit for no lower bound'),
+  "endDate": zod.coerce.date().optional().describe('Inclusive last signup date in the system timezone; omit for no upper bound')
 })
 
 export const ViewWaitlistContactsResponse = zod.object({

@@ -2856,7 +2856,7 @@ export const getViewWaitlistContactsUrl = () => {
 }
 
 /**
- * @summary View waitlist contacts, newest first; every successful call is audited
+ * @summary View waitlist contacts, all or by signup date, newest first; every successful call is audited
  */
 export const viewWaitlistContacts = async (waitlistViewInput: WaitlistViewInput, options?: Parameters<typeof customFetch>[1]): Promise<WaitlistContactPage> => {
 
@@ -2922,7 +2922,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ViewWaitlistContactsMutationVariables = {data: BodyType<WaitlistViewInput>}
 
     /**
- * @summary View waitlist contacts, newest first; every successful call is audited
+ * @summary View waitlist contacts, all or by signup date, newest first; every successful call is audited
  */
 export const useViewWaitlistContacts = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof viewWaitlistContacts>>, TError,ViewWaitlistContactsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}

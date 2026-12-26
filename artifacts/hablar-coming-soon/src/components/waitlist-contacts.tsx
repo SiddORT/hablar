@@ -1,18 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { countWaitlistExportContacts, getExportWaitlistContactsUrl, viewWaitlistContacts, type WaitlistContactPage, type WaitlistExportInput } from '@workspace/api-client-react';
-import { ChevronDown, Contact, Download, RefreshCw } from 'lucide-react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { Contact, Download, Filter, RefreshCw, X } from 'lucide-react';
+import { DialogHeading, useReturnFocus } from '@/components/admin-dialogs';
 import { TablePager } from '@/components/table-pager';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; data: WaitlistContactPage };
 
 type Format = WaitlistExportInput['format'];
+type Scope = 'filtered' | 'all';
+type Range = { startDate: string; endDate: string };
+type Request = { page: number; pageSize: number; startDate?: string; endDate?: string };
+type ExportCountState = { kind: 'loading' } | { kind: 'ok'; count: number } | { kind: 'error' };
+const NO_DATES: Range = { startDate: '', endDate: '' };
 const FORMATS: { format: Format; name: string }[] = [{ format: 'csv', name: 'CSV' }, { format: 'xlsx', name: 'Excel' }];
-type ExportCountState =
-  | { kind: 'idle' }
-  | { kind: 'loading' }
-  | { kind: 'ok'; count: number }
-  | { kind: 'error' };
 
 type Props = {
   onAuthLost: (message: string) => void;
@@ -21,13 +22,13 @@ type Props = {
 
 /** Contacts stay in component state only: no query cache, gone on leaving the page. */
 export function WaitlistContacts({ onAuthLost, when }: Props) {
-  const [request, setRequest] = useState({ page: 1, pageSize: 10 });
+  const [request, setRequest] = useState<Request>({ page: 1, pageSize: 10 });
   const [state, setState] = useState<State>({ kind: 'loading' });
   const headingRef = useRef<HTMLHeadingElement>(null);
   const authRef = useRef(onAuthLost);
   authRef.current = onAuthLost;
 
-  // Each request is one audited viewing, so it runs only when the page or size is asked for.
+  // Each request is one audited viewing, so it runs only when the page, size or dates are asked for.
   useEffect(() => {
     const ctrl = new AbortController();
     setState({ kind: 'loading' });
@@ -40,7 +41,7 @@ export function WaitlistContacts({ onAuthLost, when }: Props) {
           authRef.current('You were signed out. Please sign in again.');
           return;
         }
-        setState({ kind: 'error', message: err instanceof TypeError ? 'The connection was interrupted.' : 'We could not load waitlist contacts.' });
+        setState({ kind: 'error', message: status === 422 ? 'Those dates could not be used. Please check the range.' : err instanceof TypeError ? 'The connection was interrupted.' : 'We could not load waitlist contacts.' });
       });
     return () => ctrl.abort();
   }, [request]);
@@ -51,77 +52,87 @@ export function WaitlistContacts({ onAuthLost, when }: Props) {
   const exportRef = useRef<AbortController | null>(null);
   useEffect(() => () => exportRef.current?.abort(), []);
 
-  // Signup dates limit exports only; the table always lists every contact.
-  const [range, setRange] = useState({ startDate: '', endDate: '' });
+  // What is typed stays a draft until Apply; the applied range lives in the request.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [draft, setDraft] = useState(NO_DATES);
   const [rangeError, setRangeError] = useState<string | null>(null);
-  const [exportCount, setExportCount] = useState<ExportCountState>({ kind: 'idle' });
   const startRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLInputElement>(null);
+  const filtered = !!(request.startDate || request.endDate);
 
-  useEffect(() => {
-    if (!range.startDate && !range.endDate) {
-      setExportCount({ kind: 'idle' });
-      return;
-    }
-    if ([startRef, endRef].some((ref) => ref.current?.validity.badInput)
-      || (range.startDate && range.endDate && range.startDate > range.endDate)) {
-      setExportCount({ kind: 'idle' });
-      return;
-    }
-
-    const ctrl = new AbortController();
-    setExportCount({ kind: 'loading' });
-    const timeout = window.setTimeout(() => {
-      countWaitlistExportContacts({
-        startDate: range.startDate || undefined,
-        endDate: range.endDate || undefined,
-      }, {
-        headers: { 'X-Hablar-Intent': 'admin' },
-        credentials: 'same-origin',
-        cache: 'no-store',
-        signal: ctrl.signal,
-      }).then(({ count }) => {
-        if (!ctrl.signal.aborted) setExportCount({ kind: 'ok', count });
-      }).catch((err) => {
-        if (ctrl.signal.aborted) return;
-        const status = (err as { status?: unknown } | null)?.status;
-        if (status === 401 || status === 403) {
-          authRef.current('You were signed out. Please sign in again.');
-          return;
-        }
-        setExportCount({ kind: 'error' });
-      });
-    }, 200);
-
-    return () => {
-      window.clearTimeout(timeout);
-      ctrl.abort();
-    };
-  }, [range.startDate, range.endDate]);
-
-  function changeRange(next: Partial<typeof range>) {
-    setRange((r) => ({ ...r, ...next }));
+  function changeDraft(next: Partial<Range>) {
+    setDraft((d) => ({ ...d, ...next }));
     setRangeError(null);
+  }
+
+  function applyRange(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const { startDate, endDate } = draft;
+    // A half-typed date reads as blank, which would silently match everyone.
+    const invalid = [startRef, endRef].some((ref) => ref.current?.validity.badInput)
+      || [startDate, endDate].some((value) => value && !/^\d{4}-\d\d-\d\d$/.test(value))
+      ? 'Enter complete, valid dates or clear them.'
+      : startDate && endDate && startDate > endDate
+        ? 'Start date must be on or before end date.'
+        : null;
+    setRangeError(invalid);
+    if (invalid) return;
+    setRequest(({ pageSize }) => ({ page: 1, pageSize, startDate: startDate || undefined, endDate: endDate || undefined }));
   }
 
   function clearRange() {
     // Also wipe half-typed dates, which state holds as '' already.
     for (const ref of [startRef, endRef]) if (ref.current) ref.current.value = '';
-    changeRange({ startDate: '', endDate: '' });
+    changeDraft(NO_DATES);
+    if (filtered) setRequest(({ pageSize }) => ({ page: 1, pageSize }));
+  }
+
+  const [choosing, setChoosing] = useState(false);
+  const [scope, setScope] = useState<Scope>('all');
+  const [format, setFormat] = useState<Format>('csv');
+  const exportButton = useRef<HTMLButtonElement>(null);
+  // The button is disabled while a file is prepared, so focus returns to it afterwards.
+  const focusAfter = useReturnFocus(exporting !== null, exportButton, headingRef);
+
+  // How many contacts the chosen scope holds, shown before anything is downloaded.
+  const [exportCount, setExportCount] = useState<ExportCountState>({ kind: 'loading' });
+  useEffect(() => {
+    if (!choosing) return;
+    const ctrl = new AbortController();
+    setExportCount({ kind: 'loading' });
+    const dates = scope === 'filtered' ? { startDate: request.startDate, endDate: request.endDate } : {};
+    countWaitlistExportContacts(dates, {
+      headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin', cache: 'no-store', signal: ctrl.signal,
+    }).then(({ count }) => {
+      if (!ctrl.signal.aborted) setExportCount({ kind: 'ok', count });
+    }).catch((err) => {
+      if (ctrl.signal.aborted) return;
+      const status = (err as { status?: unknown } | null)?.status;
+      if (status === 401 || status === 403) {
+        authRef.current('You were signed out. Please sign in again.');
+        return;
+      }
+      setExportCount({ kind: 'error' });
+    });
+    return () => ctrl.abort();
+  }, [choosing, scope, request.startDate, request.endDate]);
+
+  function openExport() {
+    setScope(filtered ? 'filtered' : 'all');
+    setFormat('csv');
+    setChoosing(true);
+  }
+
+  function submitExport(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setChoosing(false);
+    void exportFile(format, scope);
   }
 
   // Fetched directly, not through the generated function, to read the server's dated filename.
-  async function exportFile(format: Format) {
+  async function exportFile(format: Format, scope: Scope) {
     if (exportRef.current) return;
-    // A half-typed date reads as blank, which would silently export everyone.
-    const invalid = [startRef, endRef].some((ref) => ref.current?.validity.badInput)
-      ? 'Enter complete, valid dates or clear them.'
-      : range.startDate && range.endDate && range.startDate > range.endDate
-        ? 'Start date must be on or before end date.'
-        : null;
-    setRangeError(invalid);
     setExportError(null);
-    if (invalid) return;
     const ctrl = new AbortController();
     exportRef.current = ctrl;
     setExporting(format);
@@ -131,8 +142,8 @@ export function WaitlistContacts({ onAuthLost, when }: Props) {
         headers: { 'Content-Type': 'application/json', 'X-Hablar-Intent': 'admin' },
         credentials: 'same-origin',
         cache: 'no-store',
-        // Blank dates are left out, so no range means every contact.
-        body: JSON.stringify({ format, startDate: range.startDate || undefined, endDate: range.endDate || undefined }),
+        // No dates means every contact.
+        body: JSON.stringify(scope === 'filtered' ? { format, startDate: request.startDate, endDate: request.endDate } : { format }),
         signal: ctrl.signal,
       });
       if (response.status === 401 || response.status === 403) {
@@ -183,64 +194,45 @@ export function WaitlistContacts({ onAuthLost, when }: Props) {
         </div>
         <div className="aw-logs-actions">
           {data && <span className="aw-muted" data-testid="text-waitlist-total">{data.total} contact{data.total === 1 ? '' : 's'}</span>}
+          <button type="button" className="aw-btn aw-filter-toggle" onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen} aria-controls="aw-waitlist-filters"
+            aria-label={`${filtersOpen ? 'Hide' : 'Show'} filters${filtered ? ' (date range applied)' : ''}`}
+            data-testid="button-toggle-waitlist-filters">
+            <Filter size={16} aria-hidden="true" />
+            {filtered && <span className="aw-filter-dot" aria-hidden="true" />}
+          </button>
           <button type="button" className="aw-btn" onClick={refresh} disabled={loading} data-testid="button-refresh-waitlist">
             <RefreshCw size={16} aria-hidden="true" className={loading ? 'aw-spin' : undefined} /> Refresh
           </button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" className="aw-btn" disabled={exporting !== null}
-                aria-busy={exporting !== null} data-testid="button-export-waitlist">
-                {exporting
-                  ? <RefreshCw size={16} aria-hidden="true" className="aw-spin" />
-                  : <Download size={16} aria-hidden="true" />}
-                {exporting ? `Exporting ${FORMATS.find(({ format }) => format === exporting)?.name}…` : 'Export'}
-                {!exporting && <ChevronDown size={14} aria-hidden="true" />}
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" collisionPadding={8} className="aw-export-menu">
-              {FORMATS.map(({ format, name }) => (
-                <DropdownMenuItem key={format} className="aw-export-menu-item"
-                  onSelect={() => void exportFile(format)} data-testid={`item-export-${format}`}>
-                  <Download size={16} aria-hidden="true" />
-                  {name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <button ref={exportButton} type="button" className="aw-btn" onClick={openExport} disabled={exporting !== null}
+            aria-haspopup="dialog" aria-busy={exporting !== null} data-testid="button-export-waitlist">
+            {exporting
+              ? <RefreshCw size={16} aria-hidden="true" className="aw-spin" />
+              : <Download size={16} aria-hidden="true" />}
+            {exporting ? `Exporting ${FORMATS.find((option) => option.format === exporting)?.name}…` : 'Export'}
+          </button>
         </div>
       </div>
 
-      <div className="aw-filters" role="group" aria-label="Signup dates to export">
+      <form id="aw-waitlist-filters" className="aw-filters" hidden={!filtersOpen} onSubmit={applyRange} noValidate aria-label="Filter by signup date">
         <div className="aw-filter-field">
-          <label htmlFor="aw-export-start">Export signups from</label>
-          <input id="aw-export-start" ref={startRef} type="date" value={range.startDate} max={range.endDate || undefined}
-            onChange={(e) => changeRange({ startDate: e.target.value })} aria-invalid={!!rangeError}
-            aria-describedby={`${rangeError ? 'aw-export-range-error' : 'aw-export-range-hint'} aw-export-count`} data-testid="input-export-start-date" />
+          <label htmlFor="aw-signup-start">From (signup date)</label>
+          <input id="aw-signup-start" ref={startRef} type="date" value={draft.startDate} max={draft.endDate || undefined}
+            onChange={(e) => changeDraft({ startDate: e.target.value })} aria-invalid={!!rangeError}
+            aria-describedby={rangeError ? 'aw-signup-range-error' : undefined} data-testid="input-signup-start-date" />
         </div>
         <div className="aw-filter-field">
-          <label htmlFor="aw-export-end">To (inclusive)</label>
-          <input id="aw-export-end" ref={endRef} type="date" value={range.endDate} min={range.startDate || undefined}
-            onChange={(e) => changeRange({ endDate: e.target.value })} aria-invalid={!!rangeError}
-            aria-describedby={`${rangeError ? 'aw-export-range-error' : 'aw-export-range-hint'} aw-export-count`} data-testid="input-export-end-date" />
+          <label htmlFor="aw-signup-end">To (inclusive)</label>
+          <input id="aw-signup-end" ref={endRef} type="date" value={draft.endDate} min={draft.startDate || undefined}
+            onChange={(e) => changeDraft({ endDate: e.target.value })} aria-invalid={!!rangeError}
+            aria-describedby={rangeError ? 'aw-signup-range-error' : undefined} data-testid="input-signup-end-date" />
         </div>
         <div className="aw-filter-actions">
-          <button type="button" className="aw-btn" onClick={clearRange} data-testid="button-clear-export-dates">Clear dates</button>
+          <button type="submit" className="aw-btn aw-btn--primary" disabled={loading} data-testid="button-apply-signup-dates">Apply</button>
+          <button type="button" className="aw-btn" onClick={clearRange} disabled={loading} data-testid="button-clear-signup-dates">Clear</button>
         </div>
-        <p id="aw-export-range-hint" className="aw-muted aw-filter-error">Leave both blank to export every contact. Dates do not filter the table below.</p>
-        <p id="aw-export-count" className="aw-muted aw-filter-error" role="status" aria-live="polite" data-testid="text-export-count">
-          {exportCount.kind === 'loading' && 'Checking how many contacts match these dates…'}
-          {exportCount.kind === 'ok' && `This export will include ${exportCount.count} contact${exportCount.count === 1 ? '' : 's'}.`}
-          {exportCount.kind === 'error' && 'Could not check the matching count. You can still export the selected dates.'}
-          {exportCount.kind === 'idle' && (range.startDate || range.endDate)
-            ? range.startDate && range.endDate && range.startDate > range.endDate
-              ? 'Start date must be on or before end date.'
-              : 'Choose a complete date to preview the export count.'
-            : exportCount.kind === 'idle'
-              ? 'Choose dates to preview how many contacts the export will include.'
-              : null}
-        </p>
-        {rangeError && <p id="aw-export-range-error" className="form-status form-status--error aw-filter-error" role="alert">{rangeError}</p>}
-      </div>
+        {rangeError && <p id="aw-signup-range-error" className="form-status form-status--error aw-filter-error" role="alert">{rangeError}</p>}
+      </form>
 
       {exportError && <p className="form-status form-status--error" role="alert" data-testid="text-export-error">{exportError}</p>}
 
@@ -255,7 +247,7 @@ export function WaitlistContacts({ onAuthLost, when }: Props) {
         {data && data.items.length === 0 && (
           <div className="aw-state" data-testid="text-waitlist-empty">
             <Contact size={28} aria-hidden="true" />
-            <p>No one has joined the waitlist yet.</p>
+            <p>{filtered ? 'No signups match these dates.' : 'No one has joined the waitlist yet.'}</p>
           </div>
         )}
         {(loading || (data && data.items.length > 0)) && (
@@ -287,10 +279,60 @@ export function WaitlistContacts({ onAuthLost, when }: Props) {
       </div>
 
       <TablePager id="waitlist" label="Waitlist pages" page={page} pageSize={request.pageSize} disabled={loading}
-        onPageSize={(pageSize) => setRequest({ page: 1, pageSize })}
+        onPageSize={(pageSize) => setRequest((r) => ({ ...r, page: 1, pageSize }))}
         onPrevious={() => go(page - 1)}
         onNext={() => go(page + 1)}
         previousDisabled={!data || page <= 1} nextDisabled={!data || page >= data.totalPages} />
+
+      <DialogPrimitive.Root open={choosing} onOpenChange={setChoosing}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="lm-overlay" />
+          <DialogPrimitive.Content className="lm-dialog" data-testid="dialog-export"
+            onCloseAutoFocus={(e) => { e.preventDefault(); focusAfter(exportButton.current); }}>
+            <DialogHeading icon={Download} tone="edit" title="Export waitlist">
+              Choose which contacts to export and the file type.
+            </DialogHeading>
+            <form onSubmit={submitExport} className="lm-form">
+              <fieldset className="aw-choices">
+                <legend className="lm-label">Contacts</legend>
+                <label className="aw-choice">
+                  <input type="radio" name="aw-export-scope" checked={scope === 'filtered'} disabled={!filtered}
+                    onChange={() => setScope('filtered')} aria-describedby={filtered ? undefined : 'aw-export-scope-hint'}
+                    data-testid="radio-export-filtered" />
+                  Filtered entries
+                </label>
+                <label className="aw-choice">
+                  <input type="radio" name="aw-export-scope" checked={scope === 'all'} onChange={() => setScope('all')} data-testid="radio-export-all" />
+                  All entries
+                </label>
+                {!filtered && <p id="aw-export-scope-hint" className="aw-muted">Apply a date filter to export filtered entries.</p>}
+              </fieldset>
+              <fieldset className="aw-choices">
+                <legend className="lm-label">File type</legend>
+                {FORMATS.map((option) => (
+                  <label key={option.format} className="aw-choice">
+                    <input type="radio" name="aw-export-format" checked={format === option.format}
+                      onChange={() => setFormat(option.format)} data-testid={`radio-export-${option.format}`} />
+                    {option.name}
+                  </label>
+                ))}
+              </fieldset>
+              <p className="aw-muted" role="status" data-testid="text-export-count">
+                {exportCount.kind === 'loading' && 'Checking how many contacts this export will include…'}
+                {exportCount.kind === 'ok' && `This export will include ${exportCount.count} contact${exportCount.count === 1 ? '' : 's'}.`}
+                {exportCount.kind === 'error' && 'Could not check the matching count. You can still export.'}
+              </p>
+              <div className="lm-dialog-actions">
+                <DialogPrimitive.Close asChild>
+                  <button type="button" className="aw-btn" data-testid="button-cancel-export">Cancel</button>
+                </DialogPrimitive.Close>
+                <button type="submit" className="aw-btn aw-btn--primary" data-testid="button-confirm-export">Export</button>
+              </div>
+            </form>
+            <DialogPrimitive.Close className="lm-close" aria-label="Close"><X size={18} aria-hidden="true" /></DialogPrimitive.Close>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
     </section>
   );
 }

@@ -641,7 +641,7 @@ paths:
     post:
       operationId: viewWaitlistContacts
       tags: [auth]
-      summary: View waitlist contacts, newest first; every successful call is audited
+      summary: View waitlist contacts, all or by signup date, newest first; every successful call is audited
       parameters:
         - $ref: "#/components/parameters/AuthIntent"
       requestBody:
@@ -651,13 +651,13 @@ paths:
             schema: {$ref: "#/components/schemas/WaitlistViewInput"}
       responses:
         "200":
-          description: One page of contacts, with page clamped to available pages
+          description: One page of matching contacts and their total, with page clamped to available pages
           content:
             application/json:
               schema: {$ref: "#/components/schemas/WaitlistContactPage"}
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
-        "422": {description: Invalid pagination}
+        "422": {description: "Invalid pagination, invalid date or start date after end date"}
   /auth/waitlist/export:
     post:
       operationId: exportWaitlistContacts
@@ -1126,6 +1126,14 @@ components:
       properties:
         page: {type: integer, minimum: 1, maximum: 1000000, default: 1}
         pageSize: {type: integer, minimum: 1, maximum: 100, default: 10}
+        startDate:
+          type: string
+          format: date
+          description: Inclusive first signup date in the system timezone; omit for no lower bound
+        endDate:
+          type: string
+          format: date
+          description: Inclusive last signup date in the system timezone; omit for no upper bound
     WaitlistExportInput:
       type: object
       additionalProperties: false

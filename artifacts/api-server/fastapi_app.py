@@ -288,14 +288,7 @@ class LaunchUpdateApproval(BaseModel):
     approval: str = Field(max_length=80)
 
 
-class WaitlistViewInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    page: int = Field(default=1, ge=1, le=1_000_000)
-    pageSize: int = Field(default=10, ge=1, le=100)
-
-
-class WaitlistExportDateRange(BaseModel):
+class SignupDateRange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # Inclusive signup dates in the system timezone; omitted means unbounded.
@@ -313,17 +306,22 @@ class WaitlistExportDateRange(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def ordered_range(self) -> "WaitlistExportDateRange":
+    def ordered_range(self) -> "SignupDateRange":
         if self.startDate and self.endDate and self.startDate > self.endDate:
             raise ValueError("Start date must be on or before end date.")
         return self
 
 
-class WaitlistExportInput(WaitlistExportDateRange):
+class WaitlistViewInput(SignupDateRange):
+    page: int = Field(default=1, ge=1, le=1_000_000)
+    pageSize: int = Field(default=10, ge=1, le=100)
+
+
+class WaitlistExportInput(SignupDateRange):
     format: Literal["csv", "xlsx"]
 
 
-class WaitlistExportCountInput(WaitlistExportDateRange):
+class WaitlistExportCountInput(SignupDateRange):
     pass
 
 
@@ -459,8 +457,8 @@ async def validation_error_handler(
                  else "Enter a language name of 1–100 characters and a valid status, page, and page size."
                  if _request.url.path.startswith("/api/auth/languages")
                  else "Choose CSV or Excel and valid dates, with the start date on or before the end date."
-                 if _request.url.path == "/api/auth/waitlist/export"
-                 else "Choose a valid page and page size."
+                 if _request.url.path.startswith("/api/auth/waitlist/export")
+                 else "Choose a valid page, page size and dates, with the start date on or before the end date."
                  if _request.url.path.startswith("/api/auth/waitlist")
                  else "Check your email and password." if _request.url.path.startswith("/api/auth/")
                  else "Check your contact details and required consent."},
@@ -649,19 +647,43 @@ async def send_launch_update(
     }
 
 
+async def _signups_in_range(connection, dates: SignupDateRange, display) -> list:
+    """Signups newest first, shared by viewing and export so both match the same contacts."""
+    records = await connection.fetch(
+        """
+        SELECT id, email_ciphertext, phone_ciphertext, created_at
+        FROM waitlist_signups
+        ORDER BY created_at DESC, id DESC
+        """
+    )
+    if not (dates.startDate or dates.endDate):
+        return records
+    start, end = dates.startDate or date.min, dates.endDate or date.max
+    # The signup's calendar date as shown in the system timezone.
+    return [
+        record for record in records
+        if start <= record["created_at"].astimezone(display.zone).date() <= end
+    ]
+
+
 @app.post("/api/auth/waitlist/view")
 async def view_waitlist_contacts(request: Request, payload: WaitlistViewInput):
     """Superadmin only. A POST with intent, because every viewing is audited."""
     require_intent(request)
+    ranged = bool(payload.startDate or payload.endDate)
+    display = await load_display_settings(request.app.state.db_pool) if ranged else None
     # One transaction: if the audit entry cannot be saved, no contacts are returned.
     async with request.app.state.db_pool.acquire() as connection, connection.transaction():
         session, _ = await locked_session(connection, request)
         if not session:
             return unauthorized()
-        total = await connection.fetchval("SELECT COUNT(*) FROM waitlist_signups")
+        matches = await _signups_in_range(connection, payload, display) if ranged else None
+        total = (len(matches) if ranged
+                 else await connection.fetchval("SELECT COUNT(*) FROM waitlist_signups"))
         total_pages = max(1, (total + payload.pageSize - 1) // payload.pageSize)
         page = min(payload.page, total_pages)
-        rows = await connection.fetch(
+        offset = (page - 1) * payload.pageSize
+        rows = matches[offset:offset + payload.pageSize] if ranged else await connection.fetch(
             """
             SELECT id, email_ciphertext, phone_ciphertext, created_at
             FROM waitlist_signups
@@ -669,7 +691,7 @@ async def view_waitlist_contacts(request: Request, payload: WaitlistViewInput):
             LIMIT $1 OFFSET $2
             """,
             payload.pageSize,
-            (page - 1) * payload.pageSize,
+            offset,
         )
         items = [
             {
@@ -710,20 +732,7 @@ async def export_waitlist_contacts(request: Request, payload: WaitlistExportInpu
         session, _ = await locked_session(connection, request)
         if not session:
             return unauthorized()
-        records = await connection.fetch(
-            """
-            SELECT email_ciphertext, phone_ciphertext, created_at
-            FROM waitlist_signups
-            ORDER BY created_at DESC, id DESC
-            """
-        )
-        if payload.startDate or payload.endDate:
-            start, end = payload.startDate or date.min, payload.endDate or date.max
-            # The signup's calendar date as shown in the system timezone.
-            records = [
-                record for record in records
-                if start <= record["created_at"].astimezone(display.zone).date() <= end
-            ]
+        records = await _signups_in_range(connection, payload, display)
         rows = [
             (
                 *(

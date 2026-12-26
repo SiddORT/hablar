@@ -53,23 +53,14 @@
 .aw-btn:disabled { opacity: .5; cursor: not-allowed; }
 .aw-spin { animation: aw-spin 1s linear infinite; }
 @keyframes aw-spin { to { transform: rotate(360deg); } }
-.aw-export-menu {
-  min-width: 10rem; max-width: calc(100vw - 16px);
-  border: 1px solid var(--theme-border); border-radius: 14px;
-  background: var(--theme-surface); color: var(--theme-text);
-  box-shadow: 0 12px 28px color-mix(in srgb, var(--theme-text) 14%, transparent);
-}
-.aw-export-menu .aw-export-menu-item {
-  min-height: 44px; padding: 10px 12px; border-radius: 10px;
-  color: var(--theme-text); cursor: pointer;
-}
-.aw-export-menu .aw-export-menu-item:focus {
-  background: var(--popup-highlight, var(--theme-accent-soft));
-  color: var(--popup-highlight-text, var(--theme-text));
-}
-.aw-export-menu .aw-export-menu-item:focus-visible {
-  outline: 3px solid var(--theme-focus); outline-offset: -3px;
-}
+.aw-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; border: 0; min-width: 0; }
+.aw-choices legend { margin-bottom: 6px; padding: 0; }
+.aw-choices p { flex-basis: 100%; }
+.aw-choice { flex: 1 1 140px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--theme-border); border-radius: 12px; background: var(--theme-surface); font-weight: 700; cursor: pointer; }
+.aw-choice input { accent-color: var(--theme-accent); width: 18px; height: 18px; margin: 0; }
+.aw-choice:has(input:checked) { border-color: var(--theme-accent); background: var(--theme-accent-soft); }
+.aw-choice:has(input:focus-visible) { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.aw-choice:has(input:disabled) { opacity: .5; cursor: not-allowed; }
 .aw-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
 .aw-session {
   min-width: 0; padding: 20px; border-radius: 22px; background: var(--theme-surface);

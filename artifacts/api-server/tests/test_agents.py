@@ -9,12 +9,13 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import asyncpg
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 from pydantic import ValidationError
 
 os.environ.setdefault("SESSION_SECRET", "test-only-session-secret-32-bytes-long")
 
 import agents
+import email_delivery
 import pincodes
 from fastapi_app import _database_connection_args
 
@@ -59,6 +60,22 @@ class MinimumAgeTests(unittest.IsolatedAsyncioTestCase):
                          (422, agents.UNDER_AGE))
 
 
+class RegistrationNoticeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_notice_goes_to_the_superadmin(self):
+        with patch.object(agents, "send_email", AsyncMock()) as send:
+            await agents.notify_registration(SimpleNamespace(admin_recipient="admin@example.com"))
+        message = send.await_args.args[1]
+        self.assertEqual((message["To"], message["Subject"]),
+                         ("admin@example.com", email_delivery.AGENT_REGISTRATION_SUBJECT))
+        self.assertIn(email_delivery.AGENT_REGISTRATION_COPY, message.get_content())
+
+    async def test_send_failure_is_contained_and_not_detailed(self):
+        failure = AsyncMock(side_effect=OSError("admin@example.com"))
+        with patch.object(agents, "send_email", failure), self.assertLogs("hablar.agents") as logs:
+            await agents.notify_registration(SimpleNamespace(admin_recipient="admin@example.com"))
+        self.assertNotIn("admin@example.com", " ".join(logs.output))
+
+
 class PincodeTests(unittest.TestCase):
     def test_parsing(self):
         office = {"Name": "Indiranagar ", "District": "Bangalore", "State": "Karnataka"}
@@ -89,7 +106,10 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
         self.patches = [patch.object(agents, "locked_session", AsyncMock(return_value=({"id": 1}, {}))),
                         patch.object(agents, "require_intent"),
                         patch.object(agents, "lookup_pincode", AsyncMock(return_value=PLACE)),
-                        patch.object(agents.limiter, "enabled", False)]
+                        patch.object(agents.limiter, "enabled", False),
+                        patch.object(agents, "email_configuration", return_value=(
+                            SimpleNamespace(admin_recipient="admin@example.com"), []))]
+        self.tasks = BackgroundTasks()
         for item in self.patches:
             item.start()
 
@@ -107,12 +127,15 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
         return agents.AgentInput(**details(**changes))
 
     async def register(self, **changes):
-        return await agents.register_agent(request=self.request, payload=self.input(**changes))
+        return await agents.register_agent(request=self.request, payload=self.input(**changes),
+                                           background_tasks=self.tasks)
 
     async def test_sources_duplicates_edit_status_search_and_pages(self):
         await self.register(city="Ignored", state="Ignored")
         second = await agents.create_agent(self.request, self.input(
             name="Ravi", email="ravi@example.com", mobile="+919876543211"))
+        # Only the self-registration queues a notice; admin-added agents do not.
+        self.assertEqual([task.func for task in self.tasks.tasks], [agents.notify_registration])
         everyone = await self.listing()
         first = everyone["items"][0]
         self.assertEqual((first["source"], first["status"], first["city"]), ("self", "Inactive", "Bengaluru"))
@@ -122,6 +145,7 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
                 await self.register(**change)
             self.assertEqual((duplicate.exception.status_code, duplicate.exception.detail),
                              (409, agents.DUPLICATE))
+        self.assertEqual(len(self.tasks.tasks), 1)
         with self.assertRaises(HTTPException) as clash:
             await agents.update_agent(uuid.UUID(second["id"]), self.request, self.input())
         self.assertEqual(clash.exception.status_code, 409)

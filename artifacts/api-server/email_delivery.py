@@ -30,6 +30,11 @@ LAUNCH_UPDATE_COPY = (
     "on the list. This message does not set a launch date or sign you up for "
     "ongoing marketing or SMS."
 )
+AGENT_REGISTRATION_SUBJECT = "New HABLAR agent registration"
+AGENT_REGISTRATION_COPY = (
+    "A new agent has registered and is Inactive until reviewed. Sign in to the "
+    "HABLAR admin area and open Agents to review the registration."
+)
 SIGN_OFF = "HABLAR — Come as you are. Speak as you feel."
 _EMAIL_PATTERN = re.compile(r"^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$")
 EMAIL_PAGE_BG = "#f1f6fb"
@@ -266,6 +271,15 @@ def admin_notification_message(
 </html>
 """,
     )
+    return message
+
+
+def agent_registration_message(recipient: str) -> EmailMessage:
+    """Tell the superadmin to review a self-registration, without applicant details."""
+    message = EmailMessage()
+    message["Subject"] = AGENT_REGISTRATION_SUBJECT
+    message["To"] = recipient
+    message.set_content(f"{AGENT_REGISTRATION_COPY}\n\n{SIGN_OFF}")
     return message
 
 

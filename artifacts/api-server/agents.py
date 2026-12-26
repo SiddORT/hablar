@@ -3,6 +3,7 @@
 Personal fields are encrypted as one payload bound to the record; email and mobile
 additionally have keyed lookup hashes so duplicates can be rejected.
 """
+import logging
 import re
 import uuid
 from datetime import date, datetime, timedelta, timezone
@@ -10,14 +11,16 @@ from typing import Literal
 from uuid import UUID
 
 import asyncpg
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from slowapi import Limiter
 
 from admin_auth import client_details, locked_session, require_intent, unauthorized
 from auth_crypto import VERSION, decrypt, encrypt, lookup
+from email_delivery import agent_registration_message, email_configuration, send_email
 from pincodes import PINCODE_PATTERN, LookupUnavailable, lookup_pincode
 
+logger = logging.getLogger("hablar.agents")
 router = APIRouter(prefix="/api/auth/agents", tags=["auth"])
 public_router = APIRouter(prefix="/api", tags=["agents"])
 # Behind a trusted proxy, limit the real client rather than the proxy itself.
@@ -194,15 +197,29 @@ async def set_agent_status(id: UUID, request: Request, payload: AgentStatusInput
         "UPDATE agents SET status=$2,updated_at=now() WHERE id=$1 RETURNING *", id, payload.status))
 
 
+async def notify_registration(mail_config):
+    try:
+        await send_email(mail_config, agent_registration_message(mail_config.admin_recipient))
+    except Exception:
+        # SMTP errors can include addresses, so the exception text is not logged.
+        logger.warning("Agent registration notice could not be sent.")
+
+
 @public_router.post("/agents/register", status_code=201)
 @limiter.limit("10/minute;60/hour")
-async def register_agent(request: Request, payload: AgentInput):
+async def register_agent(request: Request, payload: AgentInput, background_tasks: BackgroundTasks):
     data = await resolved(payload)
     try:
         async with request.app.state.db_pool.acquire() as conn:
             await insert(conn, data, "self", "Inactive")
     except asyncpg.UniqueViolationError:
         raise HTTPException(409, DUPLICATE) from None
+    # Sent after the response: a mail problem must not fail a saved registration.
+    mail_config, _ = email_configuration()
+    if mail_config and mail_config.admin_recipient:
+        background_tasks.add_task(notify_registration, mail_config)
+    else:
+        logger.warning("Agent registration notice skipped because email is not configured.")
     return {"message": "Thank you. Your registration has been received and will be reviewed."}
 
 

@@ -230,7 +230,7 @@ export function useListExport(options: ExportOptions): { button: ReactNode; erro
       <DialogPrimitive.Root open={choosing} onOpenChange={setChoosing}>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="lm-overlay" />
-          <DialogPrimitive.Content className="lm-dialog" data-testid="dialog-export"
+          <DialogPrimitive.Content className="lm-dialog ex-dialog" data-testid="dialog-export"
             onCloseAutoFocus={(e) => { e.preventDefault(); focusAfter(exportButton.current); }}>
             <DialogHeading icon={Download} tone="edit" title={title}>
               {description}

@@ -142,7 +142,7 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
   const showSms = !normalizedSearch || matches('Communication') || matches('SMS');
   const hasResults = showGeneral || showCommunication || showTemplates;
   const content = useMemo(() => {
-    if (templates) return { title: 'Templates', description: 'Manage the messages the app sends for each event.' };
+    if (templates) return { title: 'Message templates', description: '' };
     if (sms) return { title: 'SMS', description: 'Configure the SMS provider settings stored for future use.' };
     if (email) return { title: 'Email', description: 'Configure how the system sends email.' };
     if (communication) return { title: 'Communication', description: 'Manage the email and SMS connection settings.' };
@@ -181,7 +181,7 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
         <section className="aw-settings-content" aria-labelledby="aw-settings-content-heading">
           <header className="aw-settings-content-head">
             <h2 id="aw-settings-content-heading">{content.title}</h2>
-            <p className="aw-muted">{content.description}</p>
+            {content.description && <p className="aw-muted">{content.description}</p>}
           </header>
           <div className="aw-settings-content-body">
             {templates ? <TemplatesPage onAuthLost={onAuthLost} />

@@ -17,6 +17,9 @@ type Props = {
   preview: TemplatePreviewState | null;
   name: string;
   unsaved: boolean;
+  /** Start on sample values, or with the test form open. */
+  startWithSample?: boolean;
+  startTesting?: boolean;
   onClose: () => void;
   onEdit: () => void;
   returnFocus: () => void;
@@ -59,9 +62,9 @@ function inert(html: string): string {
   return `<!doctype html>${doc.documentElement.outerHTML}`;
 }
 
-function DrawerContent({ preview, name, unsaved, onEdit, onSendTest }: Omit<Props, 'preview' | 'onClose' | 'returnFocus'> & { preview: TemplatePreviewState }) {
-  const [sample, setSample] = useState(false);
-  const [testing, setTesting] = useState(false);
+function DrawerContent({ preview, name, unsaved, startWithSample = false, startTesting = false, onEdit, onSendTest }: Omit<Props, 'preview' | 'onClose' | 'returnFocus'> & { preview: TemplatePreviewState }) {
+  const [sample, setSample] = useState(startWithSample);
+  const [testing, setTesting] = useState(startTesting);
   const [recipient, setRecipient] = useState('');
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<MessageTemplateTestResult | null>(null);
@@ -116,7 +119,7 @@ function DrawerContent({ preview, name, unsaved, onEdit, onSendTest }: Omit<Prop
               onChange={(e) => { setRecipient(e.target.value); setResult(null); }} aria-describedby="preview-test-hint" data-testid="input-preview-recipient" />
             <button type="submit" className="aw-btn" disabled={sending} data-testid="button-preview-test-submit">{sending ? 'Sending…' : 'Send test'}</button>
           </div>
-          <span id="preview-test-hint" className="aw-muted">Sends what is in the editor, including unsaved changes, with sample data.</span>
+          <span id="preview-test-hint" className="aw-muted">{unsaved ? 'Sends what is in the editor, including unsaved changes, with sample data.' : 'Sends the saved template with sample data.'}</span>
           <p className={result ? `form-status form-status--${result.sent ? 'success' : 'error'}` : 'visually-hidden'} role="status" data-testid="text-preview-test-result">
             {result?.message}
           </p>

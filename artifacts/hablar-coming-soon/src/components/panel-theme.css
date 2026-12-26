@@ -378,18 +378,33 @@ html .aw-shell .aw-body.aw-body--collapsed .aw-side :is(.aw-side-item, .aw-side-
 @media (prefers-reduced-motion: reduce) { .hb-toasts .hb-toast { animation: none; transition: none; } }
 
 /* Message templates */
-.aw-templates { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 920px; }
-.aw-template-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
-.aw-template-filters .themed-select { width: 100%; min-height: 44px; }
-.aw-template-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.aw-template-list li { display: grid; min-width: 0; }
-.aw-template-item { display: grid; align-content: start; justify-items: start; gap: 6px; width: 100%; padding: 14px 16px; text-align: left; border: 2px solid transparent; border-radius: 18px; background: var(--theme-surface); color: var(--theme-text); font: inherit; box-shadow: var(--panel-shadow); cursor: pointer; }
-.aw-template-item:hover { border-color: var(--theme-border); }
-.aw-template-item[aria-current="true"] { border-color: var(--theme-accent); }
-.aw-template-item:focus-visible, .aw-switch:focus-visible, .aw-template-card h2:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
-.aw-template-name { font-weight: 800; overflow-wrap: anywhere; }
-.aw-template-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.aw-template-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.aw-settings-content-head:not(:has(p)) { margin-bottom: 8px; padding-bottom: 0; border-bottom: 0; }
+.aw-templates, .aw-template-panel { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; min-width: 0; }
+.aw-template-panel[data-state="inactive"] { display: none; }
+.aw-template-tabs { display: flex; flex-wrap: wrap; gap: 4px 20px; border-bottom: 1px solid var(--theme-border); }
+.aw-template-tab { min-height: 44px; padding: 8px 4px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--theme-muted); font: inherit; font-weight: 800; cursor: pointer; }
+.aw-template-tab[data-state="active"] { border-bottom-color: var(--theme-accent); color: var(--theme-accent); }
+.aw-template-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px) auto; align-items: end; gap: 12px; }
+.aw-template-filters .lm-input, .aw-template-filters .themed-select { width: 100%; min-width: 0; min-height: 44px; }
+.aw-template-filters .aw-btn { justify-content: center; width: 44px; min-height: 44px; padding: 0; }
+@media (max-width: 560px) {
+  .aw-template-filters { grid-template-columns: minmax(0, 1fr) auto; }
+  .aw-template-filters > :first-child { grid-column: 1 / -1; }
+}
+/* At most three columns; equal rows keep every card the same height. */
+.aw-template-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 230px), calc((100% - 24px) / 3)), 1fr)); grid-auto-rows: 1fr; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.aw-template-item { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px; border: 1px solid var(--theme-border); border-radius: 18px; background: var(--theme-surface); font-size: 13px; overflow-wrap: anywhere; }
+.aw-template-item-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.aw-template-item-head h3 { flex: 1; min-width: 0; margin: 0; padding-top: 12px; font-size: 14px; line-height: 1.4; font-weight: 800; }
+.aw-template-item-head .aw-switch { flex-shrink: 0; font-size: 12px; }
+.aw-template-item p { margin: 0; }
+.aw-template-item .aw-pill { align-self: flex-start; }
+.aw-template-item .aw-template-actions { margin-top: auto; padding-top: 4px; }
+.aw-template-item .aw-btn { justify-content: center; min-height: 44px; padding-inline: 12px; font-size: 12px; }
+.aw-template-item .aw-btn[aria-disabled="true"], .aw-switch[aria-disabled="true"] { opacity: .5; cursor: progress; }
+.aw-template-tab:focus-visible, .aw-template-panel:focus-visible, .aw-switch:focus-visible, .aw-template-card h2:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.aw-template-back { justify-self: start; min-height: 44px; }
+.aw-template-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 920px; }
 .aw-settings.aw-template-card { max-width: none; min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .aw-template-card h2, .aw-template-card h3, .aw-template-card h4 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
 .aw-template-card h2 { font-size: 19px; }

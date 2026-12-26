@@ -14,6 +14,11 @@ const HTML = '<h1>Saved at {{signup_time}}</h1><img src="cid:hablar-email-logo" 
   + '<a href="https://outside.example/link">A link</a><img src="https://outside.example/pixel.png">'
   + '<meta http-equiv="refresh" content="0;url=https://outside.example/refresh">'
   + '<form action="https://outside.example/form"><button>Go</button></form><script>parent.document.title="ran"</script>';
+const sms = {
+  event: 'waitlist_confirmation', channel: 'sms', name: 'Waitlist confirmation', audience: 'Callers',
+  recipient: 'The person signing up', active: false, customized: true, subject: '',
+  html: '', text: 'Text {{signup_time}}', placeholders: [{ name: 'signup_time', description: 'When the signup was saved' }],
+};
 const template = {
   event: 'waitlist_confirmation', channel: 'email', name: 'Waitlist confirmation', audience: null,
   recipient: 'The person signing up', active: true, customized: false, subject: 'Saved {{signup_time}}',
@@ -47,7 +52,7 @@ after(async () => {
   await viteServer?.close();
 });
 
-async function openEditor(viewport) {
+async function openList(viewport) {
   const page = await browser.newPage({ viewport });
   const sent = [];
   const outside = [];
@@ -60,8 +65,10 @@ async function openEditor(viewport) {
     let status = 200;
     let body = {};
     if (pathname === '/api/auth/session') body = { authenticated: true, role: 'superadmin', idleExpiresAt: expiry, absoluteExpiresAt: expiry };
-    else if (pathname === '/api/auth/templates') body = { items: [template] };
+    else if (pathname === '/api/auth/templates') body = { items: [template, sms] };
     else if (pathname === '/api/auth/templates/waitlist_confirmation/email') body = template;
+    else if (pathname === '/api/auth/templates/waitlist_confirmation/sms') body = sms;
+    else if (pathname.endsWith('/active')) body = { ...(pathname.includes('/sms/') ? sms : template), active: request.postDataJSON().active };
     else if (pathname.endsWith('/preview')) {
       const input = request.postDataJSON();
       const fill = (value) => value.replaceAll('{{signup_time}}', 'SAMPLE');
@@ -73,10 +80,86 @@ async function openEditor(viewport) {
     await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   });
   await page.goto(`${appUrl}/admin/settings/templates`, { waitUntil: 'networkidle' });
-  await page.getByTestId('button-template-waitlist_confirmation-email').click();
-  await page.getByTestId('input-template-subject').waitFor();
   return { page, sent, outside, answers };
 }
+
+async function openEditor(viewport) {
+  const opened = await openList(viewport);
+  await opened.page.getByTestId('button-template-waitlist_confirmation-email').click();
+  await opened.page.getByTestId('input-template-subject').waitFor();
+  return opened;
+}
+
+const focused = (locator) => locator.evaluate((el) => el === document.activeElement);
+
+test('cards preview, test send and switch the saved template without the editor', async (t) => {
+  const { page, sent } = await openList({ width: 1440, height: 900 });
+  t.after(() => page.close());
+  const drawer = page.getByTestId('drawer-template-preview');
+  await page.getByRole('heading', { name: 'Message templates' }).waitFor();
+
+  const preview = page.getByTestId('button-card-preview-waitlist_confirmation-email');
+  await preview.press('Enter');
+  await drawer.waitFor();
+  assert.equal(await page.getByTestId('text-preview-subject').textContent(), 'Saved SAMPLE');
+  await page.keyboard.press('Escape');
+  await drawer.waitFor({ state: 'hidden' });
+  assert.ok(await focused(preview), 'focus returns to the card');
+
+  await page.getByTestId('button-card-test-waitlist_confirmation-email').click();
+  const recipient = page.getByTestId('input-preview-recipient');
+  await recipient.waitFor();
+  await drawer.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+  assert.ok(await focused(recipient), 'the recipient is asked for first');
+  await recipient.fill('reader@example.com');
+  await recipient.press('Enter');
+  await page.getByTestId('text-preview-test-result').filter({ hasText: 'Test email accepted' }).waitFor();
+  assert.deepEqual(sent[0], { subject: template.subject, html: HTML, text: template.text, recipient: 'reader@example.com' });
+  await page.keyboard.press('Escape');
+  await drawer.waitFor({ state: 'hidden' });
+
+  const toggle = page.getByTestId('switch-template-waitlist_confirmation-email');
+  await toggle.press('Space');
+  await page.locator('[data-testid="switch-template-waitlist_confirmation-email"][aria-checked="false"]').waitFor();
+  assert.ok(await focused(toggle), 'focus stays on the switch');
+
+  await page.getByRole('tab', { name: 'SMS templates' }).click();
+  await page.getByTestId('text-sms-not-sent').waitFor();
+  await page.getByText('Edited', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Send test email' }).count(), 0);
+  const smsPreview = page.getByTestId('button-card-preview-waitlist_confirmation-sms');
+  await smsPreview.click();
+  await page.getByTestId('dialog-sms-preview').getByText('Text SAMPLE').waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('dialog-sms-preview').waitFor({ state: 'hidden' });
+  assert.ok(await focused(smsPreview));
+});
+
+test('returning from the editor keeps filters and warns about unsaved changes', async (t) => {
+  const { page } = await openList({ width: 1280, height: 800 });
+  t.after(() => page.close());
+  await page.getByRole('tab', { name: 'SMS templates' }).click();
+  await page.getByTestId('input-template-search').fill('wait');
+  await page.getByTestId('select-template-audience').click();
+  await page.getByRole('option', { name: 'Callers' }).click();
+  const edit = page.getByTestId('button-template-waitlist_confirmation-sms');
+  await edit.click();
+  await page.getByTestId('input-template-text').fill('Unsaved');
+
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.getByTestId('button-back-to-templates').click();
+  assert.equal(await page.getByTestId('input-template-text').inputValue(), 'Unsaved');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByTestId('button-back-to-templates').click();
+  await edit.waitFor();
+  assert.ok(await focused(edit), 'focus returns to the Edit button');
+  assert.equal(await page.getByRole('tab', { name: 'SMS templates' }).getAttribute('aria-selected'), 'true');
+  assert.equal(await page.getByTestId('input-template-search').inputValue(), 'wait');
+  assert.equal(await page.getByTestId('select-template-audience').getAttribute('data-value'), 'Callers');
+
+  await page.getByTestId('input-template-search').fill('nothing');
+  await page.getByTestId('text-templates-empty').waitFor();
+});
 
 test('the drawer shows unsaved content in every view and returns to the editor intact', async (t) => {
   const { page, outside } = await openEditor({ width: 1280, height: 800 });

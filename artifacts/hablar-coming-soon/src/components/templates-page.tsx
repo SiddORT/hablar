@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import * as AlertPrimitive from '@radix-ui/react-alert-dialog';
-import { RotateCcw } from 'lucide-react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import * as Tabs from '@radix-ui/react-tabs';
+import { ArrowLeft, MessageSquare, RefreshCw, RotateCcw } from 'lucide-react';
 import {
   getMessageTemplate, getMessageTemplates, previewMessageTemplate, restoreMessageTemplate,
   saveMessageTemplate, sendTestMessageTemplate, setMessageTemplateActive,
@@ -17,17 +19,12 @@ type Props = { onAuthLost: (message: string) => void };
 const WRITE = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' } as const;
 const CHANNEL_NAMES: Record<TemplateChannel, string> = { email: 'Email', sms: 'SMS' };
 const AUDIENCES = ['all', 'Admin', 'Agents', 'Callers'].map((value) => ({ value, label: value === 'all' ? 'All audiences' : value }));
-const CHANNELS = [{ value: 'all', label: 'All channels' }, { value: 'email', label: 'Email' }, { value: 'sms', label: 'SMS' }];
+const TABS: TemplateChannel[] = ['email', 'sms'];
 const EMPTY: Record<string, string> = {
   Callers: 'There are no caller templates, because the app has no caller events yet.',
 };
 
-type Filters = { audience: string; channel: string; event: string };
 const keyOf = (item: { event: string; channel: string }) => `${item.event}.${item.channel}`;
-const matches = (item: MessageTemplateSummary, f: Filters) =>
-  (f.audience === 'all' || item.audience === f.audience)
-  && (f.channel === 'all' || item.channel === f.channel)
-  && (f.event === 'all' || item.event === f.event);
 const draftOf = ({ subject, html, text }: MessageTemplate): Draft => ({ subject, html, text });
 const same = (a: Draft, b: Draft) => a.subject === b.subject && a.html === b.html && a.text === b.text;
 
@@ -56,6 +53,16 @@ function LoadState({ failed, what, onRetry }: { failed: boolean; what: string; o
       <button type="button" className="aw-btn" onClick={onRetry}>Try again</button>
     </div>
   ) : <p className="aw-muted" role="status">Loading {what}…</p>;
+}
+
+/** Send a test of the given content. Resolves to null when the session ended. */
+async function sendTestOf(event: TemplateEvent, content: Draft, recipient: string, onAuthLost: Props['onAuthLost']) {
+  try {
+    return await sendTestMessageTemplate(event, { ...content, recipient }, WRITE);
+  } catch (err) {
+    if (statusOf(err) === 401) { report(err, '', onAuthLost); return null; }
+    return { sent: false, message: explain(err, 'The test email could not be sent. Please try again.') };
+  }
 }
 
 /** Load once per attempt, reporting sign-out and failures. */
@@ -161,15 +168,6 @@ function TemplateEditor({ event, channel, onAuthLost, onChanged, onDirty }: Edit
     }, 'The test email could not be sent. Please try again.');
   }
 
-  async function sendFromPreview(content: Draft, to: string) {
-    try {
-      return await sendTestMessageTemplate(event, { ...content, recipient: to }, WRITE);
-    } catch (err) {
-      if (statusOf(err) === 401) { report(err, '', onAuthLost); return null; }
-      return { sent: false, message: explain(err, 'The test email could not be sent. Please try again.') };
-    }
-  }
-
   const change = (key: keyof Draft) => (e: { target: { value: string } }) => {
     setDraft((d) => ({ ...d, [key]: e.target.value }));
     setTestResult(null);
@@ -250,7 +248,7 @@ function TemplateEditor({ event, channel, onAuthLost, onChanged, onDirty }: Edit
             const target = editing.current ? subjectInput.current : previewButton.current;
             (target && !target.matches(':disabled') ? target : heading.current)?.focus();
           }}
-          onSendTest={sendFromPreview} />
+          onSendTest={(content, to) => sendTestOf(event, content, to, onAuthLost)} />
       )}
 
       {email && (
@@ -295,88 +293,221 @@ function TemplateEditor({ event, channel, onAuthLost, onChanged, onDirty }: Edit
   );
 }
 
+type Shown = { item: MessageTemplate; preview: TemplatePreviewState; testing: boolean };
+
 export function TemplatesPage({ onAuthLost }: Props) {
   const { data, setData, failed, retry } = useLoad(
     (signal) => getMessageTemplates({ credentials: 'same-origin', signal }).then((list) => list.items),
     onAuthLost,
   );
-  const [filters, setFilters] = useState<Filters>({ audience: 'all', channel: 'all', event: 'all' });
+  const [channel, setChannel] = useState<TemplateChannel>('email');
+  const [search, setSearch] = useState('');
+  const [audience, setAudience] = useState('all');
   const [selected, setSelected] = useState<MessageTemplateSummary | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [toggling, setToggling] = useState<string[]>([]);
+  /** The card button waiting for its preview. */
+  const [preparing, setPreparing] = useState('');
+  const [shown, setShown] = useState<Shown | null>(null);
+  const lastShown = useRef<Shown | null>(null);
+  if (shown) lastShown.current = shown;
+  const latest = useRef(0);
+  const opener = useRef<HTMLElement | null>(null);
+  const editing = useRef(false);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const returnTo = useRef('');
   const dirty = useRef(false);
   const setDirty = useRef((value: boolean) => { dirty.current = value; }).current;
 
+  // Focus follows the view: into the editor, then back to the card it was opened from.
+  useEffect(() => {
+    if (selected) { backButton.current?.focus(); return; }
+    if (!returnTo.current) return;
+    document.querySelector<HTMLElement>(`[data-testid="button-template-${returnTo.current}"]`)?.focus();
+    returnTo.current = '';
+  }, [selected]);
+
   if (!data) return <LoadState failed={failed} what="templates" onRetry={retry} />;
 
-  const shown = data.filter((item) => matches(item, filters));
-  const events = [{ value: 'all', label: 'All events' },
-    ...data.filter((item) => item.channel === 'email').map((item) => ({ value: item.event as string, label: item.name }))];
-  const mayLeave = () => !dirty.current || window.confirm('Discard your unsaved changes to this template?');
-
-  function open(next: MessageTemplateSummary | null) {
-    dirty.current = false;
-    setSelected(next);
-  }
-
-  function filter(patch: Partial<Filters>) {
-    const next = { ...filters, ...patch };
-    // The editor closes if its template is filtered out of the list.
-    if (selected && !matches(selected, next)) {
-      if (!mayLeave()) return;
-      open(null);
-    }
-    setFilters(next);
-  }
+  const query = search.trim().toLocaleLowerCase();
 
   function changed(template: MessageTemplate) {
     setData((items) => items && items.map((item) => (keyOf(item) === keyOf(template) ? template : item)));
   }
 
+  /** Forget a preview that is still loading, so it cannot open over another view. */
+  function cancelPreview() {
+    latest.current += 1;
+    setPreparing('');
+  }
+
+  function edit(item: MessageTemplateSummary) {
+    cancelPreview();
+    dirty.current = false;
+    setSelected(item);
+  }
+
+  function back() {
+    if (!selected || (dirty.current && !window.confirm('Discard your unsaved changes to this template?'))) return;
+    dirty.current = false;
+    returnTo.current = `${selected.event}-${selected.channel}`;
+    setSelected(null);
+  }
+
+  async function refresh() {
+    if (refreshing || toggling.length) return;
+    setRefreshing(true);
+    try {
+      setData((await getMessageTemplates({ credentials: 'same-origin' })).items);
+    } catch (err) {
+      report(err, 'The templates could not be refreshed. Please try again.', onAuthLost);
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  async function toggle(item: MessageTemplateSummary) {
+    const key = keyOf(item);
+    if (refreshing || toggling.includes(key)) return;
+    setToggling((keys) => [...keys, key]);
+    try {
+      const next = await setMessageTemplateActive(item.event, item.channel, { active: !item.active }, WRITE);
+      changed(next);
+      notify('success', next.active ? 'Template turned on.' : 'Template turned off.');
+    } catch (err) {
+      report(err, 'The template could not be changed. Please try again.', onAuthLost);
+    } finally {
+      setToggling((keys) => keys.filter((other) => other !== key));
+    }
+  }
+
+  /** Preview the saved template. With testing, the drawer opens ready for a recipient. */
+  async function showPreview(item: MessageTemplateSummary, testing: boolean, button: HTMLElement) {
+    if (preparing) return;
+    const ticket = ++latest.current;
+    setPreparing(`${keyOf(item)}.${testing ? 'test' : 'preview'}`);
+    try {
+      const template = await getMessageTemplate(item.event, item.channel, { credentials: 'same-origin' });
+      const from = draftOf(template);
+      const result = await previewMessageTemplate(item.event, item.channel, from, WRITE);
+      if (ticket !== latest.current) return;
+      changed(template);
+      opener.current = button;
+      editing.current = false;
+      setShown({ item: template, preview: { from, result }, testing });
+    } catch (err) {
+      if (ticket === latest.current) report(err, 'The preview could not be shown. Please try again.', onAuthLost);
+    } finally {
+      if (ticket === latest.current) setPreparing('');
+    }
+  }
+
+  function card(item: MessageTemplateSummary) {
+    const key = keyOf(item);
+    const id = `template-name-${item.event}-${item.channel}`;
+    const testId = `${item.event}-${item.channel}`;
+    return (
+      <li key={key} className="aw-template-item" data-testid={`card-template-${testId}`}>
+        <div className="aw-template-item-head">
+          <h3 id={id}>{item.name}</h3>
+          <button type="button" role="switch" aria-checked={item.active} className="aw-switch" aria-describedby={id}
+            aria-disabled={refreshing || toggling.includes(key)} onClick={() => void toggle(item)} data-testid={`switch-template-${testId}`}>
+            <span className="aw-switch-track" aria-hidden="true" /> {item.active ? 'Active' : 'Inactive'}
+          </button>
+        </div>
+        <p><span className="aw-muted">Audience:</span> {item.audience ?? item.recipient}</p>
+        <p><span className="aw-muted">Event:</span> {item.name}</p>
+        {item.customized && <span className="aw-pill">Edited</span>}
+        <div className="aw-template-actions">
+          <button type="button" className="aw-btn" aria-describedby={id} aria-disabled={!!preparing}
+            onClick={(e) => void showPreview(item, false, e.currentTarget)} data-testid={`button-card-preview-${testId}`}>
+            {preparing === `${key}.preview` ? 'Preparing…' : 'Preview'}
+          </button>
+          <button type="button" className="aw-btn" aria-describedby={id} onClick={() => edit(item)}
+            data-testid={`button-template-${testId}`}>Edit</button>
+          {item.channel === 'email' && (
+            <button type="button" className="aw-btn" aria-describedby={id} aria-disabled={!!preparing}
+              onClick={(e) => void showPreview(item, true, e.currentTarget)} data-testid={`button-card-test-${testId}`}>
+              {preparing === `${key}.test` ? 'Preparing…' : 'Send test email'}
+            </button>
+          )}
+        </div>
+      </li>
+    );
+  }
+
+  const visible = data.filter((item) => item.channel === channel
+    && (audience === 'all' || item.audience === audience)
+    && item.name.toLocaleLowerCase().includes(query));
+  const email = shown?.item.channel === 'email';
+  const sms = lastShown.current?.item.channel === 'sms' ? lastShown.current : null;
+
   return (
     <div className="aw-templates">
-      <p className="aw-settings-note">SMS templates can be prepared here, but <strong>the app does not send SMS yet</strong>.</p>
-      <div className="aw-template-filters">
-        <div className="aw-settings-field">
-          <label htmlFor="template-audience">Audience</label>
-          <ThemedSelect id="template-audience" value={filters.audience} options={AUDIENCES} onChange={(audience) => filter({ audience })} data-testid="select-template-audience" />
-        </div>
-        <div className="aw-settings-field">
-          <label htmlFor="template-channel">Channel</label>
-          <ThemedSelect id="template-channel" value={filters.channel} options={CHANNELS} onChange={(channel) => filter({ channel })} data-testid="select-template-channel" />
-        </div>
-        <div className="aw-settings-field">
-          <label htmlFor="template-event">Event</label>
-          <ThemedSelect id="template-event" value={filters.event} options={events} onChange={(event) => filter({ event })} data-testid="select-template-event" />
-        </div>
-      </div>
-
-      {shown.length === 0 ? (
-        <div className="aw-state" role="status" data-testid="text-templates-empty">
-          <p>{EMPTY[filters.audience] ?? 'No templates match these filters.'}</p>
-        </div>
+      {selected ? (
+        <>
+          <button ref={backButton} type="button" className="aw-btn aw-template-back" onClick={back} data-testid="button-back-to-templates">
+            <ArrowLeft size={16} aria-hidden="true" /> Back to templates
+          </button>
+          <TemplateEditor key={keyOf(selected)} event={selected.event} channel={selected.channel}
+            onAuthLost={onAuthLost} onChanged={changed} onDirty={setDirty} />
+        </>
       ) : (
-        <ul className="aw-template-list" aria-label="Templates">
-          {shown.map((item) => (
-            <li key={keyOf(item)}>
-              <button type="button" className="aw-template-item" aria-current={selected && keyOf(selected) === keyOf(item) ? 'true' : undefined}
-                onClick={() => { if ((!selected || keyOf(selected) !== keyOf(item)) && mayLeave()) open(item); }}
-                data-testid={`button-template-${item.event}-${item.channel}`}>
-                <span className="aw-template-name">{item.name}</span>
-                <span className="aw-muted">{CHANNEL_NAMES[item.channel]} · {item.audience ?? item.recipient}</span>
-                <span className="aw-template-tags">
-                  <span className={`aw-pill${item.active ? ' aw-pill--live' : ''}`}>{item.active ? 'Active' : 'Inactive'}</span>
-                  {item.customized && <span className="aw-pill">Edited</span>}
-                  {item.channel === 'sms' && <span className="aw-pill">Not sent yet</span>}
-                </span>
-              </button>
-            </li>
+        <Tabs.Root className="aw-templates" value={channel} onValueChange={(next) => { cancelPreview(); setChannel(next as TemplateChannel); }}>
+          <Tabs.List className="aw-template-tabs" aria-label="Template channel">
+            {TABS.map((tab) => <Tabs.Trigger key={tab} value={tab} className="aw-template-tab">{CHANNEL_NAMES[tab]} templates</Tabs.Trigger>)}
+          </Tabs.List>
+          {TABS.map((tab) => (
+            <Tabs.Content key={tab} value={tab} className="aw-template-panel">
+              {tab === 'sms' && <p className="aw-settings-note" data-testid="text-sms-not-sent">SMS templates can be prepared here, but <strong>the app does not send SMS yet</strong>.</p>}
+              <div className="aw-template-filters">
+                <div className="aw-settings-field">
+                  <label htmlFor="template-search">Search templates by name</label>
+                  <input id="template-search" type="search" className="lm-input" value={search} autoComplete="off"
+                    onChange={(e) => setSearch(e.target.value)} data-testid="input-template-search" />
+                </div>
+                <div className="aw-settings-field">
+                  <label htmlFor="template-audience">Audience</label>
+                  <ThemedSelect id="template-audience" value={audience} options={AUDIENCES} onChange={setAudience} data-testid="select-template-audience" />
+                </div>
+                <button type="button" className="aw-btn" aria-label="Refresh templates" title="Refresh templates" aria-busy={refreshing}
+                  onClick={() => void refresh()} data-testid="button-refresh-templates">
+                  <RefreshCw size={16} aria-hidden="true" />
+                </button>
+              </div>
+              {visible.length === 0 ? (
+                <div className="aw-state" role="status" data-testid="text-templates-empty">
+                  <p>{EMPTY[audience] ?? 'No templates match these filters.'}</p>
+                </div>
+              ) : <ul className="aw-template-list" aria-label="Templates">{visible.map(card)}</ul>}
+            </Tabs.Content>
           ))}
-        </ul>
+        </Tabs.Root>
       )}
 
-      {selected && (
-        <TemplateEditor key={keyOf(selected)} event={selected.event} channel={selected.channel}
-          onAuthLost={onAuthLost} onChanged={changed} onDirty={setDirty} />
-      )}
+      <TemplatePreviewDrawer preview={email ? shown!.preview : null} name={lastShown.current?.item.name ?? ''} unsaved={false}
+        startWithSample startTesting={!!shown?.testing}
+        onClose={() => setShown(null)}
+        onEdit={() => { if (!shown) return; editing.current = true; setShown(null); edit(shown.item); }}
+        returnFocus={() => { if (!editing.current) opener.current?.focus(); }}
+        onSendTest={(content, to) => sendTestOf(lastShown.current!.item.event, content, to, onAuthLost)} />
+
+      <DialogPrimitive.Root open={!!shown && !email} onOpenChange={(open) => { if (!open) setShown(null); }}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="lm-overlay" />
+          <DialogPrimitive.Content className="lm-dialog" data-testid="dialog-sms-preview"
+            onCloseAutoFocus={(e) => { e.preventDefault(); opener.current?.focus(); }}>
+            <DialogHeading icon={MessageSquare} tone="edit" title={sms?.item.name ?? ''}>
+              Saved SMS with sample data. SMS is not sent yet.
+            </DialogHeading>
+            <pre className="aw-template-text" tabIndex={0}>{sms?.preview.result.text}</pre>
+            <p className="aw-muted" data-testid="text-preview-count">{sms?.preview.result.characters} characters</p>
+            <div className="lm-dialog-actions">
+              <DialogPrimitive.Close asChild><button type="button" className="aw-btn">Close</button></DialogPrimitive.Close>
+            </div>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
     </div>
   );
 }

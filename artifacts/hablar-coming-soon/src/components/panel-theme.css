@@ -238,10 +238,8 @@ html body:has(.aw-shell) .aw-event:hover :is(strong, time, dt) { color: var(--ac
   html body:has(.aw-shell) .aw-event:hover { transform: none; }
 }
 
-/* Table-heading gradient on the sidebar, with a white "float" hover. */
-.aw-shell .aw-side { background: linear-gradient(180deg, #ffe6c7, #ffd9e7 28%, #eadcff 52%, #d8e8ff 76%, #d2f4ea); }
+/* Sidebar and menu "float" hover. */
 .aw-shell .aw-profile-trigger { background: var(--theme-surface-soft); }
-.aw-shell .aw-side-collapse { background: #fff; }
 .aw-shell .aw-profile-trigger { transition: transform .2s ease, box-shadow .2s ease; }
 .aw-shell .aw-profile-trigger:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgb(30 24 45 / 14%); }
 .aw-shell .aw-side-collapse { transition: transform .2s ease, box-shadow .2s ease; }
@@ -249,12 +247,12 @@ html body:has(.aw-shell) .aw-event:hover :is(strong, time, dt) { color: var(--ac
 .aw-shell .aw-side-item, .aw-shell .aw-side-link { transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease; }
 .aw-shell .aw-side-item svg, .aw-shell .aw-side-link svg { transition: transform .25s ease, color .2s ease; }
 html .aw-shell .aw-side-item:hover:not(.is-active), html .aw-shell .aw-side-link:hover:not(.is-active) {
-  background: #fff; animation: none; transform: translateX(4px); box-shadow: 0 8px 18px rgb(91 48 173 / 16%);
+  background: var(--theme-surface-soft); animation: none; transform: translateX(4px); box-shadow: 0 8px 18px rgb(91 48 173 / 16%);
 }
 .aw-shell :is(.aw-side-item, .aw-side-link):hover:not(.is-active) svg:first-child { color: #c2185b; transform: scale(1.2) rotate(-8deg); }
 @media (min-width: 901px) {
-  .aw-shell .aw-body--collapsed .aw-side-item:not(.is-active), .aw-shell .aw-body--collapsed .aw-side-link:not(.is-active) { background: rgb(255 255 255 / 70%); }
-  html .aw-shell .aw-body--collapsed :is(.aw-side-item, .aw-side-link):hover:not(.is-active) { background: #fff; transform: translateY(-2px) scale(1.06); }
+  .aw-shell .aw-body--collapsed .aw-side-item:not(.is-active), .aw-shell .aw-body--collapsed .aw-side-link:not(.is-active) { background: var(--theme-surface-soft); }
+  html .aw-shell .aw-body--collapsed :is(.aw-side-item, .aw-side-link):hover:not(.is-active) { background: var(--theme-surface-soft); transform: translateY(-2px) scale(1.06); }
 }
 @media (prefers-reduced-motion: reduce) {
   .aw-shell :is(.aw-profile-trigger, .aw-side-collapse, .aw-side-item, .aw-side-link), .aw-shell :is(.aw-side-item, .aw-side-link) svg { transition: none; }

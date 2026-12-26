@@ -20,6 +20,7 @@ export * from './agentIntentParameter';
 export * from './agentInvitationResult';
 export * from './agentLoginInput';
 export * from './agentPage';
+export * from './agentPasswordChangeInput';
 export * from './agentPasswordInput';
 export * from './agentPasswordResetInput';
 export * from './agentPasswordResetRequestInput';

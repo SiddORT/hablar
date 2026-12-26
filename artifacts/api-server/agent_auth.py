@@ -101,6 +101,12 @@ class AgentPasswordResetInput(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
 
+class AgentPasswordChangeInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    currentPassword: str = Field(min_length=1, max_length=1024)
+    newPassword: str = Field(min_length=1, max_length=1024)
+
+
 # Invitation links
 
 async def create_invitation(conn, agent_id):
@@ -371,6 +377,55 @@ async def reset_password(request: Request, payload: AgentPasswordResetInput):
         await invalidate_invitation(conn, agent_id)
         await end_agent_sessions(conn, agent_id)
     return Response(status_code=204)
+
+
+@router.post("/change-password", status_code=204)
+async def change_password(request: Request, payload: AgentPasswordChangeInput):
+    require_intent(request, "agent")
+    pool = request.app.state.db_pool
+    token = request.cookies.get(COOKIE, "")
+    if not token or len(token) > 128:
+        return unauthorized()
+
+    token_hash = lookup("agent-session", token)
+    async with pool.acquire() as conn, conn.transaction():
+        agent_id = await conn.fetchval(
+            "SELECT agent_id FROM auth_sessions WHERE token_hash=$1 AND agent_id IS NOT NULL",
+            token_hash)
+        if not agent_id:
+            return unauthorized()
+        await conn.fetchrow("SELECT id FROM agents WHERE id=$1 FOR UPDATE", agent_id)
+        session, _ = await locked_agent_session(conn, request)
+        if not session or session["agent_id"] != agent_id:
+            return unauthorized()
+        credential = await conn.fetchrow("SELECT * FROM agent_credentials WHERE id=$1", agent_id)
+        verifier = decrypt("agent_credentials", credential)["verifier"] if credential else None
+        if not verifier:
+            return unauthorized()
+
+    await throttle(pool, str(agent_id), client_details(request)["ip"], scope="agent-password-change-")
+    if not await check_password(payload.currentPassword, verifier):
+        raise HTTPException(401, "The current password is incorrect.")
+    if len(payload.newPassword) < MINIMUM_PASSWORD:
+        raise HTTPException(422, BAD_PASSWORD)
+    if payload.newPassword.casefold() in COMMON_PASSWORDS:
+        raise HTTPException(422, COMMON_PASSWORD_ERROR)
+    replacement_verifier = await new_verifier(payload.newPassword)
+
+    async with pool.acquire() as conn, conn.transaction():
+        await conn.fetchrow("SELECT id FROM agents WHERE id=$1 FOR UPDATE", agent_id)
+        session, _ = await locked_agent_session(conn, request)
+        credential = await conn.fetchrow("SELECT * FROM agent_credentials WHERE id=$1", agent_id)
+        if (not session or session["agent_id"] != agent_id or not credential
+                or decrypt("agent_credentials", credential)["verifier"] != verifier):
+            return unauthorized()
+        await save_password(conn, agent_id, replacement_verifier)
+        await invalidate_invitation(conn, agent_id)
+        await end_agent_sessions(conn, agent_id)
+
+    response = Response(status_code=204)
+    clear_cookie(response)
+    return response
 
 
 @router.post("/login")

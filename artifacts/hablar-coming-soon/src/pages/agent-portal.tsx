@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import {
-  agentCodeLogin, agentLogin, agentLogout, getAgentSession, requestAgentPasswordReset, requestAgentSignInCode,
-  resetAgentPassword, setAgentPassword, type AgentSession, type AgentSignInCodeSent,
+  agentCodeLogin, agentLogin, agentLogout, changeAgentPassword, getAgentSession, requestAgentPasswordReset,
+  requestAgentSignInCode, resetAgentPassword, setAgentPassword, type AgentSession, type AgentSignInCodeSent,
 } from '@workspace/api-client-react';
 import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff } from 'lucide-react';
 import { BrandLogo } from '@/components/brand-logo';
@@ -25,7 +25,7 @@ const statusOf = (error: unknown) => (error as { status?: number } | null)?.stat
 function problem(error: unknown, fallback: string) {
   const status = statusOf(error);
   const detail = (error as { data?: { detail?: unknown } } | null)?.data?.detail;
-  if ((status === 400 || status === 422) && typeof detail === 'string') return detail;
+  if ((status === 400 || status === 401 || status === 422) && typeof detail === 'string') return detail;
   if (status === 429) return 'Too many attempts. Please wait a little before trying again.';
   if (error instanceof TypeError) return 'The connection was interrupted. Please check it and try again.';
   return fallback;
@@ -417,7 +417,10 @@ export function AgentHomePage() {
   const [session, setSession] = useState<AgentSession | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordChanged, setPasswordChanged] = useState(false);
   const signedOut = useRef(false);
+  const passwordChangeInProgress = useRef(false);
 
   // Checked again on return and each minute, so an ended session does not linger on screen.
   useEffect(() => {
@@ -428,8 +431,11 @@ export function AgentHomePage() {
         .then((next) => { if (current) { setSession(next); setError(null); } })
         .catch((err) => {
           if (!current) return;
-          if (statusOf(err) === 401) navigate(LOGIN, { replace: true });
-          else setError('We could not check your session. Please try again shortly.');
+          if (statusOf(err) === 401) {
+            if (!signedOut.current && !passwordChangeInProgress.current) navigate(LOGIN, { replace: true });
+          } else {
+            setError('We could not check your session. Please try again shortly.');
+          }
         });
     };
     check();
@@ -460,12 +466,64 @@ export function AgentHomePage() {
     navigate(LOGIN, { replace: true });
   }
 
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (leaving || passwordChangeInProgress.current) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const currentPassword = String(data.get('currentPassword') || '');
+    const newPassword = String(data.get('newPassword') || '');
+    if (!currentPassword) { setError('Enter your current password.'); return; }
+    if (newPassword.length < 8) { setError('Use a password of at least 8 characters.'); return; }
+    if (COMMON_PASSWORDS.has(newPassword.toLowerCase())) { setError(COMMON_PASSWORD_ERROR); return; }
+    if (newPassword !== data.get('confirmPassword')) { setError('The two new passwords do not match.'); return; }
+
+    setError(null);
+    setLeaving(true);
+    passwordChangeInProgress.current = true;
+    try {
+      await changeAgentPassword({ currentPassword, newPassword }, WRITE);
+      signedOut.current = true;
+      setPasswordChanged(true);
+      setChangingPassword(false);
+    } catch (err) {
+      setError(problem(err, 'Your password could not be changed. Please try again.'));
+    } finally {
+      passwordChangeInProgress.current = false;
+      setLeaving(false);
+    }
+  }
+
   return (
     <AgentCard busy={!session}>
-      <h1 id="agent-heading"><Rainbow>{session ? `Welcome, ${session.name}` : 'One moment'}</Rainbow></h1>
-      {session ? (
+      <h1 id="agent-heading"><Rainbow>{passwordChanged ? 'Password updated' : session ? `Welcome, ${session.name}` : 'One moment'}</Rainbow></h1>
+      {passwordChanged ? (
+        <div role="status" data-testid="status-agent-password-changed">
+          <p className="admin-lede">Your password has been changed. All agent sessions have been signed out. Sign in again with your new password.</p>
+          <button type="button" className="button-primary form-submit" onClick={() => navigate(LOGIN, { replace: true })} data-testid="button-agent-sign-in-again">
+            Sign in again <ArrowUpRight size={17} aria-hidden="true" />
+          </button>
+        </div>
+      ) : session ? (
         <>
           <p className="admin-lede" data-testid="text-agent-welcome">You are signed in to the HABLAR agent portal. There is nothing else to do here yet.</p>
+          {changingPassword ? (
+            <form className="admin-form" onSubmit={changePassword} noValidate>
+              <PasswordField name="currentPassword" label="Current password" autoComplete="current-password" disabled={leaving} />
+              <PasswordField name="newPassword" label="New password" autoComplete="new-password" minLength={8} disabled={leaving} />
+              <PasswordField name="confirmPassword" label="Confirm new password" autoComplete="new-password" disabled={leaving} />
+              <button type="submit" className="button-primary form-submit" disabled={leaving} data-testid="button-agent-change-password">
+                {leaving ? 'Changing…' : 'Change password'} <ArrowUpRight size={17} aria-hidden="true" />
+              </button>
+              <button type="button" className="admin-back" onClick={() => { setChangingPassword(false); setError(null); }} disabled={leaving}>
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <button type="button" className="admin-back" onClick={() => { setChangingPassword(true); setError(null); }} data-testid="button-agent-open-password-change">
+              Change password
+            </button>
+          )}
           <button type="button" className="button-primary form-submit admin-logout" onClick={() => { void signOut(); }} disabled={leaving} data-testid="button-agent-logout">
             {leaving ? 'Signing out…' : 'Sign out'}
           </button>

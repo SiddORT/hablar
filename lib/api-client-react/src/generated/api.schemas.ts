@@ -295,6 +295,19 @@ export interface AgentPasswordResetInput {
   password: string;
 }
 
+export interface AgentPasswordChangeInput {
+  /**
+     * @minLength 1
+     * @maxLength 1024
+     */
+  currentPassword: string;
+  /**
+     * @minLength 1
+     * @maxLength 1024
+     */
+  newPassword: string;
+}
+
 export interface AgentLoginInput {
   /**
      * @minLength 1

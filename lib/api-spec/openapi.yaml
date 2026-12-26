@@ -171,6 +171,23 @@ paths:
         "403": {description: Same-origin intent required}
         "422": {description: Password not acceptable}
         "429": {description: Too many attempts}
+  /agent/change-password:
+    post:
+      operationId: changeAgentPassword
+      tags: [agents]
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentPasswordChangeInput"}
+      responses:
+        "204": {description: Password changed and all agent sessions revoked}
+        "401": {description: No active session or incorrect current password}
+        "403": {description: Same-origin intent required}
+        "422": {description: Password not acceptable}
+        "429": {description: Too many attempts}
   /agent/login:
     post:
       operationId: agentLogin
@@ -1436,6 +1453,13 @@ components:
       properties:
         token: {type: string, minLength: 1, maxLength: 128}
         password: {type: string, minLength: 8, maxLength: 1024}
+    AgentPasswordChangeInput:
+      type: object
+      additionalProperties: false
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: {type: string, minLength: 1, maxLength: 1024}
+        newPassword: {type: string, minLength: 1, maxLength: 1024}
     AgentLoginInput:
       type: object
       additionalProperties: false

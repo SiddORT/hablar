@@ -314,6 +314,24 @@ export const ResetAgentPasswordBody = zod.object({
 export const ResetAgentPasswordResponse = zod.void()
 
 
+export const ChangeAgentPasswordHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const changeAgentPasswordBodyCurrentPasswordMax = 1024;
+
+export const changeAgentPasswordBodyNewPasswordMax = 1024;
+
+
+
+export const ChangeAgentPasswordBody = zod.object({
+  "currentPassword": zod.string().min(1).max(changeAgentPasswordBodyCurrentPasswordMax),
+  "newPassword": zod.string().min(1).max(changeAgentPasswordBodyNewPasswordMax)
+})
+
+export const ChangeAgentPasswordResponse = zod.void()
+
+
 export const AgentLoginHeader = zod.object({
   "X-Hablar-Intent": zod.enum(['agent'])
 })

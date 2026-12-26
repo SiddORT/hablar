@@ -108,6 +108,10 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
         return (await call("POST", "/api/agent/reset-password",
                            {"token": token, "password": password}))[0]
 
+    async def change_password(self, token, current=PASSWORD, new="a changed agent password", **options):
+        return await call("POST", "/api/agent/change-password",
+                          {"currentPassword": current, "newPassword": new}, token=token, **options)
+
     async def request_reset(self, email):
         return await call("POST", "/api/agent/password-reset-requests", {"email": email})
 
@@ -259,6 +263,46 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.session(session), 401)
         self.assertEqual((await self.login())[0], 401)
         self.assertEqual((await self.login("a replacement password"))[0], 200)
+
+    async def test_signed_in_agent_can_change_password_and_all_sessions_end(self):
+        first_session = await self.signed_in()
+        second_session = (await self.login())[2]
+        reset_token = await self.reset_link()
+
+        status, body, cleared_cookie = await self.change_password(first_session)
+        self.assertEqual((status, body, cleared_cookie), (204, None, None))
+        self.assertEqual(await self.session(first_session), 401)
+        self.assertEqual(await self.session(second_session), 401)
+        self.assertEqual(await self.reset_password(reset_token), 400)
+        self.assertEqual((await self.login())[0], 401)
+        self.assertEqual((await self.login("a changed agent password"))[0], 200)
+
+    async def test_password_change_requires_current_password_and_preserves_password_on_failure(self):
+        session = await self.signed_in()
+        status, body, _ = await self.change_password(session, current="wrong password")
+        self.assertEqual((status, body["detail"]), (401, "The current password is incorrect."))
+        self.assertEqual(await self.session(session), 200)
+        self.assertEqual((await self.login())[0], 200)
+        self.assertEqual((await self.login("a changed agent password"))[0], 401)
+
+    async def test_password_change_applies_existing_password_rules(self):
+        session = await self.signed_in()
+        for password, detail in (
+            ("short", agent_auth.BAD_PASSWORD),
+            ("PASSWORD", agent_auth.COMMON_PASSWORD_ERROR),
+        ):
+            status, body, _ = await self.change_password(session, new=password)
+            self.assertEqual((status, body["detail"]), (422, detail))
+        self.assertEqual(await self.session(session), 200)
+        self.assertEqual((await self.login())[0], 200)
+
+    async def test_password_change_requires_an_active_agent_session(self):
+        self.assertEqual((await call(
+            "POST", "/api/agent/change-password",
+            {"currentPassword": PASSWORD, "newPassword": "a changed agent password"}))[0], 401)
+        session = await self.signed_in()
+        self.assertEqual((await self.change_password(session, intent="admin"))[0], 403)
+        self.assertEqual((await self.change_password(session, origin="https://elsewhere.example"))[0], 403)
 
     async def test_password_minimum_is_eight_characters_to_set_and_reset(self):
         for path, link in (("/api/agent/set-password", self.link),

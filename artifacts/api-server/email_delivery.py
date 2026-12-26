@@ -218,31 +218,19 @@ def launch_update_message(recipient: str) -> EmailMessage:
 def admin_notification_message(
     recipient: str,
     *,
-    email: str | None,
-    phone: str | None,
     submitted_at: datetime,
     display: DisplaySettings = DisplaySettings(),
 ) -> EmailMessage:
     if submitted_at.tzinfo is None:
         submitted_at = submitted_at.replace(tzinfo=timezone.utc)
     timestamp = display.format(submitted_at)
-    contacts = []
-    if email:
-        contacts.append(("Email address", email))
-    if phone:
-        contacts.append(("Phone number", phone))
-    contact_text = "\n".join(f"{label}: {value}" for label, value in contacts)
-    contact_html = "".join(
-        f"<li><strong>{html.escape(label)}:</strong> {html.escape(value)}</li>"
-        for label, value in contacts
-    )
 
     message = EmailMessage()
     message["Subject"] = "New HABLAR waitlist signup"
     message["To"] = recipient
     message.set_content(
         f"A new HABLAR waitlist signup was saved.\n\n"
-        f"Submission time: {timestamp}\n{contact_text}"
+        f"Submission time: {timestamp}\n"
     )
     _add_branded_html(
         message,
@@ -261,8 +249,7 @@ def admin_notification_message(
           <tr><td style="padding:24px 28px 28px;color:{EMAIL_TEXT};">
             <h1 style="margin:0 0 12px;font-size:23px;line-height:1.3;color:{EMAIL_TEXT};">New waitlist signup</h1>
             <p style="margin:0 0 18px;line-height:1.6;">A new landing-page signup was saved.</p>
-            <p style="margin:0 0 18px;padding:14px 16px;background:{EMAIL_PAGE_BG};border-left:4px solid {EMAIL_BLUE};line-height:1.6;"><strong>Submission time:</strong><br>{html.escape(timestamp)}</p>
-            <ul style="margin:0;padding:16px 16px 16px 36px;background:{EMAIL_SURFACE_SOFT};border-left:4px solid {EMAIL_GREEN};line-height:1.8;">{contact_html}</ul>
+            <p style="margin:0;padding:14px 16px;background:{EMAIL_PAGE_BG};border-left:4px solid {EMAIL_BLUE};line-height:1.6;"><strong>Submission time:</strong><br>{html.escape(timestamp)}</p>
           </td></tr>
         </table>
       </td></tr>

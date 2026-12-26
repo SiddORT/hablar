@@ -185,6 +185,23 @@ class WaitlistEmailTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(logo_parts), 1)
         self.assertEqual(logo_parts[0]["Content-ID"], f"<{EMAIL_LOGO_CID}>")
 
+    def assert_no_contacts(self, message, *contacts):
+        # Check headers and every decoded text part, not only the plain body.
+        content = [f"{name}: {value}" for name, value in message.items()]
+        content += [
+            part.get_content()
+            for part in message.walk()
+            if part.get_content_maintype() == "text"
+        ]
+        self.assertEqual(
+            {part.get_content_type() for part in message.walk()}
+            & {"text/plain", "text/html"},
+            {"text/plain", "text/html"},
+        )
+        for contact in contacts:
+            self.assertNotIn(contact, "\n".join(content))
+            self.assertNotIn(contact.encode(), message.as_bytes())
+
     async def test_signup_returns_with_persisted_logs_before_email_delivery(self):
         with patch.object(fastapi_app, "send_email", new_callable=AsyncMock) as send:
             response, pool = await self.submit(
@@ -212,7 +229,7 @@ class WaitlistEmailTests(unittest.IsolatedAsyncioTestCase):
             "Submission time: 28 Oct 2026, 06:04 PM",
             admin_text,
         )
-        self.assertIn("Email address: person@example.com", admin_text)
+        self.assert_no_contacts(admin, "person@example.com")
         self.assertNotIn("consent", admin_text.lower())
         self.assertIn("RETURNING id, created_at", pool.connection.query)
         logs = list(pool.connection.email_logs.values())
@@ -234,8 +251,8 @@ class WaitlistEmailTests(unittest.IsolatedAsyncioTestCase):
         admin = send.await_args.args[1]
         self.assertEqual(admin["To"], "admin@example.com")
         admin_text = admin.get_body(preferencelist=("plain",)).get_content()
-        self.assertIn("Phone number: +14155550123", admin_text)
-        self.assertNotIn("Email address:", admin_text)
+        self.assertIn("Submission time: 28 Oct 2026, 06:04 PM", admin_text)
+        self.assert_no_contacts(admin, "+14155550123", "4155550123")
         logs = {
             record["email_type"]: record
             for record in pool.connection.email_logs.values()
@@ -245,6 +262,20 @@ class WaitlistEmailTests(unittest.IsolatedAsyncioTestCase):
             logs["signup_confirmation"]["reason_code"], "no_email_address"
         )
         self.assertEqual(logs["admin_signup_notice"]["status"], "accepted_by_smtp")
+
+    async def test_admin_notice_omits_both_contacts_when_both_are_supplied(self):
+        with patch.object(fastapi_app, "send_email", new_callable=AsyncMock) as send:
+            await self.submit(email="person@example.com", phone="+14155550123")
+
+        self.assertEqual(send.await_count, 2)
+        admin = send.await_args_list[1].args[1]
+        self.assertEqual(admin["To"], "admin@example.com")
+        for preference in ("plain", "html"):
+            body = admin.get_body(preferencelist=(preference,)).get_content()
+            self.assertIn("28 Oct 2026, 06:04 PM", body)
+        self.assert_no_contacts(
+            admin, "person@example.com", "+14155550123", "4155550123"
+        )
 
     async def test_duplicate_signup_sends_no_messages_and_shows_registered_message(self):
         with patch.object(fastapi_app, "send_email", new_callable=AsyncMock) as send:
@@ -346,14 +377,10 @@ class WaitlistEmailTests(unittest.IsolatedAsyncioTestCase):
 
         admin = admin_notification_message(
             "admin@example.com",
-            email="person@example.com",
-            phone="+14155550123",
             submitted_at=self.submitted_at,
         )
         admin_text = admin.get_body(preferencelist=("plain",)).get_content()
         self.assertIn("Submission time:", admin_text)
-        self.assertIn("person@example.com", admin_text)
-        self.assertIn("+14155550123", admin_text)
         launch_update = launch_update_message("person@example.com")
 
         for branded_email in (confirmation, launch_update, admin):

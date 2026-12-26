@@ -25,8 +25,6 @@ with (
         email_delivery.launch_update_message("offline@example.invalid"),
         email_delivery.admin_notification_message(
             "offline-admin@example.invalid",
-            email="offline@example.invalid",
-            phone=None,
             submitted_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
         ),
     ]

@@ -47,7 +47,7 @@ from email_delivery import (
 
 
 CONSENT_VERSION = "waitlist-launch-email-v2"
-PRIVACY_NOTICE_VERSION = "draft-2026-10-28"
+PRIVACY_NOTICE_VERSION = "draft-2026-12-26"
 TERMS_VERSION = "draft-2026-10-27"
 ENCRYPTION_KEY_VERSION = 1
 PHONE_PATTERN = re.compile(r"^\+[1-9][0-9]{7,14}$")
@@ -701,8 +701,6 @@ async def create_waitlist_signup(
                     mail_config,
                     admin_notification_message(
                         mail_config.admin_recipient,
-                        email=email,
-                        phone=phone,
                         submitted_at=inserted_signup["created_at"],
                         display=await load_display_settings(request.app.state.db_pool),
                     ),

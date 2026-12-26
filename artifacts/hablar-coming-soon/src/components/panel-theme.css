@@ -163,3 +163,17 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
   .aw-shell .aw-side-collapse { display: none; }
 }
 .aw-shell .aw-logo .brand-logo__trademark { transform: translateY(7px); }
+
+/* One 12px grid: bar, sidebar and content share the same edges and gaps. */
+@media (min-width: 901px) {
+  .aw-shell { --aw-gap: 12px; --aw-bar: 84px; --aw-rail: 232px; }
+  .aw-shell:has(.aw-body--collapsed) { --aw-rail: 76px; }
+  .aw-shell .aw-nav { top: var(--aw-gap); margin: var(--aw-gap) var(--aw-gap) 0; height: var(--aw-bar); padding: 0 var(--aw-gap) 0 0; border-radius: 28px; }
+  .aw-shell .aw-nav-left { width: var(--aw-rail); height: 100%; justify-content: center; flex-shrink: 0; }
+  .aw-shell .aw-logo { width: 74px; }
+  .aw-shell .aw-logo .brand-logo { margin: 0 0 -12%; }
+  .aw-shell .aw-logo .brand-logo__trademark { transform: translate(-2px, 5px); }
+  .aw-shell .aw-body, .aw-shell .aw-body--collapsed { grid-template-columns: calc(var(--aw-rail) + var(--aw-gap)) minmax(0, 1fr); column-gap: var(--aw-gap); }
+  .aw-shell .aw-side { top: calc(var(--aw-bar) + var(--aw-gap) * 2); height: calc(100dvh - var(--aw-bar) - var(--aw-gap) * 3); width: var(--aw-rail); margin: var(--aw-gap) 0 0 var(--aw-gap); }
+  .aw-shell .aw-body .aw-main { margin: 0; padding: var(--aw-gap) 0 32px; width: calc(100% - var(--aw-gap)); max-width: none; }
+}

@@ -197,9 +197,10 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 .aw-settings .aw-btn { justify-self: start; min-height: 44px; padding-inline: 20px; }
 .aw-shell .aw-table { min-width: 780px; }
 
-/* Activity log pager: arrows and page number only */
-.aw-shell .aw-pager--simple { justify-content: flex-end; gap: 10px; }
-.aw-shell .aw-pager--simple .aw-btn { justify-content: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+/* Table pager, shared by every admin table */
+.aw-shell .aw-pager--simple { justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.aw-pager-arrows { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.aw-shell .aw-pager-arrows .aw-btn { justify-content: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
 .aw-page-number { min-width: 28px; text-align: center; font-weight: 700; }
 
 /* Row actions: each gets its own colour, with a small lift and icon motion on hover. */

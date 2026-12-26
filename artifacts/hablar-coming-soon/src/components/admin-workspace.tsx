@@ -5,6 +5,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Database, Filter
 import { LanguageMaster } from '@/components/language-master';
 import { IssueMaster } from '@/components/issue-master';
 import { BrandLogo } from '@/components/brand-logo';
+import { TablePager } from '@/components/table-pager';
 import { SettingsPage } from '@/components/settings-page';
 import { DEFAULT_DISPLAY, formatDateTime, type DisplaySettings } from '@/lib/display-settings';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -165,7 +166,7 @@ function EventsDrawer({ log, onClose, returnFocus, when }: { log: AdminLog | nul
 }
 
 function ActivityLogs({ onAuthLost, when }: Pick<Props, 'onAuthLost'> & { when: When }) {
-  const pageSize = 20;
+  const [pageSize, setPageSize] = useState(10);
   const [search, setSearch] = useState('');
   const [draftSearch, setDraftSearch] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
@@ -206,7 +207,7 @@ function ActivityLogs({ onAuthLost, when }: Pick<Props, 'onAuthLost'> & { when: 
         setState({ kind: 'error', message: s === 400 ? 'Those dates could not be used. Please check the range.' : err instanceof TypeError ? 'The connection was interrupted.' : 'We could not load activity logs.' });
       });
     return () => ctrl.abort();
-  }, [cursor, filters, search, tick]);
+  }, [cursor, filters, search, tick, pageSize]);
 
   useEffect(() => {
     const term = draftSearch.trim();
@@ -357,19 +358,11 @@ function ActivityLogs({ onAuthLost, when }: Pick<Props, 'onAuthLost'> & { when: 
         )}
       </div>
 
-      <nav className="aw-pager aw-pager--simple" aria-label="Activity log pages">
-        <button type="button" className="aw-btn" disabled={page <= 1 || loading} aria-label="Previous page"
-          onClick={() => go((s) => s.slice(0, -1))} data-testid="button-prev-logs">
-          <ChevronLeft size={16} aria-hidden="true" />
-        </button>
-        <span className="aw-page-number" data-testid="text-logs-page" aria-live="polite">
-          <span className="visually-hidden">Page </span>{page}
-        </span>
-        <button type="button" className="aw-btn" disabled={state.kind !== 'ok' || !state.next} aria-label="Next page"
-          onClick={() => { if (state.kind === 'ok' && state.next) { const n = state.next; go((s) => [...s, n]); } }} data-testid="button-next-logs">
-          <ChevronRight size={16} aria-hidden="true" />
-        </button>
-      </nav>
+      <TablePager id="logs" label="Activity log pages" page={page} pageSize={pageSize} disabled={loading}
+        onPageSize={(size) => { setSelected(null); setStack([undefined]); setPageSize(size); }}
+        onPrevious={() => go((s) => s.slice(0, -1))}
+        onNext={() => { if (state.kind === 'ok' && state.next) { const n = state.next; go((s) => [...s, n]); } }}
+        previousDisabled={page <= 1 || loading} nextDisabled={state.kind !== 'ok' || !state.next} />
 
       <EventsDrawer when={when} log={selected} onClose={() => setSelected(null)} returnFocus={() => { if (eventsTrigger.current?.isConnected) eventsTrigger.current.focus(); }} />
     </section>

@@ -5,7 +5,8 @@ import {
   getLanguages, createLanguage, updateLanguage, deleteLanguage, setLanguageStatus, getAdminSession,
   type Language, type LanguagePage,
 } from '@workspace/api-client-react';
-import { ChevronLeft, ChevronRight, Languages, Pencil, Plus, Power, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { Languages, Pencil, Plus, Power, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { TablePager } from '@/components/table-pager';
 
 type Filter = 'All' | 'Active' | 'Inactive';
 const WRITE = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' as const };
@@ -318,26 +319,10 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
         )}
       </div>
 
-      <nav className="aw-pager" aria-label="Language pages">
-        <label className="aw-page-size">
-          Rows per page
-          <select value={pageSize} data-testid="select-languages-page-size" onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
-            {[10, 20, 50, 100].map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </label>
-        <div className="aw-page-controls">
-          <button type="button" className="aw-btn" disabled={curPage <= 1 || loading} onClick={() => setPage(curPage - 1)} data-testid="button-prev-languages">
-            <ChevronLeft size={16} aria-hidden="true" /> Previous
-          </button>
-          <span className="aw-muted aw-page-summary" data-testid="text-languages-page" aria-live="polite">
-            {data ? `Page ${curPage} of ${totalPages}` : loading ? 'Loading…' : 'Page unavailable'}
-            {data && <small>{items.length ? `Rows ${startRow + 1}–${startRow + items.length} of ${data.total}` : `0 of ${data.total}`}</small>}
-          </span>
-          <button type="button" className="aw-btn" disabled={curPage >= totalPages || loading} onClick={() => setPage(curPage + 1)} data-testid="button-next-languages">
-            Next <ChevronRight size={16} aria-hidden="true" />
-          </button>
-        </div>
-      </nav>
+      <TablePager id="languages" label="Language pages" page={curPage} pageSize={pageSize}
+        onPageSize={(size) => { setPageSize(size); setPage(1); }}
+        onPrevious={() => setPage(curPage - 1)} onNext={() => setPage(curPage + 1)}
+        previousDisabled={curPage <= 1 || loading} nextDisabled={curPage >= totalPages || loading} />
 
       <DialogPrimitive.Root open={!!editing} onOpenChange={(o) => { if (!o && !busy.current) setEditing(null); }}>
         <DialogPrimitive.Portal>

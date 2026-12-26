@@ -5,7 +5,8 @@ import {
   getIssues, createIssue, updateIssue, deleteIssue, setIssueStatus, getAdminSession,
   type Issue, type IssuePage,
 } from '@workspace/api-client-react';
-import { ChevronLeft, ChevronRight, ClipboardList, Pencil, Plus, Power, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { ClipboardList, Pencil, Plus, Power, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { TablePager } from '@/components/table-pager';
 
 type Filter = 'All' | 'Active' | 'Inactive';
 const WRITE = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' as const };
@@ -332,26 +333,10 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
         )}
       </div>
 
-      <nav className="aw-pager" aria-label="Issue pages">
-        <label className="aw-page-size">
-          Rows per page
-          <select value={pageSize} data-testid="select-issues-page-size" onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
-            {[10, 20, 50, 100].map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </label>
-        <div className="aw-page-controls">
-          <button type="button" className="aw-btn" disabled={curPage <= 1 || loading} onClick={() => setPage(curPage - 1)} data-testid="button-prev-issues">
-            <ChevronLeft size={16} aria-hidden="true" /> Previous
-          </button>
-          <span className="aw-muted aw-page-summary" data-testid="text-issues-page" aria-live="polite">
-            {data ? `Page ${curPage} of ${totalPages}` : loading ? 'Loading…' : 'Page unavailable'}
-            {data && <small>{items.length ? `Rows ${startRow + 1}–${startRow + items.length} of ${data.total}` : `0 of ${data.total}`}</small>}
-          </span>
-          <button type="button" className="aw-btn" disabled={curPage >= totalPages || loading} onClick={() => setPage(curPage + 1)} data-testid="button-next-issues">
-            Next <ChevronRight size={16} aria-hidden="true" />
-          </button>
-        </div>
-      </nav>
+      <TablePager id="issues" label="Issue pages" page={curPage} pageSize={pageSize}
+        onPageSize={(size) => { setPageSize(size); setPage(1); }}
+        onPrevious={() => setPage(curPage - 1)} onNext={() => setPage(curPage + 1)}
+        previousDisabled={curPage <= 1 || loading} nextDisabled={curPage >= totalPages || loading} />
 
       <DialogPrimitive.Root open={!!editing} onOpenChange={(o) => { if (!o && !busy.current) setEditing(null); }}>
         <DialogPrimitive.Portal>

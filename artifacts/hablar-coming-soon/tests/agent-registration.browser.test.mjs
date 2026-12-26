@@ -774,7 +774,8 @@ test('agent invitation deadlines use the selected admin timezone and exclude pas
   await page.goto(`${appUrl}/admin/agents`, { waitUntil: 'networkidle' });
   const shownDeadline = page.getByTestId('invitation-expiry-invited');
   await shownDeadline.waitFor();
-  assert.equal(await shownDeadline.innerText(), 'Invitation expires: 31 Dec 2025, 06:30:00 pm');
+  assert.equal((await shownDeadline.innerText()).replace(/\s+/g, ' ').trim(),
+    'Invitation expires: 31 Dec 2025, 06:30:00 pm');
   assert.equal(await page.getByTestId('invitation-expiry-reset-only').count(), 0);
   assert.doesNotMatch(await page.getByTestId('row-agent-reset-only').innerText(), /2030|09:10:11/,
     'a password-reset deadline is not displayed as an invitation deadline');
@@ -962,4 +963,62 @@ test('the admin invitation filter preserves status and search and updates the re
   await page.getByTestId('text-agent-total').getByText('1 agent').waitFor();
   await page.getByTestId('row-agent-a2').waitFor();
   assert.equal(await page.getByTestId('text-agents-empty').count(), 0);
+});
+
+test('admins confirm selected expired invitations and see every individual result', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  const expiry = new Date(Date.now() + 3_600_000).toISOString();
+  const makeAgent = (id, name, status = 'Active', invitationExpired = true) => ({
+    id, name, email: `${name.toLowerCase()}@example.com`, mobile: '+919876543210', mobileCountry: 'in',
+    dateOfBirth: '1990-04-15', addressLine1: '1 Main Road', addressLine2: '', country: 'India',
+    state: 'Karnataka', city: 'Bengaluru', pincode: '560001', about: '', source: 'admin', status,
+    createdAt: expiry, createdBy: 'Admin', updatedBy: null, updatedAt: null, lastInvitedAt: expiry,
+    passwordSetAt: null, invitationExpiresAt: expiry, invitationExpired,
+  });
+  const agents = [
+    makeAgent('a1', 'Asha'),
+    makeAgent('a2', 'Dev'),
+    makeAgent('a3', 'Inactive', 'Inactive'),
+    makeAgent('a4', 'Current invitation', 'Active', false),
+  ];
+  let bulkRequest;
+  await page.route('**/api/**', async (route) => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    if (pathname === '/api/auth/session') {
+      return route.fulfill(json({ authenticated: true, role: 'superadmin', idleExpiresAt: expiry, absoluteExpiresAt: expiry }));
+    }
+    if (pathname === '/api/auth/agents') {
+      return route.fulfill(json({ items: agents, total: 4, page: 1, pageSize: 10, totalPages: 1 }));
+    }
+    if (pathname === '/api/auth/agents/invitations/resend') {
+      bulkRequest = request.postDataJSON();
+      return route.fulfill(json({ results: [
+        { id: 'a1', sent: true, message: 'Invitation accepted by the mail server.' },
+        { id: 'a2', sent: false, message: 'The mail server refused the agent’s email address.' },
+      ] }));
+    }
+    if (request.method() === 'GET') return route.fulfill(json({}, 404));
+    return route.fulfill(json({}, 404));
+  });
+
+  await page.goto(`${appUrl}/admin/agents`, { waitUntil: 'networkidle' });
+  await page.getByTestId('filter-invitation-expired').click();
+  await page.getByTestId('checkbox-resend-agent-a1').waitFor();
+  assert.equal(await page.getByTestId('checkbox-resend-agent-a3').count(), 0, 'inactive agents cannot be selected');
+  assert.equal(await page.getByTestId('checkbox-resend-agent-a4').count(), 0, 'current invitations cannot be selected');
+  await page.getByTestId('checkbox-resend-agent-a1').check();
+  await page.getByTestId('checkbox-resend-agent-a2').check();
+  await page.getByTestId('button-resend-selected-invitations').click();
+  const dialog = page.getByTestId('dialog-bulk-invitations');
+  await dialog.waitFor();
+  assert.match(await dialog.innerText(), /2 invitation emails/);
+  assert.equal(bulkRequest, undefined, 'no mail request starts before confirmation');
+  await page.getByTestId('button-confirm-bulk-invitations').click();
+  await page.getByTestId('bulk-invitation-results').waitFor();
+  assert.deepEqual(bulkRequest, { ids: ['a1', 'a2'] });
+  assert.match(await page.getByTestId('text-agent-notice').innerText(), /1 of 2 invitation emails were accepted/);
+  assert.match(await page.getByTestId('bulk-invitation-result-a1').innerText(), /Asha: Sent/);
+  assert.match(await page.getByTestId('bulk-invitation-result-a2').innerText(), /Dev: Failed/);
 });

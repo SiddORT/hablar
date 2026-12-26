@@ -264,6 +264,24 @@ export interface AgentInvitationResult {
   message: string;
 }
 
+export interface BulkAgentInvitationInput {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  ids: string[];
+}
+
+export interface BulkAgentInvitationItemResult {
+  id: string;
+  sent: boolean;
+  message: string;
+}
+
+export interface BulkAgentInvitationResults {
+  results: BulkAgentInvitationItemResult[];
+}
+
 export interface AgentPasswordInput {
   /**
      * @minLength 1

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import * as AlertPrimitive from '@radix-ui/react-alert-dialog';
 import {
-  getAgents, createAgent, updateAgent, setAgentStatus, sendAgentInvitation, getAdminSession,
-  type Agent, type AgentInput, type AgentPage,
+  getAgents, createAgent, updateAgent, setAgentStatus, sendAgentInvitation,
+  resendExpiredAgentInvitations, getAdminSession,
+  type Agent, type AgentInput, type AgentPage, type BulkAgentInvitationItemResult,
 } from '@workspace/api-client-react';
 import { Headphones, Mail, Pencil, Plus, Power, RefreshCw, Search, X } from 'lucide-react';
 import { AgentForm, formatMobile } from '@/components/agent-form';
@@ -38,6 +40,11 @@ export function AgentMaster({ onAuthLost, when }: Props) {
   const [saving, setSaving] = useState(false);
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [sendingIds, setSendingIds] = useState<Set<string>>(new Set());
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [confirmingBulk, setConfirmingBulk] = useState(false);
+  const [bulkSending, setBulkSending] = useState(false);
+  const [bulkResults, setBulkResults] = useState<Array<BulkAgentInvitationItemResult & { name: string }> | null>(null);
+  const bulkBusy = useRef(false);
   const pendingIds = useRef(new Set<string>());
   const busy = useRef(false);
   const mounted = useRef(true);
@@ -78,6 +85,8 @@ export function AgentMaster({ onAuthLost, when }: Props) {
       });
     return () => ctrl.abort();
   }, [page, pageSize, filter, invitationExpired, search, tick]);
+
+  useEffect(() => { setSelectedIds(new Set()); }, [page, pageSize, filter, invitationExpired, search, tick]);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
@@ -184,6 +193,47 @@ export function AgentMaster({ onAuthLost, when }: Props) {
     }
   }
 
+  async function resendSelected() {
+    if (bulkBusy.current) return;
+    const targets = items.filter((agent) => selectedIds.has(agent.id)
+      && agent.status === 'Active' && agent.invitationExpired);
+    if (!targets.length) {
+      setConfirmingBulk(false);
+      setSelectedIds(new Set());
+      return;
+    }
+    bulkBusy.current = true;
+    setBulkSending(true);
+    setNotice(null);
+    setBulkResults(null);
+    try {
+      const response = await resendExpiredAgentInvitations({ ids: targets.map((agent) => agent.id) }, WRITE);
+      if (!mounted.current) return;
+      const names = new Map(targets.map((agent) => [agent.id, agent.name]));
+      const results = response.results.map((result) => ({ ...result, name: names.get(result.id) ?? 'Unknown agent' }));
+      const succeeded = results.filter((result) => result.sent).length;
+      const failed = results.length - succeeded;
+      setBulkResults(results);
+      setSelectedIds(new Set());
+      setConfirmingBulk(false);
+      setNotice({
+        kind: failed ? 'error' : 'success',
+        text: failed
+          ? `${succeeded} of ${results.length} invitation emails were accepted. ${failed} failed; see each result below.`
+          : `Invitation emails were accepted for all ${succeeded} selected agents.`,
+      });
+      refresh();
+    } catch (err) {
+      const msg = err instanceof TypeError
+        ? 'The connection was interrupted. Some invitation emails may have been sent; check Activity Logs before retrying.'
+        : await explain(err, 'The bulk invitation results could not be confirmed.');
+      if (mounted.current && msg) setNotice({ kind: 'error', text: msg });
+    } finally {
+      bulkBusy.current = false;
+      if (mounted.current) setBulkSending(false);
+    }
+  }
+
   const data = state.kind === 'ok' ? state.data : state.kind === 'loading' ? state.prev : undefined;
   const loading = state.kind === 'loading';
   const showSkeleton = loading && !data;
@@ -191,6 +241,11 @@ export function AgentMaster({ onAuthLost, when }: Props) {
   const curPage = data?.page ?? page;
   const totalPages = Math.max(1, data?.totalPages ?? 1);
   const startRow = (curPage - 1) * (data?.pageSize ?? pageSize);
+  const eligibleItems = invitationExpired
+    ? items.filter((agent) => agent.status === 'Active' && agent.invitationExpired)
+    : [];
+  const selectedEligibleCount = eligibleItems.filter((agent) => selectedIds.has(agent.id)).length;
+  const allEligibleSelected = eligibleItems.length > 0 && selectedEligibleCount === eligibleItems.length;
 
   return (
     <section className="lm" aria-labelledby="ag-heading">
@@ -236,6 +291,25 @@ export function AgentMaster({ onAuthLost, when }: Props) {
             data-testid="filter-invitation-expired">Needs new invitation</button>
         </div>
         {data && <span className="aw-muted" data-testid="text-agent-total">{data.total} agent{data.total === 1 ? '' : 's'}</span>}
+        {invitationExpired && (
+          <div className="ag-bulk-controls" aria-label="Bulk invitation actions">
+            <span className="aw-muted" data-testid="text-selected-invitation-count">
+              {selectedEligibleCount} selected
+            </span>
+            <button type="button" className="aw-btn" disabled={!eligibleItems.length || loading || bulkSending}
+              onClick={() => setSelectedIds(allEligibleSelected
+                ? new Set()
+                : new Set(eligibleItems.map((agent) => agent.id)))}
+              data-testid="button-select-expired-agents">
+              {allEligibleSelected ? 'Clear page selection' : 'Select eligible on page'}
+            </button>
+            <button type="button" className="aw-btn aw-btn--primary"
+              disabled={!selectedEligibleCount || loading || bulkSending}
+              onClick={() => setConfirmingBulk(true)} data-testid="button-resend-selected-invitations">
+              {bulkSending ? 'Sending…' : `Resend selected (${selectedEligibleCount})`}
+            </button>
+          </div>
+        )}
         <form className="im-search" role="search" aria-label="Search agents" onSubmit={(event) => {
           event.preventDefault();
           const value = draftSearch.trim();
@@ -263,6 +337,20 @@ export function AgentMaster({ onAuthLost, when }: Props) {
           </p>
         )}
       </div>
+
+      {bulkResults && (
+        <section className="ag-bulk-results" aria-label="Bulk invitation results"
+          data-testid="bulk-invitation-results">
+          <h2>Invitation results</h2>
+          <ul>
+            {bulkResults.map((result) => (
+              <li key={result.id} data-testid={`bulk-invitation-result-${result.id}`}>
+                <strong>{result.name}:</strong> {result.sent ? 'Sent' : 'Failed'} — {result.message}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div aria-busy={loading}>
         {loading && <span className="visually-hidden" role="status">Loading agents</span>}
@@ -300,6 +388,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
               </colgroup>
               <thead>
                 <tr>
+                  {invitationExpired && <th scope="col">Select</th>}
                   <th scope="col">Sr. No.</th>
                   <th scope="col">Name</th>
                   <th scope="col">Mobile</th>
@@ -313,13 +402,29 @@ export function AgentMaster({ onAuthLost, when }: Props) {
               </thead>
               <tbody>
                 {showSkeleton
-                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 9 }, (_, j) => <td key={j}><i /></td>)}</tr>)
+                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: invitationExpired ? 10 : 9 }, (_, j) => <td key={j}><i /></td>)}</tr>)
                   : items.map((agent, i) => {
                     const rowBusy = busyIds.has(agent.id);
                     const sending = sendingIds.has(agent.id);
                     const saving = rowBusy && !sending;
                     return (
                       <tr key={agent.id} data-testid={`row-agent-${agent.id}`}>
+                        {invitationExpired && (
+                          <td className="ag-select-cell">
+                            {agent.status === 'Active' && agent.invitationExpired && (
+                              <input type="checkbox" checked={selectedIds.has(agent.id)}
+                                disabled={loading || bulkSending || rowBusy}
+                                aria-label={`Select ${agent.name} for invitation resend`}
+                                data-testid={`checkbox-resend-agent-${agent.id}`}
+                                onChange={(event) => setSelectedIds((current) => {
+                                  const next = new Set(current);
+                                  if (event.target.checked) next.add(agent.id);
+                                  else next.delete(agent.id);
+                                  return next;
+                                })} />
+                            )}
+                          </td>
+                        )}
                         <td className="lm-sr">{startRow + i + 1}</td>
                         <td className="lm-name ag-name">
                           <span className="ag-agent-name">{agent.name}</span>
@@ -360,7 +465,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                         </td>
                         <td><span className={`aw-pill ${agent.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-agent-${agent.id}`}>{agent.status}</span></td>
                         <td>
-                          <RowActions disabled={rowBusy || loading} menuLabel={`Actions for ${agent.name}`} menuTestId={`button-actions-agent-${agent.id}`}
+                          <RowActions disabled={rowBusy || loading || bulkSending} menuLabel={`Actions for ${agent.name}`} menuTestId={`button-actions-agent-${agent.id}`}
                             actions={[
                               ...(agent.status === 'Active' ? [{
                                 id: 'invite', tone: 'events' as const, icon: Mail, busy: sending, testId: `button-invite-agent-${agent.id}`,
@@ -422,6 +527,29 @@ export function AgentMaster({ onAuthLost, when }: Props) {
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
+
+      <AlertPrimitive.Root open={confirmingBulk} onOpenChange={(open) => {
+        if (!open && !bulkSending) setConfirmingBulk(false);
+      }}>
+        <AlertPrimitive.Portal>
+          <AlertPrimitive.Overlay className="lm-overlay" />
+          <AlertPrimitive.Content className="lm-dialog" data-testid="dialog-bulk-invitations"
+            onEscapeKeyDown={(event) => { if (bulkSending) event.preventDefault(); }}>
+            <DialogHeading alert icon={Mail} tone="add" title="Resend invitations?">
+              This will send <strong className="lm-strong">{selectedEligibleCount} invitation email{selectedEligibleCount === 1 ? '' : 's'}</strong> to the selected Active agents.
+            </DialogHeading>
+            <div className="lm-dialog-actions">
+              <AlertPrimitive.Cancel asChild>
+                <button type="button" className="aw-btn" disabled={bulkSending} data-testid="button-cancel-bulk-invitations">Cancel</button>
+              </AlertPrimitive.Cancel>
+              <button type="button" className="aw-btn aw-btn--primary" disabled={bulkSending || !selectedEligibleCount}
+                onClick={() => void resendSelected()} data-testid="button-confirm-bulk-invitations">
+                {bulkSending ? 'Sending…' : 'Send invitations'}
+              </button>
+            </div>
+          </AlertPrimitive.Content>
+        </AlertPrimitive.Portal>
+      </AlertPrimitive.Root>
     </section>
   );
 }

@@ -268,6 +268,30 @@ export const SendAgentInvitationResponse = zod.object({
 })
 
 
+/**
+ * @summary Resend invitations to selected agents whose invitation links expired
+ */
+export const ResendExpiredAgentInvitationsHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const resendExpiredAgentInvitationsBodyIdsMax = 100;
+
+
+
+export const ResendExpiredAgentInvitationsBody = zod.object({
+  "ids": zod.array(zod.string().uuid()).min(1).max(resendExpiredAgentInvitationsBodyIdsMax)
+})
+
+export const ResendExpiredAgentInvitationsResponse = zod.object({
+  "results": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "sent": zod.boolean(),
+  "message": zod.string()
+}))
+})
+
+
 export const SetAgentPasswordHeader = zod.object({
   "X-Hablar-Intent": zod.enum(['agent'])
 })

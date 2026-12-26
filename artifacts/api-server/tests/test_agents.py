@@ -85,6 +85,15 @@ class AgentValidationTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             agents.AgentInput(**details(consent=True))
 
+    def test_bulk_invitation_ids_must_be_unique_and_bounded(self):
+        agent_id = uuid.uuid4()
+        with self.assertRaises(ValidationError):
+            agents.BulkAgentInvitationInput(ids=[agent_id, agent_id])
+        with self.assertRaises(ValidationError):
+            agents.BulkAgentInvitationInput(ids=[])
+        with self.assertRaises(ValidationError):
+            agents.BulkAgentInvitationInput(ids=[uuid.uuid4() for _ in range(101)])
+
 
 class RequestSizeTests(unittest.IsolatedAsyncioTestCase):
     async def status(self, path, body):
@@ -297,6 +306,51 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
         fresh_only = await self.listing(invitationExpired=False)
         self.assertEqual((fresh_only["total"], fresh_only["items"][0]["id"],
                           fresh_only["items"][0]["invitationExpired"]), (1, current["id"], False))
+
+    async def test_bulk_invitation_keeps_per_agent_success_and_failure(self):
+        first = await agents.create_agent(self.request, self.input(
+            name="Asha", email="asha@example.com", mobile="+919876543210"))
+        second = await agents.create_agent(self.request, self.input(
+            name="Ravi", email="ravi@example.com", mobile="+919876543211"))
+        inactive = await agents.create_agent(self.request, self.input(
+            name="Bea", email="bea@example.com", mobile="+919876543212"))
+        current = await agents.create_agent(self.request, self.input(
+            name="Dev", email="dev@example.com", mobile="+919876543213"))
+        await agents.set_agent_status(
+            uuid.UUID(inactive["id"]), self.request, agents.AgentStatusInput(status="Inactive"))
+
+        async with self.pool.acquire() as conn:
+            for agent_id in (first["id"], second["id"], inactive["id"], current["id"]):
+                await agents.create_invitation(conn, uuid.UUID(agent_id))
+                if agent_id != current["id"]:
+                    row = await conn.fetchrow("SELECT * FROM agent_invitations WHERE id=$1", uuid.UUID(agent_id))
+                    content = decrypt("agent_invitations", row)
+                    await update_record(
+                        conn, "agent_invitations", uuid.UUID(agent_id),
+                        {**content, "expiresAt": stamp(now() - timedelta(seconds=1))})
+
+        payload = agents.BulkAgentInvitationInput(ids=[
+            uuid.UUID(first["id"]), uuid.UUID(second["id"]), uuid.UUID(inactive["id"]),
+            uuid.UUID(current["id"]), uuid.uuid4(),
+        ])
+        with (patch.object(agents, "locked_session", AsyncMock(return_value=(
+                  {"user_id": self.user, "id": uuid.uuid4()}, {}))),
+              patch.object(agents, "audit", AsyncMock()),
+              patch.object(agents, "load_delivery", AsyncMock(return_value=(None, None))),
+              patch.object(agents, "load_display_settings", AsyncMock(return_value=agents.DisplaySettings())),
+              patch.object(agents, "public_app_url", return_value="https://hablar.example"),
+              patch.object(agents, "send_email", AsyncMock(side_effect=[None, OSError("private address")])) as send):
+            result = await agents.resend_expired_invitations(self.request, payload)
+
+        self.assertEqual([item["id"] for item in result["results"]],
+                         [first["id"], second["id"], inactive["id"], current["id"], str(payload.ids[-1])])
+        self.assertEqual([item["sent"] for item in result["results"]], [True, False, False, False, False])
+        self.assertIn("mail server did not accept", result["results"][1]["message"])
+        self.assertIn("Only Active agents", result["results"][2]["message"])
+        self.assertIn("expired invitation", result["results"][3]["message"])
+        self.assertIn("no longer exists", result["results"][4]["message"])
+        self.assertEqual(send.await_count, 2, "only Active agents with an expired unused link are emailed")
+        self.assertEqual((await agents.list_agents(self.request, invitationExpired=True))["total"], 0)
 
     async def test_created_and_updated_details(self):
         response = await self.register()

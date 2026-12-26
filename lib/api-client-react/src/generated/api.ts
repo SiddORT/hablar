@@ -42,6 +42,8 @@ import type {
   AgentSignInCodeSent,
   AgentStatusInput,
   ApiError,
+  BulkAgentInvitationInput,
+  BulkAgentInvitationResults,
   DownloadLogExportCount,
   DownloadLogExportCountInput,
   DownloadLogExportInput,
@@ -532,6 +534,94 @@ export const useSendAgentInvitation = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getSendAgentInvitationMutationOptions(options));
+    }
+
+export const getResendExpiredAgentInvitationsUrl = () => {
+
+
+
+
+  return `/api/auth/agents/invitations/resend`
+}
+
+/**
+ * @summary Resend invitations to selected agents whose invitation links expired
+ */
+export const resendExpiredAgentInvitations = async (bulkAgentInvitationInput: BulkAgentInvitationInput, options?: Parameters<typeof customFetch>[1]): Promise<BulkAgentInvitationResults> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<BulkAgentInvitationResults>(getResendExpiredAgentInvitationsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(bulkAgentInvitationInput)
+  }
+);}
+
+
+
+
+
+export const getResendExpiredAgentInvitationsMutationKey = () => ['resendExpiredAgentInvitations'] as const;
+
+export const getResendExpiredAgentInvitationsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendExpiredAgentInvitations>>, TError,ResendExpiredAgentInvitationsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resendExpiredAgentInvitations>>, TError,ResendExpiredAgentInvitationsMutationVariables, TContext> => {
+
+const mutationKey = getResendExpiredAgentInvitationsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendExpiredAgentInvitations>>, ResendExpiredAgentInvitationsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  resendExpiredAgentInvitations(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResendExpiredAgentInvitationsMutationResult = NonNullable<Awaited<ReturnType<typeof resendExpiredAgentInvitations>>>
+    export type ResendExpiredAgentInvitationsMutationBody = BodyType<BulkAgentInvitationInput>
+    export type ResendExpiredAgentInvitationsMutationError = ErrorType<void>
+    export type ResendExpiredAgentInvitationsMutationVariables = {data: BodyType<BulkAgentInvitationInput>}
+
+    /**
+ * @summary Resend invitations to selected agents whose invitation links expired
+ */
+export const useResendExpiredAgentInvitations = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendExpiredAgentInvitations>>, TError,ResendExpiredAgentInvitationsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resendExpiredAgentInvitations>>,
+        TError,
+        ResendExpiredAgentInvitationsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResendExpiredAgentInvitationsMutationOptions(options));
     }
 
 export const getSetAgentPasswordUrl = () => {

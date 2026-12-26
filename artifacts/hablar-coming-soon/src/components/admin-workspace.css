@@ -180,6 +180,14 @@
 .lm-seg { display: inline-flex; padding: 4px; gap: 2px; border: 1px solid var(--theme-border); border-radius: 999px; background: var(--theme-surface); }
 .lm-seg-btn { min-height: 30px; padding: 5px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--theme-muted); font-weight: 700; font-size: 12px; cursor: pointer; }
 .lm-seg-btn.is-on { background: var(--theme-accent-soft); color: var(--theme-accent); }
+.ag-bulk-controls { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ag-select-cell { width: 44px; text-align: center !important; }
+.ag-select-cell input { width: 18px; height: 18px; accent-color: var(--theme-accent); cursor: pointer; }
+.ag-select-cell input:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.ag-bulk-results { margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--theme-border); border-radius: 12px; background: var(--theme-surface); color: var(--theme-text); }
+.ag-bulk-results h2 { margin: 0 0 8px; font-size: 14px; }
+.ag-bulk-results ul { display: grid; gap: 6px; margin: 0; padding-left: 20px; }
+.ag-bulk-results li { line-height: 1.5; overflow-wrap: anywhere; }
 /* Inline banner still used by the Agents screen. */
 .lm-notice-slot:empty { display: none; }
 .lm-notice { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; }

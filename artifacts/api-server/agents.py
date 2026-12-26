@@ -112,6 +112,18 @@ class AgentStatusInput(BaseModel):
     status: Status
 
 
+class BulkAgentInvitationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ids: list[UUID] = Field(min_length=1, max_length=100)
+
+    @field_validator("ids")
+    @classmethod
+    def unique_ids(cls, value):
+        if len(value) != len(set(value)):
+            raise ValueError("Choose each agent only once.")
+        return value
+
+
 def age_on(born: date, today: date) -> int:
     return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
 
@@ -286,15 +298,9 @@ CANNOT_SEND = {
 }
 
 
-@router.post("/{id}/invitation")
-async def send_invitation(id: UUID, request: Request):
-    require_intent(request)
+async def deliver_invitation(id, request, template, blocked, config, missing, display, base,
+                             session=None, require_expired=False):
     pool = request.app.state.db_pool
-    template, blocked = await load_delivery(pool, "agent_invitation")
-    config, missing = await load_email_configuration(pool)
-    display = await load_display_settings(pool)
-    base = public_app_url()
-
     async def record(conn, session, action):
         # Names the action only: never the address or the link.
         await audit(conn, uuid.uuid4(), session["user_id"], session["id"],
@@ -302,12 +308,15 @@ async def send_invitation(id: UUID, request: Request):
                      **client_details(request)})
 
     async with pool.acquire() as conn, conn.transaction():
-        session, _ = await locked_session(conn, request)
-        if not session:
-            return unauthorized()
+        if session is None:
+            session, _ = await locked_session(conn, request)
+            if not session:
+                return unauthorized()
         row = await conn.fetchrow("SELECT * FROM agents WHERE id=$1 FOR UPDATE", id)
         if row is None:
             raise HTTPException(404, "Agent not found. Refresh the list and try again.")
+        if require_expired and id not in await expired_unused_invitations(conn, [id]):
+            raise HTTPException(409, "This agent no longer has an expired invitation.")
         reason = ("status" if row["status"] != "Active" else blocked
                   or ("email" if config is None or missing else None)
                   or (None if base else "address"))
@@ -342,6 +351,48 @@ async def send_invitation(id: UUID, request: Request):
         logger.warning("An agent invitation could not be sent.")
         return {"sent": False, "message": failure}
     return {"sent": True, "message": "Invitation accepted by the mail server."}
+
+
+@router.post("/{id}/invitation")
+async def send_invitation(id: UUID, request: Request):
+    require_intent(request)
+    pool = request.app.state.db_pool
+    template, blocked = await load_delivery(pool, "agent_invitation")
+    config, missing = await load_email_configuration(pool)
+    display = await load_display_settings(pool)
+    base = public_app_url()
+    return await deliver_invitation(id, request, template, blocked, config, missing, display, base)
+
+
+@router.post("/invitations/resend")
+async def resend_expired_invitations(request: Request, payload: BulkAgentInvitationInput):
+    require_intent(request)
+    pool = request.app.state.db_pool
+    template, blocked = await load_delivery(pool, "agent_invitation")
+    config, missing = await load_email_configuration(pool)
+    display = await load_display_settings(pool)
+    base = public_app_url()
+
+    async with pool.acquire() as conn, conn.transaction():
+        session, _ = await locked_session(conn, request)
+        if not session:
+            return unauthorized()
+
+    results = []
+    for agent_id in payload.ids:
+        try:
+            result = await deliver_invitation(
+                agent_id, request, template, blocked, config, missing, display, base,
+                session=session, require_expired=True)
+        except HTTPException as exc:
+            result = {"sent": False, "message": str(exc.detail)}
+        except Exception:
+            # A failure after sending can leave delivery uncertain; never expose provider details.
+            logger.warning("A bulk agent invitation result could not be confirmed.")
+            result = {"sent": False,
+                      "message": "The invitation result could not be confirmed. Check Activity Logs before retrying."}
+        results.append({"id": str(agent_id), **result})
+    return {"results": results}
 
 
 async def notify_registration(mail_config, template=None, display=DisplaySettings()):

@@ -118,6 +118,26 @@ paths:
         "403": {description: Same-origin intent required}
         "404": {description: Agent not found}
         "409": {description: The invitation cannot be sent; the detail says why}
+  /auth/agents/invitations/resend:
+    post:
+      operationId: resendExpiredAgentInvitations
+      summary: Resend invitations to selected agents whose invitation links expired
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/BulkAgentInvitationInput"}
+      responses:
+        "200":
+          description: Per-agent invitation results, including partial failures
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BulkAgentInvitationResults"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "422": {description: Invalid or duplicate agent IDs}
   /agent/set-password:
     post:
       operationId: setAgentPassword
@@ -1473,6 +1493,31 @@ components:
       properties:
         sent: {type: boolean}
         message: {type: string}
+    BulkAgentInvitationInput:
+      type: object
+      additionalProperties: false
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items: {type: string, format: uuid}
+    BulkAgentInvitationItemResult:
+      type: object
+      required: [id, sent, message]
+      properties:
+        id: {type: string, format: uuid}
+        sent: {type: boolean}
+        message: {type: string}
+    BulkAgentInvitationResults:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items: {$ref: "#/components/schemas/BulkAgentInvitationItemResult"}
     AgentPasswordInput:
       type: object
       additionalProperties: false

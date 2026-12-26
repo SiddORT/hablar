@@ -293,7 +293,10 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                     return (
                       <tr key={agent.id} data-testid={`row-agent-${agent.id}`}>
                         <td className="lm-sr">{startRow + i + 1}</td>
-                        <td className="lm-name">{agent.name}<span className="aw-sub">{agent.email}</span></td>
+                        <td className="lm-name ag-name">
+                          <span className="ag-agent-name">{agent.name}</span>
+                          <span className="aw-sub ag-email">{agent.email}</span>
+                        </td>
                         <td>{formatMobile(agent.mobile, agent.mobileCountry)}</td>
                         <td>{agent.city}<span className="aw-sub">{agent.state}</span></td>
                         <td>{agent.country}</td>

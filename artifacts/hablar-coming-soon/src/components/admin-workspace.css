@@ -188,6 +188,9 @@
 .lm-table td { vertical-align: middle; }
 .lm-sr { width: 84px; color: var(--theme-muted); font-variant-numeric: tabular-nums; }
 .lm-name { font-weight: 700; overflow-wrap: anywhere; }
+.aw-shell .aw-table.ag-table { min-width: 1100px; }
+.ag-name { min-width: 240px; overflow-wrap: normal; word-break: normal; }
+.ag-agent-name, .ag-email { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 .lm-act-h { width: 1%; }
 .lm-actions { display: flex; gap: 6px; justify-content: flex-end; }
 /* Row actions menu. It is portaled to <body>, so the table cannot clip it. */

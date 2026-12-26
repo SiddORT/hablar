@@ -116,7 +116,11 @@ async function openWaitlist({ exportResponse } = {}) {
         format: input.format,
       };
       if (response.status !== 200) {
-        await route.fulfill({ status: response.status, contentType: 'application/json', body: '{}' });
+        await route.fulfill({
+          status: response.status,
+          contentType: 'application/json',
+          body: response.body ?? '{}',
+        });
         return;
       }
       const extension = response.format === 'xlsx' ? 'xlsx' : 'csv';
@@ -345,4 +349,16 @@ test('export progress, failure feedback, and signed-out response remain intact',
   await chooseExport(page, 'all', 'xlsx');
   await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
   assert.deepEqual(exports.map(({ format }) => format), ['csv', 'csv', 'xlsx']);
+});
+
+test('oversized Excel export shows the server guidance without downloading a partial file', async (t) => {
+  const detail = 'Excel exports support up to 1,048,575 data rows. Choose CSV or narrow the date range.';
+  const { page, exports } = await openWaitlist({
+    exportResponse: async () => ({ status: 413, body: JSON.stringify({ detail }) }),
+  });
+  t.after(() => page.close());
+
+  await chooseExport(page, 'all', 'xlsx');
+  await page.getByTestId('text-export-error').filter({ hasText: detail }).waitFor();
+  assert.deepEqual(exports, [{ format: 'xlsx' }]);
 });

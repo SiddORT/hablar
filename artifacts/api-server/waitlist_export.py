@@ -12,6 +12,20 @@ MEDIA_TYPES = {
 # Leading characters a spreadsheet may treat as the start of a formula.
 FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r", "\n", "\uff1d", "\uff0b", "\uff0d", "\uff20")
 XLSX_HEADER_COLORS = ("#ffe6c7", "#ffd9e7", "#eadcff", "#d8e8ff", "#d2f4ea")
+XLSX_MAX_ROWS = 1_048_576
+XLSX_MAX_DATA_ROWS = XLSX_MAX_ROWS - 1  # The first row contains the headers.
+
+
+class XlsxRowLimitExceeded(ValueError):
+    """Raised rather than returning a workbook that omits rows past Excel's limit."""
+
+
+def check_xlsx_row_count(row_count: int) -> None:
+    if row_count > XLSX_MAX_DATA_ROWS:
+        raise XlsxRowLimitExceeded(
+            f"Excel exports support up to {XLSX_MAX_DATA_ROWS:,} data rows. "
+            "Choose CSV or narrow the date range."
+        )
 
 
 def signed_up(value, display) -> str:
@@ -36,6 +50,8 @@ def csv_file(headers, rows) -> bytes:
 
 def xlsx_file(title, headers, widths, rows) -> bytes:
     """rows hold numbers or text; text never becomes a formula or a number."""
+    if hasattr(rows, "__len__"):
+        check_xlsx_row_count(len(rows))
     output = io.BytesIO()
     # in_memory: no temporary files containing private data.
     with xlsxwriter.Workbook(output, {"in_memory": True}) as workbook:
@@ -60,6 +76,7 @@ def xlsx_file(title, headers, widths, rows) -> bytes:
             sheet.write(0, column, header, header_formats[column])
         last_row = 0
         for number, row in enumerate(rows, 1):
+            check_xlsx_row_count(number)
             last_row = number
             for column, value in enumerate(row):
                 if isinstance(value, int):
@@ -89,5 +106,6 @@ def build_csv(rows, phone_pattern) -> bytes:
 
 
 def build_xlsx(rows) -> bytes:
+    check_xlsx_row_count(len(rows))
     return xlsx_file("Waitlist", HEADERS, (8, 36, 20, 40),
                      [(number, *row) for number, row in enumerate(rows, 1)])

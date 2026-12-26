@@ -200,6 +200,13 @@ export function useListExport(options: ExportOptions): { button: ReactNode; erro
         latest.current.onAuthLost('You were signed out. Please sign in again.');
         return;
       }
+      if (response.status === 413) {
+        const body = await response.json().catch(() => null) as { detail?: unknown } | null;
+        setExportError(typeof body?.detail === 'string'
+          ? body.detail
+          : 'This Excel export is too large. Choose CSV or narrow the date range.');
+        return;
+      }
       if (!response.ok) throw new Error('Export failed');
       const file = await response.blob();
       if (ctrl.signal.aborted) return;

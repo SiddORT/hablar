@@ -11,20 +11,126 @@ import uuid
 import zipfile
 from datetime import datetime, timedelta
 from xml.etree import ElementTree
+from unittest.mock import AsyncMock, patch
 
 import asyncpg
+from fastapi import HTTPException
+from starlette.requests import Request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from fastapi_app import (app, _contact_lookup_hash, _database_connection_args,
-                         _encrypt_contact)
+import download_log
+import fastapi_app
+from fastapi_app import (WaitlistExportInput, app, _contact_lookup_hash,
+                         _database_connection_args, _encrypt_contact)
 from auth_crypto import decrypt, lookup
 from auth_store import audit, insert_record, now, stamp, update_record
 from download_log import import_waitlist_exports
 from migrate import CONVERSIONS
-from waitlist_export import XLSX_HEADER_COLORS
+from waitlist_export import (XLSX_HEADER_COLORS, XLSX_MAX_DATA_ROWS,
+                             XlsxRowLimitExceeded, check_xlsx_row_count)
 
 ROOT = Path(__file__).resolve().parents[3]
 EMAIL, PHONE = "contact@example.com", "+919876543210"
+
+
+class XlsxExportLimitTests(unittest.IsolatedAsyncioTestCase):
+    def test_excel_data_row_limit_includes_header_capacity(self):
+        check_xlsx_row_count(XLSX_MAX_DATA_ROWS)
+        with self.assertRaisesRegex(XlsxRowLimitExceeded, "Choose CSV"):
+            check_xlsx_row_count(XLSX_MAX_DATA_ROWS + 1)
+
+    async def test_waitlist_xlsx_overflow_returns_413_without_a_file_or_log(self):
+        previous_pool = getattr(app.state, "db_pool", None)
+        app.state.db_pool = _EmptyTransactionPool()
+        too_many = _CountedRows(XLSX_MAX_DATA_ROWS + 1)
+        try:
+            request = _request()
+            with (
+                patch.object(fastapi_app, "require_intent"),
+                patch.object(fastapi_app, "load_display_settings", new=AsyncMock()),
+                patch.object(fastapi_app, "locked_session",
+                             new=AsyncMock(return_value=({"user_id": "admin"}, None))),
+                patch.object(fastapi_app, "_signups_in_range", new=AsyncMock(return_value=too_many)),
+                patch.object(fastapi_app, "audit", new=AsyncMock()) as audit_mock,
+                patch.object(fastapi_app, "logged_download", new=AsyncMock()) as download_mock,
+            ):
+                with self.assertRaises(HTTPException) as error:
+                    await fastapi_app.export_waitlist_contacts(
+                        request, WaitlistExportInput(format="xlsx"))
+            self.assertEqual(error.exception.status_code, 413)
+            self.assertIn("Choose CSV", error.exception.detail)
+            audit_mock.assert_not_awaited()
+            download_mock.assert_not_awaited()
+        finally:
+            _restore_pool(previous_pool)
+
+    async def test_download_log_xlsx_overflow_returns_413_without_a_file_or_log(self):
+        previous_pool = getattr(app.state, "db_pool", None)
+        app.state.db_pool = _EmptyTransactionPool()
+        too_many = _CountedRows(XLSX_MAX_DATA_ROWS + 1)
+        try:
+            request = _request()
+            with (
+                patch.object(download_log, "require_intent"),
+                patch.object(download_log, "load_display_settings", new=AsyncMock()),
+                patch.object(download_log, "locked_session",
+                             new=AsyncMock(return_value=({"user_id": "admin"}, None))),
+                patch.object(download_log, "_matching_records", new=AsyncMock(return_value=too_many)),
+                patch.object(download_log, "logged_download", new=AsyncMock()) as download_mock,
+            ):
+                with self.assertRaises(HTTPException) as error:
+                    await download_log.export_download_logs(
+                        request, download_log.DownloadLogExportInput(format="xlsx"))
+            self.assertEqual(error.exception.status_code, 413)
+            self.assertIn("Choose CSV", error.exception.detail)
+            download_mock.assert_not_awaited()
+        finally:
+            _restore_pool(previous_pool)
+
+
+class _CountedRows:
+    """A test collection with a large count that does not allocate row records."""
+
+    def __init__(self, count):
+        self.count = count
+
+    def __len__(self):
+        return self.count
+
+    def __iter__(self):
+        return iter(())
+
+
+class _EmptyTransactionPool:
+    def acquire(self):
+        return _EmptyTransaction()
+
+
+class _EmptyTransaction:
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_):
+        return False
+
+    def transaction(self):
+        return _EmptyTransaction()
+
+
+def _request():
+    return Request({
+        "type": "http", "method": "POST", "scheme": "https",
+        "path": "/", "query_string": b"", "headers": [],
+        "client": ("192.0.2.18", 5555), "server": ("contacts.invalid", 443),
+        "app": app,
+    })
+
+
+def _restore_pool(previous_pool):
+    if previous_pool is None:
+        del app.state.db_pool
+    else:
+        app.state.db_pool = previous_pool
 
 
 @unittest.skipUnless(os.environ.get("WAITLIST_CONTACTS_POSTGRES_TESTS") == "1",

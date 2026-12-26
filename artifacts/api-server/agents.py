@@ -179,6 +179,7 @@ async def list_agents(
     pageSize: int = Query(default=10, ge=1, le=100),
     status: Status | None = None,
     search: str = Query(default="", max_length=200),
+    invitationExpired: bool | None = None,
 ):
     async with request.app.state.db_pool.acquire() as conn, conn.transaction():
         current, _ = await locked_session(conn, request)
@@ -186,6 +187,11 @@ async def list_agents(
             return unauthorized()
         rows = await conn.fetch(
             "SELECT * FROM agents WHERE ($1::varchar IS NULL OR status=$1) ORDER BY created_at,id", status)
+        expired_invitations = None
+        if invitationExpired is not None:
+            _, expired_invitations = await invitation_expiry_details(
+                conn, [row["id"] for row in rows])
+            rows = [row for row in rows if (row["id"] in expired_invitations) == invitationExpired]
     # Searchable fields are encrypted, so match after decrypting and before paging.
     term = search.strip().lower()
     if term:
@@ -198,8 +204,10 @@ async def list_agents(
         names = await actor_names(conn, shown)
         invited = await last_invited(conn, [row["id"] for row in shown])
         password_set = await first_password_set(conn, [row["id"] for row in shown])
-        invitation_expiries, expired_invitations = await invitation_expiry_details(
+        invitation_expiries, shown_expired = await invitation_expiry_details(
             conn, [row["id"] for row in shown])
+        if expired_invitations is None:
+            expired_invitations = shown_expired
     return {"items": [agent(row, names, invited, password_set, invitation_expiries, expired_invitations)
                       for row in shown],
             "total": total, "page": page, "pageSize": pageSize, "totalPages": pages}

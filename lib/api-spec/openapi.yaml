@@ -23,14 +23,15 @@ paths:
         - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
         - {in: query, name: status, schema: {type: string, enum: [Active, Inactive]}}
         - {in: query, name: search, schema: {type: string, maxLength: 200}}
+        - {in: query, name: invitationExpired, description: Filter by whether an unused invitation link has expired, schema: {type: boolean}}
       responses:
         "200":
-          description: Filtered agents in creation order, with page clamped to available pages
+          description: Agents filtered by status, invitation expiry and search in creation order, with page clamped to available pages
           content:
             application/json:
               schema: {$ref: "#/components/schemas/AgentPage"}
         "401": {description: No active superadmin session}
-        "422": {description: Invalid pagination or status}
+        "422": {description: "Invalid pagination, status or invitation-expiry filter"}
     post:
       operationId: createAgent
       tags: [auth]

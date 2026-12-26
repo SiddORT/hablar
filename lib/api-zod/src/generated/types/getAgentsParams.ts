@@ -23,4 +23,8 @@ status?: GetAgentsStatus;
  * @maxLength 200
  */
 search?: string;
+/**
+ * Filter by whether an unused invitation link has expired
+ */
+invitationExpired?: boolean;
 };

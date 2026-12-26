@@ -25,7 +25,8 @@ export const GetAgentsQueryParams = zod.object({
   "page": zod.coerce.number().int().min(1).max(getAgentsQueryPageMax).default(getAgentsQueryPageDefault),
   "pageSize": zod.coerce.number().int().min(1).max(getAgentsQueryPageSizeMax).default(getAgentsQueryPageSizeDefault),
   "status": zod.enum(['Active', 'Inactive']).optional(),
-  "search": zod.coerce.string().max(getAgentsQuerySearchMax).optional()
+  "search": zod.coerce.string().max(getAgentsQuerySearchMax).optional(),
+  "invitationExpired": zod.coerce.boolean().optional().describe('Filter by whether an unused invitation link has expired')
 })
 
 export const GetAgentsResponse = zod.object({

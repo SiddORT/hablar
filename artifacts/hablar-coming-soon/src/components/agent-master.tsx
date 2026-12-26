@@ -26,6 +26,7 @@ type Props = { onAuthLost: (message: string) => void; when: (value: string) => s
 
 export function AgentMaster({ onAuthLost, when }: Props) {
   const [filter, setFilter] = useState<Filter>('All');
+  const [invitationExpired, setInvitationExpired] = useState(false);
   const [search, setSearch] = useState('');
   const [draftSearch, setDraftSearch] = useState('');
   const [pageSize, setPageSize] = useState(10);
@@ -58,7 +59,12 @@ export function AgentMaster({ onAuthLost, when }: Props) {
   useEffect(() => {
     const ctrl = new AbortController();
     setState((s) => ({ kind: 'loading', prev: s.kind === 'ok' ? s.data : s.kind === 'loading' ? s.prev : undefined }));
-    getAgents({ page, pageSize, ...(filter !== 'All' ? { status: filter } : {}), ...(search ? { search } : {}) }, { ...READ, signal: ctrl.signal })
+    getAgents({
+      page, pageSize,
+      ...(filter !== 'All' ? { status: filter } : {}),
+      ...(invitationExpired ? { invitationExpired: true } : {}),
+      ...(search ? { search } : {}),
+    }, { ...READ, signal: ctrl.signal })
       .then((data) => {
         if (ctrl.signal.aborted) return;
         setState({ kind: 'ok', data });
@@ -71,7 +77,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
         setState({ kind: 'error', message: err instanceof TypeError ? 'The connection was interrupted.' : 'We could not load agents.' });
       });
     return () => ctrl.abort();
-  }, [page, pageSize, filter, search, tick]);
+  }, [page, pageSize, filter, invitationExpired, search, tick]);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
@@ -223,6 +229,12 @@ export function AgentMaster({ onAuthLost, when }: Props) {
               onClick={() => { setFilter(f); setPage(1); }} data-testid={`filter-${f.toLowerCase()}`}>{f}</button>
           ))}
         </div>
+        <div className="lm-seg" role="group" aria-label="Filter by invitation">
+          <button type="button" className={`lm-seg-btn${invitationExpired ? ' is-on' : ''}`}
+            aria-pressed={invitationExpired}
+            onClick={() => { setInvitationExpired((value) => !value); setPage(1); }}
+            data-testid="filter-invitation-expired">Needs new invitation</button>
+        </div>
         {data && <span className="aw-muted" data-testid="text-agent-total">{data.total} agent{data.total === 1 ? '' : 's'}</span>}
         <form className="im-search" role="search" aria-label="Search agents" onSubmit={(event) => {
           event.preventDefault();
@@ -263,7 +275,13 @@ export function AgentMaster({ onAuthLost, when }: Props) {
         {state.kind === 'ok' && items.length === 0 && (
           <div className="aw-state" data-testid="text-agents-empty">
             <Headphones size={28} aria-hidden="true" />
-            <p>{search ? 'No agents match your search.' : filter === 'All' ? 'No agents yet.' : `No ${filter.toLowerCase()} agents.`}</p>
+            <p>{invitationExpired && (search || filter !== 'All')
+              ? 'No agents match these filters.'
+              : invitationExpired
+                ? 'No agents need a new invitation.'
+              : search
+                ? 'No agents match your search.'
+                : filter === 'All' ? 'No agents yet.' : `No ${filter.toLowerCase()} agents.`}</p>
           </div>
         )}
         {(showSkeleton || items.length > 0) && (

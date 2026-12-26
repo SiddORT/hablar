@@ -3,7 +3,7 @@ import json
 import os
 import unittest
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -15,8 +15,8 @@ from pydantic import ValidationError
 os.environ.setdefault("SESSION_SECRET", "test-only-session-secret-32-bytes-long")
 
 import agents
-from auth_crypto import lookup
-from auth_store import insert_record
+from auth_crypto import decrypt, lookup
+from auth_store import insert_record, now, stamp, update_record
 import email_delivery
 from migrate import CONVERSIONS
 import pincodes
@@ -200,8 +200,8 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
         await self.admin.execute(f'DROP SCHEMA "{self.schema}" CASCADE')
         await self.admin.close()
 
-    async def listing(self, page=1, size=10, status=None, search=""):
-        return await agents.list_agents(self.request, page, size, status, search)
+    async def listing(self, page=1, size=10, status=None, search="", invitationExpired=None):
+        return await agents.list_agents(self.request, page, size, status, search, invitationExpired)
 
     def input(self, **changes):
         return agents.AgentInput(**details(**changes))
@@ -273,6 +273,30 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HTTPException) as missing:
             await agents.set_agent_status(uuid.uuid4(), self.request, agents.AgentStatusInput(status="Active"))
         self.assertEqual(missing.exception.status_code, 404)
+
+    async def test_expired_invitation_filter_composes_with_status_search_and_paging(self):
+        expired = await agents.create_agent(self.request, self.input(
+            name="Asha Rao", email="asha@example.com", mobile="+919876543210"))
+        current = await agents.create_agent(self.request, self.input(
+            name="Ravi", email="ravi@example.com", mobile="+919876543211"))
+        async with self.pool.acquire() as conn:
+            await agents.create_invitation(conn, uuid.UUID(expired["id"]))
+            row = await conn.fetchrow("SELECT * FROM agent_invitations WHERE id=$1", uuid.UUID(expired["id"]))
+            content = decrypt("agent_invitations", row)
+            await update_record(conn, "agent_invitations", uuid.UUID(expired["id"]),
+                                {**content, "expiresAt": stamp(now() - timedelta(seconds=1))})
+            await agents.create_invitation(conn, uuid.UUID(current["id"]))
+
+        found = await self.listing(invitationExpired=True)
+        self.assertEqual((found["total"], found["items"][0]["id"],
+                          found["items"][0]["invitationExpired"]), (1, expired["id"], True))
+        combined = await self.listing(status="Active", search="ASHA", invitationExpired=True)
+        self.assertEqual((combined["total"], combined["items"][0]["id"]), (1, expired["id"]))
+        unmatched = await self.listing(status="Inactive", search="ASHA", invitationExpired=True)
+        self.assertEqual(unmatched["total"], 0)
+        fresh_only = await self.listing(invitationExpired=False)
+        self.assertEqual((fresh_only["total"], fresh_only["items"][0]["id"],
+                          fresh_only["items"][0]["invitationExpired"]), (1, current["id"], False))
 
     async def test_created_and_updated_details(self):
         response = await self.register()

@@ -354,6 +354,27 @@ paths:
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
         "422": {description: Invalid setting}
+  /auth/waitlist/view:
+    post:
+      operationId: viewWaitlistContacts
+      tags: [auth]
+      summary: View waitlist contacts, newest first; every successful call is audited
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/WaitlistViewInput"}
+      responses:
+        "200":
+          description: One page of contacts, with page clamped to available pages
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/WaitlistContactPage"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "422": {description: Invalid pagination}
   /auth/logs:
     get:
       operationId: getAdminLogs
@@ -630,6 +651,31 @@ components:
         items:
           type: array
           items: {$ref: "#/components/schemas/Language"}
+        total: {type: integer}
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalPages: {type: integer}
+    WaitlistViewInput:
+      type: object
+      additionalProperties: false
+      properties:
+        page: {type: integer, minimum: 1, maximum: 1000000, default: 1}
+        pageSize: {type: integer, minimum: 1, maximum: 100, default: 10}
+    WaitlistContact:
+      type: object
+      required: [id, email, phone, signedUpAt]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: [string, "null"]}
+        phone: {type: [string, "null"]}
+        signedUpAt: {type: string, format: date-time}
+    WaitlistContactPage:
+      type: object
+      required: [items, total, page, pageSize, totalPages]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/WaitlistContact"}
         total: {type: integer}
         page: {type: integer}
         pageSize: {type: integer}

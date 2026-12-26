@@ -546,6 +546,40 @@ export const UpdateSystemSettingsResponse = zod.object({
 
 
 /**
+ * @summary View waitlist contacts, newest first; every successful call is audited
+ */
+export const ViewWaitlistContactsHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const viewWaitlistContactsBodyPageDefault = 1;
+export const viewWaitlistContactsBodyPageMax = 1000000;
+
+export const viewWaitlistContactsBodyPageSizeDefault = 10;
+export const viewWaitlistContactsBodyPageSizeMax = 100;
+
+
+
+export const ViewWaitlistContactsBody = zod.object({
+  "page": zod.number().int().min(1).max(viewWaitlistContactsBodyPageMax).default(viewWaitlistContactsBodyPageDefault),
+  "pageSize": zod.number().int().min(1).max(viewWaitlistContactsBodyPageSizeMax).default(viewWaitlistContactsBodyPageSizeDefault)
+})
+
+export const ViewWaitlistContactsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "email": zod.string().nullable(),
+  "phone": zod.string().nullable(),
+  "signedUpAt": zod.coerce.date()
+})),
+  "total": zod.number().int(),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+/**
  * @summary Read superadmin session history and authentication audit events
  */
 export const getAdminLogsQueryLimitDefault = 25;

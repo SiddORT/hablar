@@ -214,6 +214,36 @@ export interface LanguagePage {
   totalPages: number;
 }
 
+export interface WaitlistViewInput {
+  /**
+     * @minimum 1
+     * @maximum 1000000
+     */
+  page?: number;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  pageSize?: number;
+}
+
+export interface WaitlistContact {
+  id: string;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  phone: string | null;
+  signedUpAt: string;
+}
+
+export interface WaitlistContactPage {
+  items: WaitlistContact[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 export type SystemSettingsInputDateFormat = typeof SystemSettingsInputDateFormat[keyof typeof SystemSettingsInputDateFormat];
 
 

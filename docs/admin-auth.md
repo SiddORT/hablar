@@ -142,6 +142,17 @@ Focused disposable-schema checks:
 They exercise real PostgreSQL constraints and the ASGI endpoints, without
 reading or changing the application's catalog or waitlist records.
 
+## Waitlist contacts
+
+`/admin/waitlist` shows signups (email, phone, signup date), newest first, to
+the superadmin only. It reads `POST /api/auth/waitlist/view`, which requires an
+active session plus the same Origin and intent checks as other writes. Each
+successful call, including every page change and refresh, appends a
+`contacts_viewed` audit event (no contact details) in the same transaction, so
+contacts are not returned if the event cannot be saved. The events appear under
+the viewing session in Activity Logs. There is no edit, delete or export. No
+migration is needed.
+
 ## Crawler handling
 
 All three route roots and descendants receive initial noindex metadata in Vite

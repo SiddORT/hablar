@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { getAdminLogs, getSystemSettings, type AdminLog } from '@workspace/api-client-react';
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Database, Filter, Headphones, History, Languages, ListTree, LogOut, Menu, RefreshCw, Search, Settings, UserRound, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Contact, Database, Filter, Headphones, History, Languages, ListTree, LogOut, Menu, RefreshCw, Search, Settings, UserRound, X } from 'lucide-react';
 import { LanguageMaster } from '@/components/language-master';
 import { IssueMaster } from '@/components/issue-master';
 import { AgentMaster } from '@/components/agent-master';
+import { WaitlistContacts } from '@/components/waitlist-contacts';
 import { BrandLogo } from '@/components/brand-logo';
 import { TablePager } from '@/components/table-pager';
 import { SettingsPage } from '@/components/settings-page';
@@ -16,7 +17,7 @@ import './panel-theme.css';
 const REASONS: Record<string, string> = {
   logout: 'Signed out', idle_timeout: 'Timed out', absolute_expiry: 'Session limit reached', revocation: 'Ended by system',
 };
-const EVENTS: Record<string, string> = { login: 'Signed in', logout: 'Signed out' };
+const EVENTS: Record<string, string> = { login: 'Signed in', logout: 'Signed out', contacts_viewed: 'Viewed waitlist contacts' };
 
 function label(value: string, known: Record<string, string>) {
   return known[value] ?? value.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
@@ -252,7 +253,7 @@ function ActivityLogs({ onAuthLost, when }: Pick<Props, 'onAuthLost'> & { when: 
         <div>
           <span className="section-kicker">Authentication history</span>
           <h1 id="aw-logs-heading" ref={headingRef} tabIndex={-1}>Activity Logs</h1>
-          <p className="aw-muted">Superadmin sign-in history.</p>
+          <p className="aw-muted">Superadmin sign-in and waitlist viewing history.</p>
         </div>
         <div className="aw-logs-actions">
           <button type="button" className="aw-btn aw-filter-toggle" onClick={() => setFiltersOpen((open) => !open)}
@@ -414,6 +415,13 @@ function Sidebar({ open, onClose, path, collapsed, onCollapse }: { open: boolean
             </Link>
           </li>
           <li>
+            <Link href="/admin/waitlist" onClick={onClose}
+              className={`aw-side-item${path === '/admin/waitlist' ? ' is-active' : ''}`}
+              aria-current={path === '/admin/waitlist' ? 'page' : undefined} title="Waitlist" data-testid="link-nav-waitlist">
+              <Contact size={17} aria-hidden="true" /> <span className="aw-side-text">Waitlist</span>
+            </Link>
+          </li>
+          <li>
             <Link href="/admin/activity-logs" onClick={onClose}
               className={`aw-side-item${path === '/admin/activity-logs' ? ' is-active' : ''}`}
               aria-current={path === '/admin/activity-logs' ? 'page' : undefined} title="Activity Logs" data-testid="link-nav-activity-logs">
@@ -434,6 +442,7 @@ export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
   const isIssues = path === '/admin/masters/issues';
   const isSettings = path === '/admin/settings';
   const isAgents = path === '/admin/agents';
+  const isWaitlist = path === '/admin/waitlist';
   const [display, setDisplay] = useState<DisplaySettings>(DEFAULT_DISPLAY);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -474,12 +483,13 @@ export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
       <div className={`aw-body${collapsed ? ' aw-body--collapsed' : ''}`}>
         <Sidebar open={sideOpen} onClose={() => setSideOpen(false)} path={path}
           collapsed={collapsed} onCollapse={() => setCollapsed((v) => !v)} />
-        <main className={`aw-main${isLogs || isLanguages || isIssues || isSettings || isAgents ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
+        <main className={`aw-main${isLogs || isLanguages || isIssues || isSettings || isAgents || isWaitlist ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
           {isLogs ? <ActivityLogs onAuthLost={onAuthLost} when={when} />
             : isSettings ? <SettingsPage onAuthLost={onAuthLost} onSaved={setDisplay} />
             : isLanguages ? <LanguageMaster onAuthLost={onAuthLost} when={when} />
             : isIssues ? <IssueMaster onAuthLost={onAuthLost} when={when} />
             : isAgents ? <AgentMaster onAuthLost={onAuthLost} when={when} />
+            : isWaitlist ? <WaitlistContacts onAuthLost={onAuthLost} when={when} />
             : <h1 className="visually-hidden" id="admin-heading">HABLAR admin</h1>}
         </main>
       </div>

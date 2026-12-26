@@ -39,6 +39,7 @@ const privacySections: LegalSection[] = [
     body: <>
       <p>The API encrypts email and phone fields with AES-GCM before writing them to PostgreSQL. It separately creates keyed HMAC-SHA256 lookup digests for duplicate detection. The database stores ciphertext rather than readable contact fields. Encryption and lookup keys are derived from a server-side secret, not stored as contact fields. Digests and encrypted records are still personal data, not anonymous data.</p>
       <p>The sign-up API returns a confirmation message, not stored contact details, and validation errors do not echo submitted values. Encryption reduces exposure but does not guarantee absolute security: someone with the necessary keys and access can decrypt contact data. The owner must verify operational access controls, backups, incident handling and any legally required breach notifications. This notice is not a security certification.</p>
+      <p>An authorised HABLAR administrator can view waitlist email addresses, phone numbers and signup dates in a password-protected admin area. Each time contacts are displayed there, the application records in its activity log which administrator account viewed them and when, with that session’s IP address and browser information. The contact details themselves are not copied into the log.</p>
     </>,
   },
   {

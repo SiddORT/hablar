@@ -45,8 +45,10 @@ import type {
   PincodePlace,
   SystemSettings,
   SystemSettingsInput,
+  WaitlistContactPage,
   WaitlistSignupInput,
-  WaitlistSignupResponse
+  WaitlistSignupResponse,
+  WaitlistViewInput
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -1518,6 +1520,94 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateSystemSettingsMutationOptions(options));
+    }
+
+export const getViewWaitlistContactsUrl = () => {
+
+
+
+
+  return `/api/auth/waitlist/view`
+}
+
+/**
+ * @summary View waitlist contacts, newest first; every successful call is audited
+ */
+export const viewWaitlistContacts = async (waitlistViewInput: WaitlistViewInput, options?: Parameters<typeof customFetch>[1]): Promise<WaitlistContactPage> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<WaitlistContactPage>(getViewWaitlistContactsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(waitlistViewInput)
+  }
+);}
+
+
+
+
+
+export const getViewWaitlistContactsMutationKey = () => ['viewWaitlistContacts'] as const;
+
+export const getViewWaitlistContactsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof viewWaitlistContacts>>, TError,ViewWaitlistContactsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof viewWaitlistContacts>>, TError,ViewWaitlistContactsMutationVariables, TContext> => {
+
+const mutationKey = getViewWaitlistContactsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof viewWaitlistContacts>>, ViewWaitlistContactsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  viewWaitlistContacts(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ViewWaitlistContactsMutationResult = NonNullable<Awaited<ReturnType<typeof viewWaitlistContacts>>>
+    export type ViewWaitlistContactsMutationBody = BodyType<WaitlistViewInput>
+    export type ViewWaitlistContactsMutationError = ErrorType<void>
+    export type ViewWaitlistContactsMutationVariables = {data: BodyType<WaitlistViewInput>}
+
+    /**
+ * @summary View waitlist contacts, newest first; every successful call is audited
+ */
+export const useViewWaitlistContacts = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof viewWaitlistContacts>>, TError,ViewWaitlistContactsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof viewWaitlistContacts>>,
+        TError,
+        ViewWaitlistContactsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getViewWaitlistContactsMutationOptions(options));
     }
 
 export const getGetAdminLogsUrl = (params?: GetAdminLogsParams,) => {

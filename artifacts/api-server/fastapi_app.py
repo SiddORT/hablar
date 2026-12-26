@@ -8,6 +8,7 @@ import os
 import re
 import secrets
 import smtplib
+import uuid
 from contextlib import suppress
 from contextlib import asynccontextmanager
 from functools import lru_cache
@@ -25,13 +26,14 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_v
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
-from admin_auth import router as auth_router
+from admin_auth import (client_details, locked_session, require_intent,
+                        router as auth_router, unauthorized)
 from agents import public_router as agent_public_router, router as agents_router
 from languages import router as languages_router
 from issues import router as issues_router
 from system_settings import router as settings_router
 from display_settings import load_display_settings
-from auth_store import provision, reconcile, reconciliation_loop
+from auth_store import audit, now, provision, reconcile, reconciliation_loop, stamp
 
 from email_delivery import (
     admin_notification_message,
@@ -278,6 +280,13 @@ class LaunchUpdateApproval(BaseModel):
     approval: str = Field(max_length=80)
 
 
+class WaitlistViewInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    page: int = Field(default=1, ge=1, le=1_000_000)
+    pageSize: int = Field(default=10, ge=1, le=100)
+
+
 def _require_launch_operator(request: Request) -> None:
     expected_token = os.environ.get("LAUNCH_UPDATE_ADMIN_TOKEN", "")
     if len(expected_token.encode("utf-8")) < 32:
@@ -394,6 +403,8 @@ async def validation_error_handler(
                  if _request.url.path.startswith("/api/auth/issues")
                  else "Enter a language name of 1–100 characters and a valid status, page, and page size."
                  if _request.url.path.startswith("/api/auth/languages")
+                 else "Choose a valid page and page size."
+                 if _request.url.path.startswith("/api/auth/waitlist")
                  else "Check your email and password." if _request.url.path.startswith("/api/auth/")
                  else "Check your contact details and required consent."},
     )
@@ -578,6 +589,57 @@ async def send_launch_update(
         "accepted_by_smtp": accepted,
         "failed": failed,
         "uncertain": 0,
+    }
+
+
+@app.post("/api/auth/waitlist/view")
+async def view_waitlist_contacts(request: Request, payload: WaitlistViewInput):
+    """Superadmin only. A POST with intent, because every viewing is audited."""
+    require_intent(request)
+    # One transaction: if the audit entry cannot be saved, no contacts are returned.
+    async with request.app.state.db_pool.acquire() as connection, connection.transaction():
+        session, _ = await locked_session(connection, request)
+        if not session:
+            return unauthorized()
+        total = await connection.fetchval("SELECT COUNT(*) FROM waitlist_signups")
+        total_pages = max(1, (total + payload.pageSize - 1) // payload.pageSize)
+        page = min(payload.page, total_pages)
+        rows = await connection.fetch(
+            """
+            SELECT id, email_ciphertext, phone_ciphertext, created_at
+            FROM waitlist_signups
+            ORDER BY created_at DESC, id DESC
+            LIMIT $1 OFFSET $2
+            """,
+            payload.pageSize,
+            (page - 1) * payload.pageSize,
+        )
+        items = [
+            {
+                "id": str(row["id"]),
+                **{
+                    field: _decrypt_contact(bytes(row[f"{field}_ciphertext"]), field)
+                    if row[f"{field}_ciphertext"] is not None else None
+                    for field in ("email", "phone")
+                },
+                "signedUpAt": row["created_at"].isoformat(),
+            }
+            for row in rows
+        ]
+        # The log records who and when, never the contact details themselves.
+        await audit(
+            connection,
+            uuid.uuid4(),
+            session["user_id"],
+            session["id"],
+            {"event": "contacts_viewed", "timestamp": stamp(now()), **client_details(request)},
+        )
+    return {
+        "items": items,
+        "total": total,
+        "page": page,
+        "pageSize": payload.pageSize,
+        "totalPages": total_pages,
     }
 
 

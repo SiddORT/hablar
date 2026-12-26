@@ -116,6 +116,10 @@
 .aw-table th:last-child, .aw-table td:last-child { position: sticky; right: 0; background: var(--theme-surface); box-shadow: -4px 0 8px #00000006; z-index: 1; }
 .aw-table th:last-child { background: var(--theme-surface-warm); z-index: 2; }
 .aw-table tbody tr:last-child td { border-bottom: 0; }
+/* Contacts have no action column, so nothing is pinned to the right edge. */
+.aw-table.aw-contacts { min-width: 620px; }
+.aw-table.aw-contacts th:last-child, .aw-table.aw-contacts td:last-child { position: static; box-shadow: none; }
+.aw-table.aw-contacts th { position: sticky; top: 0; }
 .aw-table tbody tr:hover td { background: color-mix(in srgb, var(--theme-surface-soft) 60%, transparent); }
 .aw-user { display: block; font-weight: 700; overflow-wrap: anywhere; }
 .aw-sub { display: block; color: var(--theme-muted); overflow-wrap: anywhere; }

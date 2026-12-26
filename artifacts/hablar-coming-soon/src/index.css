@@ -60,6 +60,42 @@
   --font-sans: var(--app-font-sans);
 }
 
+/* Logo hue order for headings, deepened so each colour stays legible. */
+:root {
+  --logo-rainbow: linear-gradient(90deg, #bc175b, #b9430b 17%, #836300 33%, #137744 50%, #007483 67%, #245bc1 83%, #7834ac);
+  /* The same order, darker, for small titles on tinted surfaces. */
+  --logo-rainbow-deep: linear-gradient(90deg, #9c104b, #973507 17%, #6b5000 33%, #0d5c32 50%, #005d68 67%, #1d4ba0 83%, #642a90);
+}
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .rainbow-text,
+  .listening-moment__rainbow,
+  .feelings-heading__rainbow {
+    background-image: var(--heading-rainbow, var(--logo-rainbow));
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+  }
+}
+/* Inline, so layout is unchanged and every wrapped line gets the whole rainbow.
+   The small padding stops tight letter spacing from clipping the last letter. */
+.rainbow-text { padding-inline: .1em; margin-inline: -.1em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+/* Small titles on tinted cards: the flip-card label, signup thank-you and audit events. */
+.pm-kicker, .form-status-copy strong, .aw-event-top strong { --heading-rainbow: var(--logo-rainbow-deep); }
+.rainbow-text__emoji { color: var(--theme-text, #454545); -webkit-text-fill-color: currentColor; }
+@media (forced-colors: active) {
+  .rainbow-text,
+  .listening-moment__rainbow,
+  .feelings-heading__rainbow {
+    background-image: none;
+    color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+  /* Small titles on tinted cards: the flip-card label, signup thank-you and audit events. */
+.pm-kicker, .form-status-copy strong, .aw-event-top strong { --heading-rainbow: var(--logo-rainbow-deep); }
+.rainbow-text__emoji { color: CanvasText; }
+}
+
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 html, body, #root { height: 100%; }
@@ -390,7 +426,6 @@ a { color: inherit; }
   margin: 27px 0 23px;
   max-width: 640px;
 }
-.hero h1 span { color: #e7337d; }
 .hero-lede { max-width: 500px; font-size: 19px; line-height: 1.65; color: #65605e; margin: 0 0 18px; }
 .hero-details { max-width: 540px; }
 .hero .hero-details .hero-commitment-highlight { color: #e7337d; font-weight: 700; }
@@ -662,7 +697,7 @@ a { color: inherit; }
 }
 .form-status-copy { display: grid; gap: 5px; min-width: 0; }
 .form-status-copy strong { font-size: 15px; font-weight: 700; }
-.form-status-copy span { font-size: 14px; }
+.form-status-copy > span { font-size: 14px; }
 .form-status--error {
   padding: 12px 14px;
   border: 1px solid #f0c4bc;
@@ -888,7 +923,6 @@ html[data-theme="yellow-orange"] {
 [data-theme] .legal-content p,
 [data-theme] .legal-content li { color: var(--theme-muted); }
 [data-theme] .site-shell .section-kicker,
-[data-theme] .site-shell .hero h1 span,
 [data-theme] .site-shell .hr-intro h2 span,
 [data-theme] .legal-content a,
 [data-theme] .legal-back { color: var(--theme-accent); }
@@ -1056,7 +1090,6 @@ html[data-theme="yellow-orange"] {
 .site-shell.spectrum-active .hero {
   background: color-mix(in srgb, var(--theme-surface-warm) 88%, var(--spectrum-tint));
 }
-.site-shell.spectrum-active .hero h1 span,
 .site-shell.spectrum-active .section-kicker,
 .site-shell.spectrum-active .ha-eyebrow,
 .site-shell.spectrum-active .ha-emphasis {
@@ -1132,7 +1165,6 @@ html[data-theme="yellow-orange"] {
 .portal-main:focus { outline: none; }
 .portal-intro { text-align: center; max-width: 720px; margin-bottom: 20px; }
 .portal-intro h1, .admin-card h1 { font: 700 clamp(34px, 5vw, 54px)/1.08 'Montserrat', sans-serif; letter-spacing: -.05em; margin: 14px 0 12px; color: var(--theme-text); }
-.portal-intro h1 span { color: var(--theme-accent); }
 .portal-intro p, .admin-lede { color: var(--theme-muted); font-size: 17px; line-height: 1.65; margin: 0; }
 .portal-grid { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 18px; }
 .portal-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 22px 24px; border-radius: 28px; background: var(--theme-surface); border: 1px solid var(--theme-border); box-shadow: 0 12px 32px color-mix(in srgb, var(--theme-text) 7%, transparent); }

@@ -13,6 +13,7 @@ import {
 } from '@workspace/api-client-react';
 import { ThemedSelect } from '@/components/themed-select';
 import { notify } from '@/hooks/use-toast';
+import { Rainbow } from '@/components/rainbow-text';
 
 type Props = { onAuthLost: (message: string) => void };
 type Channel = 'email' | 'sms';
@@ -113,7 +114,7 @@ function ConfigurationDialog({ channel, editing, saving, onSubmit, onClose, onCl
           onCloseAutoFocus={(e) => { e.preventDefault(); onCloseFocus(); }}>
           <header className="cm-dialog-head">
             <span className="section-kicker">{LABELS[channel]}</span>
-            <DialogPrimitive.Title className="lm-dialog-title">{editing ? 'View / edit configuration' : 'Add configuration'}</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="lm-dialog-title"><Rainbow>{editing ? 'View / edit configuration' : 'Add configuration'}</Rainbow></DialogPrimitive.Title>
           </header>
           <DialogPrimitive.Description className="aw-muted lm-dialog-text">
             Encrypted settings. Saving does not connect or send.
@@ -227,7 +228,7 @@ function Cards({ channel, items, disabled, onEdit, onDefault, onDelete }: {
               <span className="cm-badge">{channel === 'email' ? 'SMTP' : 'SMS'}</span>
               <span className="cm-badge">Encrypted storage</span>
             </div>
-            <h3>{item.name}</h3>
+            <h3><Rainbow>{item.name}</Rainbow></h3>
             <dl>
               {item.details.map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}
             </dl>
@@ -340,7 +341,7 @@ export function CommunicationSettings({ channel, onAuthLost }: Props & { channel
     <>
       <header className="aw-settings-content-head cm-head">
         <div>
-          <h2 id="aw-settings-content-heading">Communication</h2>
+          <h2 id="aw-settings-content-heading"><Rainbow>Communication</Rainbow></h2>
           <p className="aw-muted">Encrypted sender configurations for Email and SMS.</p>
         </div>
         <div className="cm-head-actions">
@@ -406,7 +407,7 @@ export function CommunicationSettings({ channel, onAuthLost }: Props & { channel
               });
             }}
             onEscapeKeyDown={(e) => { if (deleteBusy) e.preventDefault(); }}>
-            <AlertPrimitive.Title className="lm-dialog-title">Delete this configuration?</AlertPrimitive.Title>
+            <AlertPrimitive.Title className="lm-dialog-title"><Rainbow>Delete this configuration?</Rainbow></AlertPrimitive.Title>
             <AlertPrimitive.Description className="aw-muted lm-dialog-text">
               {deleteTarget?.name} and its saved credentials will be permanently removed. The default configuration cannot be deleted.
             </AlertPrimitive.Description>

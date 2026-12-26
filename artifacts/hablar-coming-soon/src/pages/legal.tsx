@@ -3,6 +3,7 @@ import { Link } from 'wouter';
 import { ArrowLeft } from 'lucide-react';
 import { ThemeSelector } from '@/components/theme-selector';
 import { BrandLogo } from '@/components/brand-logo';
+import { Rainbow } from '@/components/rainbow-text';
 
 type LegalSection = { id: string; title: string; body: ReactNode };
 
@@ -140,15 +141,15 @@ export default function LegalPage({ footer }: { footer: ReactNode }) {
         <Link className="legal-back legal-back-top" href="/"><ArrowLeft size={16} aria-hidden="true" /> Back to HABLAR</Link>
         <article>
           <span className="section-kicker">HABLAR / Pre-launch website</span>
-          <h1 id="legal-title">{title}</h1>
+          <h1 id="legal-title"><Rainbow>{title}</Rainbow></h1>
           <p className="legal-date">Content reviewed: <time dateTime="2026-12-26">26 December 2026</time></p>
           <nav className="legal-toc" aria-label={`${title} contents`}>
-            <h2>On this page</h2>
+            <h2><Rainbow>On this page</Rainbow></h2>
             <ol>{sections.map((section) => <li key={section.id}><a href={`#${section.id}`}>{section.title.replace(/^\d+\. /, '')}</a></li>)}</ol>
           </nav>
           {sections.map((section) => (
             <section id={section.id} tabIndex={-1} aria-labelledby={`${section.id}-heading`} key={section.id}>
-              <h2 id={`${section.id}-heading`}>{section.title}</h2>
+              <h2 id={`${section.id}-heading`}><Rainbow>{section.title}</Rainbow></h2>
               {section.body}
             </section>
           ))}

@@ -7,6 +7,7 @@ import { AdminWorkspace } from '@/components/admin-workspace';
 import { PortalShell } from '@/components/portal-shell';
 import { BrandLogo } from '@/components/brand-logo';
 import { dismissAll, notify } from '@/hooks/use-toast';
+import { Rainbow } from '@/components/rainbow-text';
 
 const WRITE_OPTIONS = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' as const };
 const READ_OPTIONS = { credentials: 'same-origin' as const };
@@ -216,7 +217,7 @@ export default function AdminPage() {
         {phase === 'signed-out' && (
           <>
             <span className="section-kicker">Admin</span>
-            <h1 id="admin-heading">Welcome back</h1>
+            <h1 id="admin-heading"><Rainbow>Welcome back</Rainbow></h1>
             <p className="admin-lede">Sign in to look after the HABLAR space.</p>
             <form className="admin-form" onSubmit={submit} noValidate>
               <label className="form-label" htmlFor="admin-email">Email address <span aria-hidden="true">*</span></label>

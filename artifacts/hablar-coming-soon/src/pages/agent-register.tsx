@@ -6,6 +6,7 @@ import { AgentForm } from '@/components/agent-form';
 import { BrandLogo } from '@/components/brand-logo';
 import { PortalShell } from '@/components/portal-shell';
 import listeningArt from '@/assets/agent-register-listening.webp';
+import { Rainbow } from '@/components/rainbow-text';
 
 export default function AgentRegisterPage() {
   const [confirmation, setConfirmation] = useState<string | null>(null);
@@ -44,10 +45,10 @@ export default function AgentRegisterPage() {
           <div className="register-intro">
             <span className="section-kicker">Agent portal</span>
             {confirmation ? (
-              <h1 id="agent-register-heading" ref={heading} tabIndex={-1}>Registration received</h1>
+              <h1 id="agent-register-heading" ref={heading} tabIndex={-1}><Rainbow>Registration received</Rainbow></h1>
             ) : (
               <>
-                <h1 id="agent-register-heading">Register as an agent</h1>
+                <h1 id="agent-register-heading"><Rainbow>Register as an agent</Rainbow></h1>
                 <p>Tell us about yourself. Every field is needed unless marked optional.</p>
               </>
             )}

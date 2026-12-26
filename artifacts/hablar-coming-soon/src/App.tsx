@@ -19,6 +19,7 @@ import { usePageSeo } from '@/lib/use-page-seo';
 import { ListeningMoment, OurServices, AboutHablar, PurposeMission } from '@/components/landing-story';
 import { ThemeProvider, ThemeSelector } from '@/components/theme-selector';
 import { BrandLogo } from '@/components/brand-logo';
+import { Rainbow } from '@/components/rainbow-text';
 
 const queryClient = new QueryClient();
 gsap.registerPlugin(ScrollTrigger);
@@ -275,7 +276,7 @@ function Signup() {
     <section className="signup-section" id="launch-note">
       <div className="signup-panel scroll-reveal">
         <div>
-          <h2>Hablar is a safe space for you</h2>
+          <h2><Rainbow>Hablar is a safe space for you</Rainbow></h2>
           <p>A reminder that you're never truly alone !</p>
         </div>
         <form className="form-wrap" onSubmit={submitSignup} noValidate>
@@ -312,7 +313,7 @@ function Signup() {
             <div className="form-status form-status--success" role="status" aria-live="polite" aria-atomic="true">
               <span className="form-status-icon" aria-hidden="true"><Check size={17} /></span>
               <span className="form-status-copy">
-                <strong>{feedback.message.split('\n\n', 2)[0]}</strong>
+                <strong><Rainbow>{feedback.message.split('\n\n', 2)[0]}</Rainbow></strong>
                 <span>{feedback.message.split('\n\n', 2)[1]}</span>
               </span>
             </div>
@@ -353,7 +354,7 @@ function Home() {
             <div className="hero-intro hero-reveal">
               <span className="launch-status">Coming soon</span>
             </div>
-            <h1 className="hero-reveal">Your safe space <span>to express</span></h1>
+            <h1 className="hero-reveal"><Rainbow>Your safe space <span>to express</span></Rainbow></h1>
             <p className="hero-lede hero-reveal">Because every story deserves a space, every person deserves to be heard, and sometimes, one heartfelt conversation can make a difference.</p>
             <div className="hero-details hero-reveal">
               <p className="hero-commitment-highlight hero-first-interaction">Your first interaction is on us.</p>

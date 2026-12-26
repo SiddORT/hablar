@@ -13,6 +13,7 @@ import { DialogHeading } from '@/components/admin-dialogs';
 import { TemplatePreviewDrawer, type TemplateDraft as Draft, type TemplatePreviewState } from '@/components/template-preview-drawer';
 import { ThemedSelect } from '@/components/themed-select';
 import { notify } from '@/hooks/use-toast';
+import { Rainbow } from '@/components/rainbow-text';
 
 type Props = { onAuthLost: (message: string) => void };
 
@@ -176,7 +177,7 @@ function TemplateEditor({ event, channel, onAuthLost, onChanged, onDirty }: Edit
   return (
     <div className="aw-template-editor" data-testid="panel-template-editor">
       <div className="aw-settings aw-template-card">
-        <h2 ref={heading} tabIndex={-1}>{data.name} · {CHANNEL_NAMES[channel]}</h2>
+        <h2 ref={heading} tabIndex={-1}><Rainbow>{data.name} · {CHANNEL_NAMES[channel]}</Rainbow></h2>
         <p className="aw-muted">Sent to: {data.recipient}</p>
         <div className="aw-template-toggle">
           <button type="button" role="switch" aria-checked={data.active} className="aw-switch" disabled={!!busy}
@@ -214,7 +215,7 @@ function TemplateEditor({ event, channel, onAuthLost, onChanged, onDirty }: Edit
             {!email && <span id="template-count" className="aw-muted" data-testid="text-template-count">{draft.text.length} of 1000 characters as written</span>}
           </div>
           <div className="aw-template-placeholders">
-            <strong>Placeholders you can use</strong>
+            <strong><Rainbow>Placeholders you can use</Rainbow></strong>
             <ul>
               {data.placeholders.map((p) => <li key={p.name}><code>{`{{${p.name}}}`}</code> {p.description}</li>)}
             </ul>
@@ -231,9 +232,9 @@ function TemplateEditor({ event, channel, onAuthLost, onChanged, onDirty }: Edit
 
       {!email && preview && (
         <section className="aw-settings aw-template-card" aria-labelledby="template-preview-heading" data-testid="panel-template-preview">
-          <h3 id="template-preview-heading">Preview with sample data</h3>
+          <h3 id="template-preview-heading"><Rainbow>Preview with sample data</Rainbow></h3>
           {!same(preview.from, draft) && <p className="aw-settings-note" role="status">Edited since this preview. Select Preview again.</p>}
-          <h4>Message</h4>
+          <h4><Rainbow>Message</Rainbow></h4>
           <pre className="aw-template-text" tabIndex={0}>{preview.result.text}</pre>
           <p className="aw-muted" data-testid="text-preview-count">{preview.result.characters} characters</p>
         </section>
@@ -253,7 +254,7 @@ function TemplateEditor({ event, channel, onAuthLost, onChanged, onDirty }: Edit
 
       {email && (
         <form className="aw-settings aw-template-card" onSubmit={sendTest} aria-labelledby="template-test-heading">
-          <h3 id="template-test-heading">Send a test email</h3>
+          <h3 id="template-test-heading"><Rainbow>Send a test email</Rainbow></h3>
           <div className="aw-settings-field">
             <label htmlFor="template-test-recipient">Send to</label>
             <input id="template-test-recipient" type="email" className="lm-input" value={recipient} required maxLength={254} autoComplete="email"
@@ -422,7 +423,7 @@ export function TemplatesPage({ onAuthLost }: Props) {
     return (
       <li key={key} className="aw-template-item" data-testid={`card-template-${testId}`}>
         <div className="aw-template-item-head">
-          <h3 id={id}>{item.name}</h3>
+          <h3 id={id}><Rainbow>{item.name}</Rainbow></h3>
           <button type="button" role="switch" aria-checked={item.active} className="aw-switch" aria-describedby={id}
             aria-disabled={refreshing || toggling.includes(key)} onClick={() => void toggle(item)} data-testid={`switch-template-${testId}`}>
             <span className="aw-switch-track" aria-hidden="true" /> {item.active ? 'Active' : 'Inactive'}

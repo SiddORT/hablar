@@ -9,6 +9,7 @@ import { AgentForm, formatMobile } from '@/components/agent-form';
 import { DialogHeading } from '@/components/admin-dialogs';
 import { TablePager } from '@/components/table-pager';
 import { AuditCell } from '@/components/audit-cell';
+import { Rainbow } from '@/components/rainbow-text';
 
 type Filter = 'All' | 'Active' | 'Inactive';
 const WRITE = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' as const };
@@ -189,7 +190,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
       <div className="aw-logs-head">
         <div>
           <span className="section-kicker">Listeners</span>
-          <h1 id="ag-heading" tabIndex={-1}>Agents</h1>
+          <h1 id="ag-heading" tabIndex={-1}><Rainbow>Agents</Rainbow></h1>
           <p className="aw-muted">Self-registered agents start Inactive. Agents you add start Active.</p>
         </div>
         <div className="aw-logs-actions">

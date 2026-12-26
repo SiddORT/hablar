@@ -9,6 +9,7 @@ import { TablePager } from '@/components/table-pager';
 import { AuditCell } from '@/components/audit-cell';
 import { DialogHeading, StatusDialog, useReturnFocus } from '@/components/admin-dialogs';
 import { notify } from '@/hooks/use-toast';
+import { Rainbow } from '@/components/rainbow-text';
 
 type Filter = 'All' | 'Active' | 'Inactive';
 const WRITE = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' as const };
@@ -195,7 +196,7 @@ export function IssueMaster({ onAuthLost, when }: Props) {
       <div className="aw-logs-head">
         <div>
           <span className="section-kicker">Masters</span>
-          <h1 id="im-heading" ref={headingRef} tabIndex={-1}>Issue Master</h1>
+          <h1 id="im-heading" ref={headingRef} tabIndex={-1}><Rainbow>Issue Master</Rainbow></h1>
           <p className="aw-muted">Issues people can bring to a listener. New entries start Active.</p>
         </div>
         <div className="aw-logs-actions">

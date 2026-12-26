@@ -6,6 +6,7 @@ import { CommunicationSettings } from '@/components/communication-settings';
 import { TemplatesPage } from '@/components/templates-page';
 import { notify } from '@/hooks/use-toast';
 import { formatDateTime, type DisplaySettings } from '@/lib/display-settings';
+import { Rainbow } from '@/components/rainbow-text';
 
 const DATE_FORMATS: DisplaySettings['dateFormat'][] = ['DD MMM YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'MMM DD, YYYY'];
 const TIME_FORMATS: { value: DisplaySettings['timeFormat']; label: string }[] = [
@@ -77,7 +78,7 @@ function GeneralSettings({ onAuthLost, onSaved }: Props) {
   ) : (
     <form className="aw-settings-general" onSubmit={save}>
       <section className="aw-settings aw-settings-general-card" aria-labelledby="settings-display-heading">
-        <h3 id="settings-display-heading">Display preferences</h3>
+        <h3 id="settings-display-heading"><Rainbow>Display preferences</Rainbow></h3>
         <p className="aw-muted">Choose how dates and times appear across the system.</p>
         <div className="aw-settings-general-fields">
           <div className="aw-settings-field">
@@ -100,7 +101,7 @@ function GeneralSettings({ onAuthLost, onSaved }: Props) {
         </div>
       </section>
       <section className="aw-settings aw-settings-preview-card" aria-labelledby="settings-preview-heading">
-        <h3 id="settings-preview-heading">Live preview</h3>
+        <h3 id="settings-preview-heading"><Rainbow>Live preview</Rainbow></h3>
         <p className="aw-settings-preview-value" data-testid="text-settings-preview">{formatDateTime(Date.now(), draft)}</p>
         <p className="aw-muted">This preview updates as you change your display preferences.</p>
       </section>
@@ -150,7 +151,7 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
       <div className="aw-logs-head">
         <div>
           <span className="section-kicker">System</span>
-          <h1 id="aw-settings-heading">Settings</h1>
+          <h1 id="aw-settings-heading"><Rainbow>Settings</Rainbow></h1>
           <p className="aw-muted">Manage system preferences and communication.</p>
         </div>
       </div>
@@ -178,7 +179,7 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
           {communication ? <CommunicationSettings channel={sms ? 'sms' : 'email'} onAuthLost={onAuthLost} /> : (
             <>
               <header className="aw-settings-content-head">
-                <h2 id="aw-settings-content-heading">{content.title}</h2>
+                <h2 id="aw-settings-content-heading"><Rainbow>{content.title}</Rainbow></h2>
                 {content.description && <p className="aw-muted">{content.description}</p>}
               </header>
               <div className="aw-settings-content-body">

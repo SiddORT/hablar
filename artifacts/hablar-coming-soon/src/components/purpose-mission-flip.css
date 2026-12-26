@@ -72,9 +72,6 @@
 .pm-card--mint .pm-front::before { background: #c9ece1; }
 .pm-card--mint .pm-front::after { background: #d9f0e8; }
 
-.pm-card--rose .pm-front h3 span { color: #bc2868; }
-.pm-card--mint .pm-front h3 span { color: #138f80; }
-
 .pm-front h3 {
   margin: 0;
   color: #454545;
@@ -82,7 +79,7 @@
   letter-spacing: -.055em;
 }
 
-.pm-front h3 span { display: block; }
+.pm-front h3 .pm-word { display: block; }
 
 .pm-front .pm-cue {
   position: absolute;

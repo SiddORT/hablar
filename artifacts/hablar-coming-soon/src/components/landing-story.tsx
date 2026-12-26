@@ -4,6 +4,7 @@ import { ShieldCheck, Phone, LockKeyhole } from 'lucide-react';
 import './landing-story.css';
 import './landing-about-refresh.css';
 import './purpose-mission-flip.css';
+import { Rainbow } from '@/components/rainbow-text';
 
 export function ListeningMoment() {
   return (
@@ -14,7 +15,7 @@ export function ListeningMoment() {
           <span className="listening-moment__rainbow">Maybe you don’t need answers.</span>
           <span className="listening-moment__rainbow">Maybe you just need someone to listen.</span>
         </p>
-        <p className="listening-moment__tagline hr-reveal">Come as you are, Speak as you feel</p>
+        <p className="listening-moment__tagline hr-reveal"><Rainbow>Come as you are, Speak as you feel</Rainbow></p>
         <ul className="listening-moment__capsules hr-reveal" aria-label="What to expect from a conversation">
           <li>No labels</li>
           <li>No assumptions</li>
@@ -38,7 +39,7 @@ export function OurServices() {
       <div className="our-services__inner">
         <span className="our-services__eyebrow">Coming soon</span>
         <span className="our-services__rule" aria-hidden="true" />
-        <h2 id="our-services-heading">Our services</h2>
+        <h2 id="our-services-heading"><Rainbow>Our services</Rainbow></h2>
         <p>We offer a space where you can talk freely, navigating through your thoughts or a difficult moment. We’re here to listen - No labels; No assumptions; No judgment; Just real conversations; genuine support and a reminder that someone is here to hear you.</p>
         <hr className="our-services__divider" aria-hidden="true" />
         <p>We believe that being heard can make a difference.</p>
@@ -54,7 +55,7 @@ export function AboutHablar() {
       <div className="ha-shell">
         <div className="ha-copy">
           <header className="ha-heading hr-reveal">
-            <h2 className="ha-eyebrow" id="about-heading"><span className="ha-spark" aria-hidden="true" /> About HABLAR</h2>
+            <h2 className="ha-eyebrow" id="about-heading"><span className="ha-spark" aria-hidden="true" /> <Rainbow>About HABLAR</Rainbow></h2>
           </header>
           <div className="ha-messages">
             <p className="ha-message ha-message--lead hr-reveal">
@@ -95,7 +96,7 @@ export function Philosophy() {
       <div className="ls-inner ls-philo-grid">
         <div>
           <span className="section-kicker">HABLAR philosophy</span>
-          <h2 id="philosophy-heading" className="ls-title">Not your identity. Your story.</h2>
+          <h2 id="philosophy-heading" className="ls-title"><Rainbow>Not your identity. Your story.</Rainbow></h2>
         </div>
         <div className="ls-philo-copy">
           <p>At HABLAR, we do not want you to have to explain who you are, where you are from, or share more than you are comfortable with. Our aim is a space where your thoughts, feelings and story come first, so you can be truly yourself.</p>
@@ -155,7 +156,7 @@ function VisionMissionCard({ id, label, detail, tone }: VisionMissionCardProps) 
     >
       <div className="pm-card-inner">
         <div className="pm-face pm-front" aria-hidden={isFlipped}>
-          <h3 id={`${id}-title`}>Our <span>{title}</span></h3>
+          <h3 id={`${id}-title`}><Rainbow>Our</Rainbow> <span className="pm-word"><Rainbow>{title}</Rainbow></span></h3>
           <button
             ref={frontButtonRef}
             type="button"
@@ -169,7 +170,7 @@ function VisionMissionCard({ id, label, detail, tone }: VisionMissionCardProps) 
           </button>
         </div>
         <div className="pm-face pm-back" aria-hidden={!isFlipped}>
-          <span className="pm-kicker">{label}</span>
+          <span className="pm-kicker"><Rainbow>{label}</Rainbow></span>
           <span className="pm-rule" aria-hidden="true" />
           <p className="pm-detail" id={`${id}-detail`}>{detail}</p>
           <button
@@ -216,25 +217,25 @@ export function SafetyPrivacy() {
     <section className="ls-wrap ls-safety-wrap" id="safety-privacy" aria-labelledby="safety-heading">
       <div className="ls-inner">
         <span className="section-kicker">Safety &amp; privacy</span>
-        <h2 id="safety-heading" className="ls-title">Clear about what this site is, and is not.</h2>
+        <h2 id="safety-heading" className="ls-title"><Rainbow>Clear about what this site is, and is not.</Rainbow></h2>
         <div className="ls-safety">
           <div className="ls-block">
             <ShieldCheck size={20} aria-hidden="true" />
-            <h3>Safety limits</h3>
+            <h3><Rainbow>Safety limits</Rainbow></h3>
             <p>HABLAR is not therapy, diagnosis, medical advice, professional mental-health care, counselling or emergency support, and is not a substitute for professional care. This site does not monitor wellbeing or provide a crisis response.</p>
           </div>
           <div className="ls-block urgent">
             <Phone size={20} aria-hidden="true" />
-            <h3>If you need help now</h3>
+            <h3><Rainbow>If you need help now</Rainbow></h3>
             <p>If you or someone else may be in immediate danger, contact local emergency services or a trusted person nearby. If you need professional care, please reach out to a qualified professional. Do not wait for a launch update.</p>
           </div>
           <div className="ls-block">
             <LockKeyhole size={20} aria-hidden="true" />
-            <h3>What we collect today</h3>
+            <h3><Rainbow>What we collect today</Rainbow></h3>
             <p>The form asks for an email and/or phone number, with separate launch-update consent and a required signup agreement, for one launch update. Stored contact fields are encrypted, but remain personal data, not anonymous data. Sign-up also records consent evidence, and infrastructure receives technical information such as your IP address. No system is absolutely secure or confidential. Please use the form for contact details only, not personal stories, financial details or other sensitive or identifying information.</p>
           </div>
           <div className="ls-block">
-            <h3>Not built yet</h3>
+            <h3><Rainbow>Not built yet</Rainbow></h3>
             <p>There are no accounts, calls or payment processing here. Any future listening service, including how listeners, anonymity and confidentiality would work, will need its own disclosures before use.</p>
           </div>
         </div>

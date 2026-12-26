@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from '
 import * as AlertPrimitive from '@radix-ui/react-alert-dialog';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Power, type LucideIcon } from 'lucide-react';
+import { Rainbow } from '@/components/rainbow-text';
 
 export type DialogTone = 'add' | 'edit' | 'on' | 'off';
 
@@ -14,7 +15,7 @@ export function DialogHeading({ icon: Icon, tone, title, children, alert = false
     <div className="lm-head">
       <span className={`lm-icon lm-icon--${tone}`} aria-hidden="true"><Icon size={20} /></span>
       <div className="lm-head-text">
-        <Title className="lm-dialog-title">{title}</Title>
+        <Title className="lm-dialog-title"><Rainbow>{title}</Rainbow></Title>
         <Description className="aw-muted lm-dialog-text">{children}</Description>
       </div>
     </div>

@@ -3,6 +3,7 @@ import * as Tabs from '@radix-ui/react-tabs';
 import type { MessageTemplatePreview, MessageTemplateTestResult } from '@workspace/api-client-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { notify } from '@/hooks/use-toast';
+import { Rainbow } from '@/components/rainbow-text';
 
 export type TemplateDraft = { subject: string; html: string; text: string };
 
@@ -99,7 +100,7 @@ function DrawerContent({ preview, name, unsaved, startWithSample = false, startT
     <>
       <SheetHeader className="aw-drawer-head aw-preview-head">
         <div className="aw-preview-title">
-          <SheetTitle className="aw-drawer-title">{name}</SheetTitle>
+          <SheetTitle className="aw-drawer-title"><Rainbow>{name}</Rainbow></SheetTitle>
           <SheetDescription className="aw-muted" data-testid="text-preview-status">
             {unsaved ? 'Unsaved changes' : 'Saved'} · Event: {name}
           </SheetDescription>

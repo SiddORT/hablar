@@ -3,6 +3,7 @@ import { countWaitlistExportContacts, getExportWaitlistContactsUrl, viewWaitlist
 import { Contact, RefreshCw } from 'lucide-react';
 import { DateRangeFilter, FilterToggle, useListExport } from '@/components/list-export';
 import { TablePager } from '@/components/table-pager';
+import { Rainbow } from '@/components/rainbow-text';
 
 type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; data: WaitlistContactPage };
 
@@ -64,7 +65,7 @@ export function WaitlistContacts({ onAuthLost, when }: Props) {
       <div className="aw-logs-head">
         <div>
           <span className="section-kicker">Private contact data</span>
-          <h1 id="aw-waitlist-heading" ref={headingRef} tabIndex={-1}>Waitlist</h1>
+          <h1 id="aw-waitlist-heading" ref={headingRef} tabIndex={-1}><Rainbow>Waitlist</Rainbow></h1>
           <p className="aw-muted">Newest signups first. Each viewing and export is recorded in Activity Logs.</p>
         </div>
         <div className="aw-logs-actions">

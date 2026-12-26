@@ -9,6 +9,7 @@ import { TablePager } from '@/components/table-pager';
 import { AuditCell } from '@/components/audit-cell';
 import { DialogHeading, StatusDialog, useReturnFocus } from '@/components/admin-dialogs';
 import { notify } from '@/hooks/use-toast';
+import { Rainbow } from '@/components/rainbow-text';
 
 type Filter = 'All' | 'Active' | 'Inactive';
 const WRITE = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' as const };
@@ -178,7 +179,7 @@ export function LanguageMaster({ onAuthLost, when }: Props) {
       <div className="aw-logs-head">
         <div>
           <span className="section-kicker">Masters</span>
-          <h1 id="lm-heading" ref={headingRef} tabIndex={-1}>Language Master</h1>
+          <h1 id="lm-heading" ref={headingRef} tabIndex={-1}><Rainbow>Language Master</Rainbow></h1>
           <p className="aw-muted">Languages listeners can offer. New entries start Active.</p>
         </div>
         <div className="aw-logs-actions">

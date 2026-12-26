@@ -14,6 +14,7 @@ import { DEFAULT_DISPLAY, formatDateTime, type DisplaySettings } from '@/lib/dis
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import './admin-workspace.css';
 import './panel-theme.css';
+import { Rainbow } from '@/components/rainbow-text';
 
 const REASONS: Record<string, string> = {
   logout: 'Signed out', idle_timeout: 'Timed out', absolute_expiry: 'Session limit reached', revocation: 'Ended by system',
@@ -173,7 +174,7 @@ function EventsDrawer({ log, onClose, returnFocus, when }: { log: AdminLog | nul
         {log && (
           <>
             <SheetHeader className="aw-drawer-head">
-              <SheetTitle className="aw-drawer-title">Audit events</SheetTitle>
+              <SheetTitle className="aw-drawer-title"><Rainbow>Audit events</Rainbow></SheetTitle>
               <SheetDescription className="aw-muted">
                 {log.events.length} event{log.events.length === 1 ? '' : 's'} for this session.
               </SheetDescription>
@@ -190,7 +191,7 @@ function EventsDrawer({ log, onClose, returnFocus, when }: { log: AdminLog | nul
                   {log.events.map((ev) => (
                     <li key={ev.id} className={`aw-event aw-event--${ev.event === 'login' ? 'in' : ev.event === 'logout' ? 'out' : 'other'}`} data-testid={`row-event-${ev.id}`}>
                       <div className="aw-event-top">
-                        <strong>{eventLabel(ev.event)}</strong>
+                        <strong><Rainbow>{eventLabel(ev.event)}</Rainbow></strong>
                         <time dateTime={ev.timestamp}>{when(ev.timestamp)}</time>
                       </div>
                       {exportDateRange(ev) && (
@@ -300,7 +301,7 @@ function ActivityLogs({ onAuthLost, when }: Pick<Props, 'onAuthLost'> & { when: 
       <div className="aw-logs-head">
         <div>
           <span className="section-kicker">Authentication history</span>
-          <h1 id="aw-logs-heading" ref={headingRef} tabIndex={-1}>Activity Logs</h1>
+          <h1 id="aw-logs-heading" ref={headingRef} tabIndex={-1}><Rainbow>Activity Logs</Rainbow></h1>
           <p className="aw-muted">Superadmin sign-in, waitlist viewing, export, communication settings and template history.</p>
         </div>
         <div className="aw-logs-actions">

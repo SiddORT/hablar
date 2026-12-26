@@ -16,8 +16,6 @@ html .portal-page:not(.portal-page--admin), html .aw-shell, html body:has(.aw-sh
   --panel-shadow: 0 14px 34px rgb(30 24 45 / 8%);
   --panel-pastel: linear-gradient(145deg, #fbd9cf 0%, #f4d3e8 48%, #d9dcfb 100%);
   --panel-tints: linear-gradient(90deg, #ffe6c7, #ffd9e7 28%, #eadcff 52%, #d8e8ff 76%, #d2f4ea);
-  /* Logo hue order, deepened so text and the switch knob stay legible. */
-  --panel-rainbow: linear-gradient(90deg, #bc175b, #b9430b 17%, #896800 33%, #137744 50%, #007b8b 67%, #245bc1 83%, #7834ac);
 }
 
 /* Dropdown and menu highlights: the pastels of the table headers and sidebar hover. */
@@ -26,7 +24,6 @@ html body:has(.aw-shell) { --popup-highlight: linear-gradient(90deg, #ffe6c7, #f
 /* Portals page */
 .portal-page:not(.portal-page--admin)::before { background: var(--panel-pastel); opacity: .7; filter: blur(60px); }
 .portal-page:not(.portal-page--admin) .section-kicker { color: var(--theme-muted); }
-.portal-page:not(.portal-page--admin) .portal-intro h1 span { color: inherit; }
 .portal-page:not(.portal-page--admin) .portal-card { border-color: #fff; box-shadow: var(--panel-shadow); }
 .portal-page:not(.portal-page--admin) .portal-card--open { background: var(--panel-pastel); }
 .portal-page:not(.portal-page--admin) .portal-card--open p { color: #48434f; }
@@ -255,13 +252,6 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 .aw-settings-content-head { padding: 18px 24px; border: 1px solid #fff; border-radius: 24px; background: var(--theme-surface); box-shadow: var(--panel-shadow); }
 .aw-settings-content-head h2 { margin: 0; font: 700 clamp(18px, 2vw, 22px)/1.25 'Montserrat', sans-serif; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .aw-settings-content-head p { margin-top: 5px; }
-/* The gradient spans the words only, not the whole header. */
-@supports ((background-clip: text) or (-webkit-background-clip: text)) {
-  .aw-settings-content-head h2 { width: fit-content; max-width: 100%; background-image: var(--panel-rainbow); background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
-}
-@media (forced-colors: active) {
-  .aw-settings-content-head h2 { background-image: none; color: CanvasText; -webkit-text-fill-color: CanvasText; }
-}
 .aw-settings-content-body { min-width: 0; }
 .aw-settings-content-body > .aw-settings { width: 100%; max-width: none; }
 /* Email and SMS: fields pair up when there is room, so inputs are not stretched across the page. */
@@ -495,7 +485,7 @@ html .aw-shell .aw-body.aw-body--collapsed .aw-side :is(.aw-side-item, .aw-side-
 .aw-switch:disabled { opacity: .5; cursor: not-allowed; }
 .aw-switch-track { position: relative; width: 44px; height: 24px; border-radius: 999px; background: var(--theme-muted); }
 .aw-switch-track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s ease; }
-.aw-switch[aria-checked="true"] .aw-switch-track { background: var(--panel-rainbow); }
+.aw-switch[aria-checked="true"] .aw-switch-track { background: var(--logo-rainbow); }
 .aw-switch[aria-checked="true"] .aw-switch-track::after { transform: translateX(20px); }
 .aw-template-placeholders { font-size: 13px; overflow-wrap: anywhere; }
 .aw-template-placeholders ul { margin: 6px 0 0; padding-left: 18px; }

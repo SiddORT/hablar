@@ -15,3 +15,4 @@
 - [Export audit scope](export-audit-scope.md) — Store only requested signup-date bounds; distinguish older exports with unknown scope from recorded full-list exports.
 - [Router links and new tabs](router-new-tab-links.md) — router Link ignores target=_blank; use a plain anchor and click-test it.
 - [Agent password reset links](agent-password-reset.md) — Invitations and password resets share one active link slot, but use distinct token purposes and matching consumers.
+- [Rainbow headings](heading-rainbow.md) — new headings and popup titles must use the shared Rainbow wrapper

@@ -3,6 +3,7 @@ import { getPincode, type Agent, type AgentInput } from '@workspace/api-client-r
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { CountryPicker, phoneCountries } from '@/components/country-picker';
 import './agent-form.css';
+import { Rainbow } from '@/components/rainbow-text';
 
 // Mirrors MINIMUM_AGE in the API, which enforces it.
 const MINIMUM_AGE = 18;
@@ -343,7 +344,7 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
     <form ref={form} className={`agent-form${twoStep ? ' agent-form--stepped' : ''}`} onSubmit={submit} noValidate>
       {twoStep && (
         <div className="agent-step agent-field--wide">
-          <h2 ref={stepHeading} tabIndex={-1} data-testid="text-agent-step">Step {step} of {STEPS.length}<span> · {STEPS[step - 1]}</span></h2>
+          <h2 ref={stepHeading} tabIndex={-1} data-testid="text-agent-step"><Rainbow>Step {step} of {STEPS.length}<span className="agent-step__name"> · {STEPS[step - 1]}</span></Rainbow></h2>
           <div className="agent-step__bar" aria-hidden="true">{STEPS.map((name, index) => <i key={name} className={index < step ? 'is-done' : ''} />)}</div>
         </div>
       )}

@@ -3,6 +3,7 @@ import { countDownloadLogExport, getExportDownloadLogsUrl, viewDownloadLogs, typ
 import { Download, RefreshCw, Search, X } from 'lucide-react';
 import { DateRangeFilter, FilterToggle, useListExport } from '@/components/list-export';
 import { TablePager } from '@/components/table-pager';
+import { Rainbow } from '@/components/rainbow-text';
 
 type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; data: DownloadLogPage };
 type Request = { page: number; pageSize: number; startDate?: string; endDate?: string; search?: string };
@@ -85,7 +86,7 @@ export function DownloadLogs({ onAuthLost, when }: Props) {
       <div className="aw-logs-head">
         <div>
           <span className="section-kicker">File history</span>
-          <h1 id="aw-downloads-heading" ref={headingRef} tabIndex={-1}>Download Logs</h1>
+          <h1 id="aw-downloads-heading" ref={headingRef} tabIndex={-1}><Rainbow>Download Logs</Rainbow></h1>
           <p className="aw-muted">Every file downloaded from the portal, newest first.</p>
         </div>
         <div className="aw-logs-actions">

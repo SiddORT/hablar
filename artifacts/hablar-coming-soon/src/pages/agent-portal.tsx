@@ -8,6 +8,7 @@ import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff } from 'lucide-react';
 import { BrandLogo } from '@/components/brand-logo';
 import { PortalShell } from '@/components/portal-shell';
 import listeningArt from '@/assets/agent-register-listening.webp';
+import { Rainbow } from '@/components/rainbow-text';
 
 const WRITE = { headers: { 'X-Hablar-Intent': 'agent' }, credentials: 'same-origin' as const };
 const READ = { credentials: 'same-origin' as const };
@@ -119,7 +120,7 @@ function PasswordLinkPage({ reset = false }: { reset?: boolean }) {
 
   return (
     <AgentCard split>
-      <h1 id="agent-heading">{done ? (reset ? 'Password updated' : 'Password set') : (reset ? 'Reset your password' : 'Set your password')}</h1>
+      <h1 id="agent-heading"><Rainbow>{done ? (reset ? 'Password updated' : 'Password set') : (reset ? 'Reset your password' : 'Set your password')}</Rainbow></h1>
       {done ? (
         <div role="status">
           <div className="admin-check" aria-hidden="true"><Check size={24} /></div>
@@ -215,7 +216,7 @@ export function AgentLoginPage() {
 
   return (
     <AgentCard split>
-      <h1 id="agent-heading">{requestingReset ? 'Forgot your password?' : 'Agent sign in'}</h1>
+      <h1 id="agent-heading"><Rainbow>{requestingReset ? 'Forgot your password?' : 'Agent sign in'}</Rainbow></h1>
       {requestingReset ? (
         resetSent ? (
           <div role="status" data-testid="status-agent-reset-request">
@@ -319,7 +320,7 @@ export function AgentHomePage() {
 
   return (
     <AgentCard busy={!session}>
-      <h1 id="agent-heading">{session ? `Welcome, ${session.name}` : 'One moment'}</h1>
+      <h1 id="agent-heading"><Rainbow>{session ? `Welcome, ${session.name}` : 'One moment'}</Rainbow></h1>
       {session ? (
         <>
           <p className="admin-lede" data-testid="text-agent-welcome">You are signed in to the HABLAR agent portal. There is nothing else to do here yet.</p>

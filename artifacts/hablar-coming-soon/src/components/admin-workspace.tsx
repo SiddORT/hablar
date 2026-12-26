@@ -344,7 +344,7 @@ function ActivityLogs({ onAuthLost, when }: Pick<Props, 'onAuthLost'> & { when: 
                       <td>{when(log.stopTime)}</td>
                       <td className="aw-reason-cell">{log.stopReason ? label(log.stopReason, REASONS) : '—'}</td>
                       <td>
-                        <button type="button" className="aw-btn aw-btn--sm" onClick={(event) => { eventsTrigger.current = event.currentTarget; setSelected(log); }}
+                        <button type="button" className="aw-btn aw-btn--sm aw-act aw-act--events" onClick={(event) => { eventsTrigger.current = event.currentTarget; setSelected(log); }}
                           aria-label={`View ${log.events.length} audit events for the session started ${when(log.startTime)}`} data-testid={`button-events-${log.sessionId}`}>
                           <ListTree size={15} aria-hidden="true" /> Events ({log.events.length})
                         </button>

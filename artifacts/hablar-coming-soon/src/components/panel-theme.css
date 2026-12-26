@@ -189,3 +189,26 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 .aw-shell .aw-pager--simple { justify-content: flex-end; gap: 10px; }
 .aw-shell .aw-pager--simple .aw-btn { justify-content: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
 .aw-page-number { min-width: 28px; text-align: center; font-weight: 700; }
+
+/* Row actions: each gets its own colour, with a small lift and icon motion on hover. */
+.aw-shell .aw-act { transition: background-color .2s ease, color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+.aw-shell .aw-act svg { transition: transform .25s ease; }
+.aw-shell .aw-act--edit { --act: #2457c5; }
+.aw-shell .aw-act--off { --act: #a85a00; }
+.aw-shell .aw-act--on { --act: #087a58; }
+.aw-shell .aw-act--delete { --act: #c0262d; }
+.aw-shell .aw-act--events { --act: #6b3fc4; }
+html .aw-shell .aw-act.aw-btn:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--act); border-color: var(--act); color: #fff !important;
+  transform: translateY(-2px); box-shadow: 0 8px 16px color-mix(in srgb, var(--act) 32%, transparent);
+}
+.aw-shell .aw-act--edit:hover:not(:disabled) svg { transform: rotate(-18deg) scale(1.15); }
+.aw-shell .aw-act--off:hover:not(:disabled) svg, .aw-shell .aw-act--on:hover:not(:disabled) svg { transform: rotate(90deg) scale(1.15); }
+.aw-shell .aw-act--delete:hover:not(:disabled) svg { animation: aw-shake .45s ease; }
+.aw-shell .aw-act--events:hover:not(:disabled) svg { transform: translateX(3px) scale(1.15); }
+.aw-shell .aw-act:active:not(:disabled) { transform: translateY(0) scale(.96); }
+@keyframes aw-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-16deg); } 50% { transform: rotate(14deg); } 75% { transform: rotate(-8deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .aw-shell .aw-act, .aw-shell .aw-act svg { transition: none; }
+  html .aw-shell .aw-act.aw-btn:hover, html .aw-shell .aw-act:hover svg { transform: none; animation: none; }
+}

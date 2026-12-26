@@ -309,15 +309,15 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
                         <td><span className={`aw-pill ${issue.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-issue-${issue.id}`}>{issue.status}</span></td>
                         <td>
                           <div className="lm-actions">
-                            <button type="button" className="aw-btn aw-btn--sm" disabled={rowBusy || loading} onClick={(e) => openEdit(e, issue)} aria-label={`Edit ${issue.name}`} data-testid={`button-edit-issue-${issue.id}`}>
+                            <button type="button" className="aw-btn aw-btn--sm aw-act aw-act--edit" disabled={rowBusy || loading} onClick={(e) => openEdit(e, issue)} aria-label={`Edit ${issue.name}`} data-testid={`button-edit-issue-${issue.id}`}>
                               <Pencil size={14} aria-hidden="true" /> <span className="lm-lbl">Edit</span>
                             </button>
-                            <button type="button" className="aw-btn aw-btn--sm" disabled={rowBusy || loading} onClick={() => void toggle(issue)}
+                            <button type="button" className={`aw-btn aw-btn--sm aw-act ${issue.status === 'Active' ? 'aw-act--off' : 'aw-act--on'}`} disabled={rowBusy || loading} onClick={() => void toggle(issue)}
                               aria-label={`${issue.status === 'Active' ? 'Deactivate' : 'Activate'} ${issue.name}`} data-testid={`button-toggle-issue-${issue.id}`}>
                               <Power size={14} aria-hidden="true" className={rowBusy ? 'aw-spin' : undefined} />
                               <span className="lm-lbl">{rowBusy ? 'Saving…' : issue.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
                             </button>
-                            <button type="button" className="aw-btn aw-btn--sm lm-danger" disabled={rowBusy || loading} onClick={(e) => { returnTo.current = e.currentTarget; setConfirmDel(issue); }}
+                            <button type="button" className="aw-btn aw-btn--sm lm-danger aw-act aw-act--delete" disabled={rowBusy || loading} onClick={(e) => { returnTo.current = e.currentTarget; setConfirmDel(issue); }}
                               aria-label={`Delete ${issue.name}`} data-testid={`button-delete-issue-${issue.id}`}>
                               <Trash2 size={14} aria-hidden="true" /> <span className="lm-lbl">Delete</span>
                             </button>

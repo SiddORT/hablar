@@ -295,15 +295,15 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
                         <td><span className={`aw-pill ${lang.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-language-${lang.id}`}>{lang.status}</span></td>
                         <td>
                           <div className="lm-actions">
-                            <button type="button" className="aw-btn aw-btn--sm" disabled={rowBusy || loading} onClick={(e) => openEdit(e, lang)} aria-label={`Edit ${lang.name}`} data-testid={`button-edit-language-${lang.id}`}>
+                            <button type="button" className="aw-btn aw-btn--sm aw-act aw-act--edit" disabled={rowBusy || loading} onClick={(e) => openEdit(e, lang)} aria-label={`Edit ${lang.name}`} data-testid={`button-edit-language-${lang.id}`}>
                               <Pencil size={14} aria-hidden="true" /> <span className="lm-lbl">Edit</span>
                             </button>
-                            <button type="button" className="aw-btn aw-btn--sm" disabled={rowBusy || loading} onClick={() => void toggle(lang)}
+                            <button type="button" className={`aw-btn aw-btn--sm aw-act ${lang.status === 'Active' ? 'aw-act--off' : 'aw-act--on'}`} disabled={rowBusy || loading} onClick={() => void toggle(lang)}
                               aria-label={`${lang.status === 'Active' ? 'Deactivate' : 'Activate'} ${lang.name}`} data-testid={`button-toggle-language-${lang.id}`}>
                               <Power size={14} aria-hidden="true" className={rowBusy ? 'aw-spin' : undefined} />
                               <span className="lm-lbl">{rowBusy ? 'Saving…' : lang.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
                             </button>
-                            <button type="button" className="aw-btn aw-btn--sm lm-danger" disabled={rowBusy || loading} onClick={(e) => { returnTo.current = e.currentTarget; setConfirmDel(lang); }}
+                            <button type="button" className="aw-btn aw-btn--sm lm-danger aw-act aw-act--delete" disabled={rowBusy || loading} onClick={(e) => { returnTo.current = e.currentTarget; setConfirmDel(lang); }}
                               aria-label={`Delete ${lang.name}`} data-testid={`button-delete-language-${lang.id}`}>
                               <Trash2 size={14} aria-hidden="true" /> <span className="lm-lbl">Delete</span>
                             </button>

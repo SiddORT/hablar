@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { getPincode, type Agent, type AgentInput } from '@workspace/api-client-react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { CountryPicker, phoneCountries } from '@/components/country-picker';
@@ -72,6 +72,8 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   const [saving, setSaving] = useState(false);
   const [consent, setConsent] = useState(false);
   const [step, setStep] = useState(1);
+  const stepRef = useRef(1);
+  const historyKey = useId();
   /** Where focus goes once the next step is on screen: a field name, or the step heading. */
   const pendingFocus = useRef<string | null>(null);
   const stepHeading = useRef<HTMLHeadingElement>(null);
@@ -80,6 +82,23 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => () => request.current?.abort(), []);
+
+  useEffect(() => {
+    if (!twoStep) return;
+    const onPopState = (event: PopStateEvent) => {
+      if (event.state?.agentRegistrationKey === historyKey) {
+        stepRef.current = 2;
+        pendingFocus.current = '';
+        setStep(2);
+      } else if (stepRef.current === 2) {
+        stepRef.current = 1;
+        pendingFocus.current = '';
+        setStep(1);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [historyKey, twoStep]);
 
   useEffect(() => {
     const target = pendingFocus.current;
@@ -94,7 +113,15 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   }
 
   function goTo(next: number, focus = '') {
+    if (twoStep && stepRef.current === 1 && next === 2) {
+      window.history.pushState(
+        { ...window.history.state, agentRegistrationKey: historyKey },
+        '',
+        window.location.href,
+      );
+    }
     pendingFocus.current = focus;
+    stepRef.current = next;
     setStep(next);
   }
 
@@ -210,7 +237,11 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   function back() {
     // A message from the server stays, so the applicant can see what to fix.
     setInvalid((current) => (current?.field ? null : current));
-    goTo(1);
+    if (window.history.state?.agentRegistrationKey === historyKey) {
+      window.history.back();
+    } else {
+      goTo(1);
+    }
   }
 
   const age = ageFrom(values.dateOfBirth);

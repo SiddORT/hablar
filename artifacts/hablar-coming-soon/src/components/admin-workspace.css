@@ -277,6 +277,14 @@
 .mt-audit { width: 174px; }
 .mt-table .aw-audit .aw-sub { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .aw-shell .aw-table.lg-table { min-width: 940px; }
+.aw-shell .aw-table.cl-table { min-width: 1280px; }
+.cl-col-name { width: 180px; }
+.cl-col-phone { width: 150px; }
+.cl-col-email { width: 230px; }
+.cl-col-gender { width: 96px; }
+.cl-col-birth { width: 150px; }
+.cl-col-age { width: 70px; }
+.cl-col-language { width: 150px; }
 .im-col-name { width: 14%; }
 .aw-shell .aw-table.im-table { min-width: 1080px; }
 /* Agents: mobile numbers and each labelled date stay on one line. */

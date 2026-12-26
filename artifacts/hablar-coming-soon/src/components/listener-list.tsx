@@ -109,7 +109,18 @@ export function ListenerList({ onAuthLost, when, day }: Props) {
         )}
         {((loading && !data) || items.length > 0) && (
           <div className={`aw-table-wrap${loading ? ' lm-stale' : ''}`} role="region" aria-label="Callers table" tabIndex={0}>
-            <table className="aw-table lm-table">
+            <table className="aw-table lm-table mt-table cl-table">
+              <colgroup>
+                <col className="mt-sr" />
+                <col className="cl-col-name" />
+                <col className="cl-col-phone" />
+                <col className="cl-col-email" />
+                <col className="cl-col-gender" />
+                <col className="cl-col-birth" />
+                <col className="cl-col-age" />
+                <col className="cl-col-language" />
+                <col className="mt-audit" />
+              </colgroup>
               <thead>
                 <tr>
                   <th scope="col">Sr. No.</th>

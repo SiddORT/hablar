@@ -30,6 +30,7 @@ logger = logging.getLogger("hablar.agents")
 COOKIE = "hablar_agent"
 COOKIE_PATH = "/api/agent"
 INVITE_SECONDS = 72 * 3600
+INVITATION_WARNING_SECONDS = 24 * 3600
 PASSWORD_RESET_SECONDS = 3600
 MINIMUM_PASSWORD = 8
 COMMON_PASSWORDS = frozenset({
@@ -165,13 +166,14 @@ async def last_invited(conn, agent_ids):
 
 
 async def invitation_expiry_details(conn, agent_ids):
-    """Return deadlines and expired IDs for still-recorded invitation tokens only."""
+    """Return deadlines and expiry states for still-recorded invitation tokens only."""
     rows = await conn.fetch(
         "SELECT i.*, c.id AS credential_id FROM agent_invitations i "
         "LEFT JOIN agent_credentials c ON c.id=i.id WHERE i.id = ANY($1::uuid[])",
         list(agent_ids))
     expiries = {}
     expired_ids = set()
+    expiring_soon_ids = set()
     at = now()
     for row in rows:
         content = decrypt("agent_invitations", row)
@@ -186,12 +188,14 @@ async def invitation_expiry_details(conn, agent_ids):
             expiries[row["id"]] = content["expiresAt"]
             if at >= expires_at:
                 expired_ids.add(row["id"])
-    return expiries, expired_ids
+            elif expires_at <= at + timedelta(seconds=INVITATION_WARNING_SECONDS):
+                expiring_soon_ids.add(row["id"])
+    return expiries, expired_ids, expiring_soon_ids
 
 
 async def expired_unused_invitations(conn, agent_ids):
     """Agents with a still-recorded invitation token whose deadline has passed."""
-    _, expired_ids = await invitation_expiry_details(conn, agent_ids)
+    _, expired_ids, _ = await invitation_expiry_details(conn, agent_ids)
     return expired_ids
 
 

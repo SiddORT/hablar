@@ -53,7 +53,8 @@ export const GetAgentsResponse = zod.object({
   "lastInvitedAt": zod.coerce.date().nullable(),
   "passwordSetAt": zod.coerce.date().nullable().describe('When the agent first set a password; null if never, or before this was recorded'),
   "invitationExpiresAt": zod.coerce.date().nullable().describe('Deadline for the current unused invitation; null when there is no current invitation'),
-  "invitationExpired": zod.boolean().describe('Whether an unused agent invitation link has expired')
+  "invitationExpired": zod.boolean().describe('Whether an unused agent invitation link has expired'),
+  "invitationExpiringSoon": zod.boolean().describe('Whether an unused agent invitation link expires within 24 hours')
 })),
   "total": zod.number().int(),
   "page": zod.number().int(),
@@ -129,7 +130,8 @@ export const CreateAgentResponse = zod.object({
   "lastInvitedAt": zod.coerce.date().nullable(),
   "passwordSetAt": zod.coerce.date().nullable().describe('When the agent first set a password; null if never, or before this was recorded'),
   "invitationExpiresAt": zod.coerce.date().nullable().describe('Deadline for the current unused invitation; null when there is no current invitation'),
-  "invitationExpired": zod.boolean().describe('Whether an unused agent invitation link has expired')
+  "invitationExpired": zod.boolean().describe('Whether an unused agent invitation link has expired'),
+  "invitationExpiringSoon": zod.boolean().describe('Whether an unused agent invitation link expires within 24 hours')
 })
 
 
@@ -204,7 +206,8 @@ export const UpdateAgentResponse = zod.object({
   "lastInvitedAt": zod.coerce.date().nullable(),
   "passwordSetAt": zod.coerce.date().nullable().describe('When the agent first set a password; null if never, or before this was recorded'),
   "invitationExpiresAt": zod.coerce.date().nullable().describe('Deadline for the current unused invitation; null when there is no current invitation'),
-  "invitationExpired": zod.boolean().describe('Whether an unused agent invitation link has expired')
+  "invitationExpired": zod.boolean().describe('Whether an unused agent invitation link has expired'),
+  "invitationExpiringSoon": zod.boolean().describe('Whether an unused agent invitation link expires within 24 hours')
 })
 
 
@@ -243,7 +246,8 @@ export const SetAgentStatusResponse = zod.object({
   "lastInvitedAt": zod.coerce.date().nullable(),
   "passwordSetAt": zod.coerce.date().nullable().describe('When the agent first set a password; null if never, or before this was recorded'),
   "invitationExpiresAt": zod.coerce.date().nullable().describe('Deadline for the current unused invitation; null when there is no current invitation'),
-  "invitationExpired": zod.boolean().describe('Whether an unused agent invitation link has expired')
+  "invitationExpired": zod.boolean().describe('Whether an unused agent invitation link has expired'),
+  "invitationExpiringSoon": zod.boolean().describe('Whether an unused agent invitation link expires within 24 hours')
 })
 
 

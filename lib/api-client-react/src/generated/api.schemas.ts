@@ -255,6 +255,8 @@ export interface Agent {
   invitationExpiresAt: string | null;
   /** Whether an unused agent invitation link has expired */
   invitationExpired: boolean;
+  /** Whether an unused agent invitation link expires within 24 hours */
+  invitationExpiringSoon: boolean;
 }
 
 export interface AgentInvitationResult {

@@ -136,7 +136,8 @@ async def resolved(payload: AgentInput) -> dict:
     return {**data, "city": payload.city or place["city"], "state": payload.state or place["state"]}
 
 
-def agent(row, names, invited={}, password_set={}, invitation_expiries={}, expired_invitations=set()):
+def agent(row, names, invited={}, password_set={}, invitation_expiries={}, expired_invitations=set(),
+          expiring_soon_invitations=set()):
     # Admin-added agents from before creators were recorded keep showing "Admin".
     creator = "Self-registered" if row["source"] == "self" else names.get(row["created_by"]) or "Admin"
     changed = row["updated_at"] != row["created_at"]
@@ -149,7 +150,8 @@ def agent(row, names, invited={}, password_set={}, invitation_expiries={}, expir
             "lastInvitedAt": invited.get(row["id"]),
             "passwordSetAt": password_set.get(row["id"]),
             "invitationExpiresAt": invitation_expiries.get(row["id"]),
-            "invitationExpired": row["id"] in expired_invitations}
+            "invitationExpired": row["id"] in expired_invitations,
+            "invitationExpiringSoon": row["id"] in expiring_soon_invitations}
 
 
 def lookups(data):
@@ -189,7 +191,7 @@ async def list_agents(
             "SELECT * FROM agents WHERE ($1::varchar IS NULL OR status=$1) ORDER BY created_at,id", status)
         expired_invitations = None
         if invitationExpired is not None:
-            _, expired_invitations = await invitation_expiry_details(
+            _, expired_invitations, _ = await invitation_expiry_details(
                 conn, [row["id"] for row in rows])
             rows = [row for row in rows if (row["id"] in expired_invitations) == invitationExpired]
     # Searchable fields are encrypted, so match after decrypting and before paging.
@@ -204,11 +206,12 @@ async def list_agents(
         names = await actor_names(conn, shown)
         invited = await last_invited(conn, [row["id"] for row in shown])
         password_set = await first_password_set(conn, [row["id"] for row in shown])
-        invitation_expiries, shown_expired = await invitation_expiry_details(
+        invitation_expiries, shown_expired, expiring_soon_invitations = await invitation_expiry_details(
             conn, [row["id"] for row in shown])
         if expired_invitations is None:
             expired_invitations = shown_expired
-    return {"items": [agent(row, names, invited, password_set, invitation_expiries, expired_invitations)
+    return {"items": [agent(row, names, invited, password_set, invitation_expiries, expired_invitations,
+                            expiring_soon_invitations)
                       for row in shown],
             "total": total, "page": page, "pageSize": pageSize, "totalPages": pages}
 
@@ -223,13 +226,14 @@ async def mutate(request, write):
             names = await actor_names(conn, [row]) if row else {}
             invited = await last_invited(conn, [row["id"]]) if row else {}
             password_set = await first_password_set(conn, [row["id"]]) if row else {}
-            invitation_expiries, expired_invitations = (
-                await invitation_expiry_details(conn, [row["id"]]) if row else ({}, set()))
+            invitation_expiries, expired_invitations, expiring_soon_invitations = (
+                await invitation_expiry_details(conn, [row["id"]]) if row else ({}, set(), set()))
     except asyncpg.UniqueViolationError:
         raise HTTPException(409, DUPLICATE) from None
     if row is None:
         raise HTTPException(404, "Agent not found. Refresh the list and try again.")
-    return agent(row, names, invited, password_set, invitation_expiries, expired_invitations)
+    return agent(row, names, invited, password_set, invitation_expiries, expired_invitations,
+                 expiring_soon_invitations)
 
 
 @router.post("", status_code=201)

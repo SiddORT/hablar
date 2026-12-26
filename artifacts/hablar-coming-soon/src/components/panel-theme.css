@@ -61,6 +61,7 @@ html body:has(.aw-shell) { --popup-highlight: linear-gradient(90deg, #ffe6c7, #f
 .aw-shell .aw-table tbody tr:not(.aw-skel-row):hover td:first-child { box-shadow: inset 3px 0 #e0246c; }
 .aw-shell .aw-table .aw-pill { background: #ffefd8; border-color: #ffd59a; color: #874700; }
 .aw-shell .aw-table .aw-pill--live { background: #dcf6ee; border-color: #9fe2d0; color: #08664f; }
+.aw-shell .aw-table .ag-invitation-expiring { background: #fff1cc; border-color: #e8c56f; color: #6b4700; }
 .aw-shell .aw-table .ag-invitation-expired { background: #ffe1e1; border-color: #e9a1a1; color: #8f2424; }
 .aw-shell .aw-skel-row i { background: linear-gradient(90deg, #ffdfbd, #fbd0e3, #e0d2fb, #cfe2ff, #c7efe3); }
 

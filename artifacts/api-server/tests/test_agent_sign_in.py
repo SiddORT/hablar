@@ -69,6 +69,10 @@ class InvitationExpiryDetailsTests(unittest.IsolatedAsyncioTestCase):
         at = datetime(2026, 1, 1, tzinfo=timezone.utc)
         rows = [
             {"id": "active", "token_hash": b"active", "credential_id": "credential",
+             "content": {"linkType": "invitation", "expiresAt": "2026-01-03T00:00:00+00:00"}},
+            {"id": "soon", "token_hash": b"soon", "credential_id": "credential",
+             "content": {"linkType": "invitation", "expiresAt": "2026-01-01T12:00:00+00:00"}},
+            {"id": "boundary", "token_hash": b"boundary", "credential_id": "credential",
              "content": {"linkType": "invitation", "expiresAt": "2026-01-02T00:00:00+00:00"}},
             {"id": "expired", "token_hash": b"expired", "credential_id": None,
              "content": {"linkType": "invitation", "expiresAt": "2025-12-31T00:00:00+00:00"}},
@@ -85,10 +89,11 @@ class InvitationExpiryDetailsTests(unittest.IsolatedAsyncioTestCase):
         with (patch.object(agent_auth, "decrypt", side_effect=lambda _table, row: row["content"]),
               patch.object(agent_auth, "now", return_value=at),
               patch.object(agent_auth, "instant", side_effect=datetime.fromisoformat)):
-            expiries, expired_ids = await agent_auth.invitation_expiry_details(conn, ["agent"])
+            expiries, expired_ids, expiring_soon_ids = await agent_auth.invitation_expiry_details(conn, ["agent"])
 
-        self.assertEqual(set(expiries), {"active", "expired", "legacy"})
+        self.assertEqual(set(expiries), {"active", "soon", "boundary", "expired", "legacy"})
         self.assertEqual(expired_ids, {"expired"})
+        self.assertEqual(expiring_soon_ids, {"soon", "boundary"})
 
 
 @unittest.skipUnless(os.environ.get("COMMUNICATION_POSTGRES_TESTS") == "1",
@@ -250,11 +255,23 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.set_password(second), 400)
         self.assertEqual(await self.pool.fetchval("SELECT count(*) FROM agent_credentials"), 0)
 
-    async def test_admin_marks_only_expired_unused_invitation_links(self):
+    async def test_admin_sees_only_current_unused_invitation_deadlines(self):
         self.assertFalse((await self.listed())["invitationExpired"])
+        self.assertFalse((await self.listed())["invitationExpiringSoon"])
 
         await self.link()
         self.assertFalse((await self.listed())["invitationExpired"])
+        self.assertFalse((await self.listed())["invitationExpiringSoon"])
+        async with self.pool.acquire() as conn:
+            row = await conn.fetchrow("SELECT * FROM agent_invitations WHERE id=$1", self.id)
+            data = decrypt("agent_invitations", row)
+            await update_record(conn, "agent_invitations", self.id,
+                                {**data, "expiresAt": stamp(now() + timedelta(hours=12))})
+        self.assertTrue((await self.listed())["invitationExpiringSoon"])
+
+        # Replacing the near-expiry link resets the warning window.
+        await self.link()
+        self.assertFalse((await self.listed())["invitationExpiringSoon"])
         async with self.pool.acquire() as conn:
             row = await conn.fetchrow("SELECT * FROM agent_invitations WHERE id=$1", self.id)
             data = decrypt("agent_invitations", row)
@@ -268,18 +285,22 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
 
         invitation = await self.link()
         self.assertFalse((await self.listed())["invitationExpired"])
+        self.assertFalse((await self.listed())["invitationExpiringSoon"])
         self.assertEqual(await self.set_password(invitation), 204)
         self.assertFalse((await self.listed())["invitationExpired"])
+        self.assertFalse((await self.listed())["invitationExpiringSoon"])
         self.assertIsNone((await self.listed())["invitationExpiresAt"])
 
         await self.reset_link()
         self.assertIsNone((await self.listed())["invitationExpiresAt"])
+        self.assertFalse((await self.listed())["invitationExpiringSoon"])
         async with self.pool.acquire() as conn:
             row = await conn.fetchrow("SELECT * FROM agent_invitations WHERE id=$1", self.id)
             data = decrypt("agent_invitations", row)
             await update_record(conn, "agent_invitations", self.id,
                                 {**data, "expiresAt": stamp(now())})
         self.assertFalse((await self.listed())["invitationExpired"])
+        self.assertFalse((await self.listed())["invitationExpiringSoon"])
 
     async def test_resend_resets_password_and_ends_sessions(self):
         session = await self.signed_in()

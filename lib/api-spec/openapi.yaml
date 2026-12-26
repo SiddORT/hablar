@@ -1399,7 +1399,7 @@ components:
         status: {type: string, enum: [Active, Inactive]}
     Agent:
       type: object
-      required: [id, name, dateOfBirth, pincode, city, state, country, addressLine1, addressLine2, email, mobileCountry, mobile, about, source, status, createdAt, createdBy, updatedBy, updatedAt, lastInvitedAt, passwordSetAt, invitationExpiresAt, invitationExpired]
+      required: [id, name, dateOfBirth, pincode, city, state, country, addressLine1, addressLine2, email, mobileCountry, mobile, about, source, status, createdAt, createdBy, updatedBy, updatedAt, lastInvitedAt, passwordSetAt, invitationExpiresAt, invitationExpired, invitationExpiringSoon]
       properties:
         id: {type: string, format: uuid}
         dateOfBirth: {type: string, format: date}
@@ -1424,6 +1424,7 @@ components:
         passwordSetAt: {type: [string, "null"], format: date-time, description: "When the agent first set a password; null if never, or before this was recorded"}
         invitationExpiresAt: {type: [string, "null"], format: date-time, description: "Deadline for the current unused invitation; null when there is no current invitation"}
         invitationExpired: {type: boolean, description: "Whether an unused agent invitation link has expired"}
+        invitationExpiringSoon: {type: boolean, description: "Whether an unused agent invitation link expires within 24 hours"}
     AgentInvitationResult:
       type: object
       required: [sent, message]

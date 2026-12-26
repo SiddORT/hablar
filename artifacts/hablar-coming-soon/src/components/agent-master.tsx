@@ -341,6 +341,13 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                               <span className="ag-since-label ag-expiry-label">Invitation expires:</span> {when(agent.invitationExpiresAt)}
                             </div>
                           )}
+                          {agent.invitationExpiringSoon && (
+                            <span className="aw-pill ag-invitation-expiring" role="status"
+                              title="The unused invitation link expires within 24 hours."
+                              data-testid={`status-invitation-expiring-${agent.id}`}>
+                              Invitation expires soon
+                            </span>
+                          )}
                           {agent.invitationExpired && (
                             <span className="aw-pill ag-invitation-expired" role="status"
                               title="The unused invitation link has expired."

@@ -238,10 +238,10 @@ html body:has(.aw-shell) .aw-event:hover :is(strong, time, dt) { color: var(--ac
   html body:has(.aw-shell) .aw-event:hover { transform: none; }
 }
 
-/* Table-heading gradient on the menu bar and sidebar, with a white "float" hover. */
-.aw-shell .aw-nav { background: linear-gradient(90deg, #ffe6c7, #ffd9e7 28%, #eadcff 52%, #d8e8ff 76%, #d2f4ea); }
+/* Table-heading gradient on the sidebar, with a white "float" hover. */
 .aw-shell .aw-side { background: linear-gradient(180deg, #ffe6c7, #ffd9e7 28%, #eadcff 52%, #d8e8ff 76%, #d2f4ea); }
-.aw-shell .aw-profile-trigger, .aw-shell .aw-side-collapse { background: #fff; }
+.aw-shell .aw-profile-trigger { background: var(--theme-surface-soft); }
+.aw-shell .aw-side-collapse { background: #fff; }
 .aw-shell .aw-profile-trigger { transition: transform .2s ease, box-shadow .2s ease; }
 .aw-shell .aw-profile-trigger:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgb(30 24 45 / 14%); }
 .aw-shell .aw-side-collapse { transition: transform .2s ease, box-shadow .2s ease; }

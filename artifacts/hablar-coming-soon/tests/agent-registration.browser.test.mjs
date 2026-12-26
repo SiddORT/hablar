@@ -95,3 +95,67 @@ test('public agent registration retains entries when moving back and forward', a
     assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain after going forward`);
   }
 });
+
+test('repeated Enter while agent registration is pending sends one request', async (t) => {
+  const page = await browser.newPage();
+  t.after(async () => {
+    releaseRegistration?.();
+    await page.close();
+  });
+
+  const registrationRequests = [];
+  let releaseRegistration;
+  let registrationStarted;
+  const started = new Promise((resolve) => { registrationStarted = resolve; });
+
+  await page.route('**/api/pincodes/110001', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ city: 'New Delhi', state: 'Delhi' }),
+  }));
+  await page.route('**/api/agents/register', async (route) => {
+    registrationRequests.push(JSON.parse(route.request().postData() || '{}'));
+    registrationStarted();
+    await new Promise((resolve) => { releaseRegistration = resolve; });
+    await route.fulfill({
+      status: 201,
+      contentType: 'application/json',
+      body: JSON.stringify({ message: 'Your agent registration has been received.' }),
+    });
+  });
+
+  await page.goto(`${appUrl}/portals/agent-registration`, { waitUntil: 'networkidle' });
+  await page.getByTestId('input-agent-name').fill('Browser Test Agent');
+  await page.getByTestId('input-agent-dateOfBirth').fill('1990-01-01');
+  await page.getByTestId('input-agent-email').fill('agent@example.com');
+  await page.getByTestId('input-agent-mobile').fill('9876543210');
+  await page.getByTestId('input-agent-about').fill('I want to support people who need someone to listen.');
+  await page.getByTestId('button-agent-next').click();
+
+  await page.getByTestId('input-agent-pincode').fill('110001');
+  await page.waitForFunction(() =>
+    document.querySelector('[data-testid="input-agent-city"]')?.value === 'New Delhi',
+  );
+  await page.getByTestId('input-agent-addressLine1').fill('1 Example Street');
+  await page.getByTestId('input-agent-consent').check();
+
+  const addressLine = page.getByTestId('input-agent-addressLine1');
+  await addressLine.press('Enter');
+  await started;
+  await addressLine.press('Enter');
+
+  const submit = page.getByTestId('button-register-agent');
+  await assert.doesNotReject(() => submit.waitFor({ state: 'visible' }));
+  assert.equal(await submit.isDisabled(), true, 'the submit button stays disabled while saving');
+  assert.match(await submit.innerText(), /Sending/);
+  assert.equal(registrationRequests.length, 1, 'only the first submission reaches the API');
+
+  releaseRegistration();
+  await page.getByTestId('text-agent-confirmation').waitFor({ state: 'visible' });
+  assert.equal(
+    await page.getByTestId('text-agent-confirmation').innerText(),
+    'Your agent registration has been received.',
+  );
+  assert.equal(await page.getByTestId('button-register-agent').count(), 0, 'success replaces the pending form');
+  assert.equal(registrationRequests.length, 1);
+});

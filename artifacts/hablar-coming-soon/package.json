@@ -9,6 +9,7 @@
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:seo": "node --test tests/seo.test.mjs",
+    "test:agent-registration": "node --test tests/agent-registration.browser.test.mjs",
     "test:loader": "node --test tests/site-loader.browser.test.mjs",
     "test:signup": "node --test tests/signup.browser.test.mjs",
     "test:spacing": "node --test tests/landing-spacing.browser.test.mjs",
@@ -16,7 +17,6 @@
     "test:template-preview": "node --test tests/template-preview.browser.test.mjs",
     "test:waitlist-export": "node --test tests/waitlist-export.browser.test.mjs",
     "test:download-logs": "node --test tests/download-logs.browser.test.mjs",
-    "test:agent-registration": "node --test tests/agent-registration.browser.test.mjs",
     "test:listening-removal": "node --test --test-name-pattern='Listening Moment removes only' tests/signup.browser.test.mjs"
   },
   "devDependencies": {

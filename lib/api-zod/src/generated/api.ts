@@ -546,6 +546,109 @@ export const UpdateSystemSettingsResponse = zod.object({
 
 
 /**
+ * @summary Read saved SMTP settings; secrets are never returned
+ */
+export const GetEmailSettingsResponse = zod.object({
+  "source": zod.enum(['saved', 'environment', 'none']),
+  "host": zod.string(),
+  "port": zod.number().int().nullable(),
+  "username": zod.string(),
+  "fromAddress": zod.string(),
+  "adminAddress": zod.string(),
+  "passwordSet": zod.boolean()
+})
+
+
+/**
+ * @summary Save SMTP settings; a blank secret keeps the saved one; audited
+ */
+export const UpdateEmailSettingsHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const updateEmailSettingsBodyHostMax = 253;
+
+export const updateEmailSettingsBodyPortMax = 65535;
+
+export const updateEmailSettingsBodyUsernameMax = 254;
+
+export const updateEmailSettingsBodyPasswordMax = 1024;
+
+export const updateEmailSettingsBodyFromAddressMax = 254;
+
+export const updateEmailSettingsBodyAdminAddressMax = 254;
+
+
+
+export const UpdateEmailSettingsBody = zod.object({
+  "host": zod.string().min(1).max(updateEmailSettingsBodyHostMax),
+  "port": zod.number().int().min(1).max(updateEmailSettingsBodyPortMax),
+  "username": zod.string().min(1).max(updateEmailSettingsBodyUsernameMax),
+  "password": zod.string().max(updateEmailSettingsBodyPasswordMax).optional(),
+  "fromAddress": zod.string().min(1).max(updateEmailSettingsBodyFromAddressMax),
+  "adminAddress": zod.string().max(updateEmailSettingsBodyAdminAddressMax).optional()
+})
+
+export const UpdateEmailSettingsResponse = zod.object({
+  "source": zod.enum(['saved', 'environment', 'none']),
+  "host": zod.string(),
+  "port": zod.number().int().nullable(),
+  "username": zod.string(),
+  "fromAddress": zod.string(),
+  "adminAddress": zod.string(),
+  "passwordSet": zod.boolean()
+})
+
+
+/**
+ * @summary Read saved SMS settings; secrets are never returned
+ */
+export const GetSmsSettingsResponse = zod.object({
+  "providerName": zod.string(),
+  "apiUrl": zod.string(),
+  "senderId": zod.string(),
+  "apiKeySet": zod.boolean(),
+  "apiSecretSet": zod.boolean()
+})
+
+
+/**
+ * @summary Save SMS settings; a blank secret keeps the saved one; audited
+ */
+export const UpdateSmsSettingsHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const updateSmsSettingsBodyProviderNameMax = 100;
+
+export const updateSmsSettingsBodyApiUrlMax = 500;
+
+export const updateSmsSettingsBodyApiKeyMax = 1024;
+
+export const updateSmsSettingsBodyApiSecretMax = 1024;
+
+export const updateSmsSettingsBodySenderIdMax = 64;
+
+
+
+export const UpdateSmsSettingsBody = zod.object({
+  "providerName": zod.string().min(1).max(updateSmsSettingsBodyProviderNameMax),
+  "apiUrl": zod.string().min(1).max(updateSmsSettingsBodyApiUrlMax),
+  "apiKey": zod.string().max(updateSmsSettingsBodyApiKeyMax).optional(),
+  "apiSecret": zod.string().max(updateSmsSettingsBodyApiSecretMax).optional(),
+  "senderId": zod.string().min(1).max(updateSmsSettingsBodySenderIdMax)
+})
+
+export const UpdateSmsSettingsResponse = zod.object({
+  "providerName": zod.string(),
+  "apiUrl": zod.string(),
+  "senderId": zod.string(),
+  "apiKeySet": zod.boolean(),
+  "apiSecretSet": zod.boolean()
+})
+
+
+/**
  * @summary View waitlist contacts, newest first; every successful call is audited
  */
 export const ViewWaitlistContactsHeader = zod.object({

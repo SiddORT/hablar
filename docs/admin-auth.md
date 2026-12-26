@@ -194,6 +194,47 @@ a leading apostrophe. The workbook stores every contact value as a text cell.
 A downloaded file holds readable contacts and is outside the application's
 encryption and audit protection. No migration is needed.
 
+## Settings
+
+`/admin/settings` (from the profile menu) has two sections. **General** holds the
+system timezone, date format and time format. **Communication** holds **SMS**
+and **Email**.
+
+Apply `0010_communication_settings.sql` through the migration process above
+before starting this API version. Without its `smtp_settings` table the API
+cannot tell what is saved, so it sends no email at all.
+
+`GET`/`PUT /api/auth/settings/email` and `/api/auth/settings/sms` require an
+active superadmin session; saves also require the same Origin and intent checks
+as other writes. Each save appends `email_settings_updated` or
+`sms_settings_updated`, with no setting values, in the same transaction, so
+nothing is saved if the audit entry cannot be written.
+
+SMTP username, password, from address and administrator address, and the SMS API
+key, API secret and sender ID, are encrypted with the authentication derivation
+(they depend on the same unchanged `SESSION_SECRET`). SMTP host and port, and
+the SMS provider name and API URL, are ordinary columns.
+
+Passwords, keys and secrets are write-only: responses only say whether one is
+saved, and a blank field keeps it. Changing the SMTP host requires the password
+again. A saved API secret can be replaced but not removed from this screen.
+
+### Which email settings are used
+
+- Nothing saved: the `SMTP_*` and `ADMIN_NOTIFICATION_EMAIL` environment
+  secrets, as before. The Email page says so, without showing their values.
+- Saved: only the saved values, for every email, from the next send without a
+  restart. Nothing is taken from the environment, so a blank administrator
+  address means no administrator notices.
+- Saved values that cannot be read: no email is sent and there is no fallback.
+  Signups and agent registrations are still saved.
+
+SMS settings are stored only. The app does not send SMS; SMS sending, when
+added, is to use these saved settings.
+
+Disposable-schema checks with test data and no real email:
+`COMMUNICATION_POSTGRES_TESTS=1 uv run --locked python -m unittest discover -s artifacts/api-server/tests -p test_communication_settings.py -v`.
+
 ## Crawler handling
 
 All three route roots and descendants receive initial noindex metadata in Vite

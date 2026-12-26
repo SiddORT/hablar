@@ -53,6 +53,9 @@ FIELDS = {
     "auth_audit": {"event": "event", "occurred_at": "timestamp", "ip": "ip",
                    "user_agent": "user_agent"},
     "auth_throttle_attempts": {"attempted_at": "attempted_at"},
+    "smtp_settings": {"username": "username", "password": "password",
+                      "from_address": "fromAddress", "admin_address": "adminAddress"},
+    "sms_settings": {"api_key": "apiKey", "api_secret": "apiSecret", "sender_id": "senderId"},
 }
 BOOLEAN_COLUMNS = {("users", "enabled")}
 

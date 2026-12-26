@@ -20,6 +20,7 @@ const REASONS: Record<string, string> = {
 const EVENTS: Record<string, string> = {
   login: 'Signed in', logout: 'Signed out', contacts_viewed: 'Viewed waitlist contacts',
   contacts_exported_csv: 'Exported waitlist contacts (CSV)', contacts_exported_xlsx: 'Exported waitlist contacts (Excel)',
+  email_settings_updated: 'Updated email settings', sms_settings_updated: 'Updated SMS settings',
 };
 
 function label(value: string, known: Record<string, string>) {
@@ -256,7 +257,7 @@ function ActivityLogs({ onAuthLost, when }: Pick<Props, 'onAuthLost'> & { when: 
         <div>
           <span className="section-kicker">Authentication history</span>
           <h1 id="aw-logs-heading" ref={headingRef} tabIndex={-1}>Activity Logs</h1>
-          <p className="aw-muted">Superadmin sign-in, waitlist viewing and export history.</p>
+          <p className="aw-muted">Superadmin sign-in, waitlist viewing, export and communication settings history.</p>
         </div>
         <div className="aw-logs-actions">
           <button type="button" className="aw-btn aw-filter-toggle" onClick={() => setFiltersOpen((open) => !open)}
@@ -443,7 +444,7 @@ export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
   const isLogs = path === '/admin/activity-logs';
   const isLanguages = path === '/admin/masters/languages';
   const isIssues = path === '/admin/masters/issues';
-  const isSettings = path === '/admin/settings';
+  const isSettings = path === '/admin/settings' || path.startsWith('/admin/settings/');
   const isAgents = path === '/admin/agents';
   const isWaitlist = path === '/admin/waitlist';
   const [display, setDisplay] = useState<DisplaySettings>(DEFAULT_DISPLAY);

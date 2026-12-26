@@ -79,7 +79,7 @@ class EmailSettings:
     admin_recipient_invalid: bool = False
 
 
-def _valid_email(value: str) -> bool:
+def valid_email(value: str) -> bool:
     if any(character in value for character in "\r\n"):
         return False
     parsed_name, parsed_address = parseaddr(value)
@@ -87,7 +87,7 @@ def _valid_email(value: str) -> bool:
 
 
 def email_configuration() -> tuple[EmailSettings | None, list[str]]:
-    """Read SMTP settings without ever exposing their values in diagnostics."""
+    """Read the environment SMTP settings without ever exposing their values in diagnostics."""
     required = {
         "SMTP_HOST": os.environ.get("SMTP_HOST", "").strip(),
         "SMTP_PORT": os.environ.get("SMTP_PORT", "").strip(),
@@ -96,7 +96,7 @@ def email_configuration() -> tuple[EmailSettings | None, list[str]]:
         "SMTP_FROM_EMAIL": os.environ.get("SMTP_FROM_EMAIL", "").strip(),
     }
     missing = [name for name, value in required.items() if not value]
-    if required["SMTP_FROM_EMAIL"] and not _valid_email(required["SMTP_FROM_EMAIL"]):
+    if required["SMTP_FROM_EMAIL"] and not valid_email(required["SMTP_FROM_EMAIL"]):
         missing.append("SMTP_FROM_EMAIL")
     try:
         port = int(required["SMTP_PORT"]) if required["SMTP_PORT"] else 0
@@ -111,7 +111,7 @@ def email_configuration() -> tuple[EmailSettings | None, list[str]]:
         return None, sorted(set(missing))
 
     admin_raw = os.environ.get("ADMIN_NOTIFICATION_EMAIL", "").strip()
-    admin_invalid = bool(admin_raw) and not _valid_email(admin_raw)
+    admin_invalid = bool(admin_raw) and not valid_email(admin_raw)
     return (
         EmailSettings(
             host=required["SMTP_HOST"],
@@ -126,14 +126,13 @@ def email_configuration() -> tuple[EmailSettings | None, list[str]]:
     )
 
 
-def configuration_warnings() -> list[str]:
-    settings, missing = email_configuration()
+def configuration_warnings(settings: EmailSettings | None, missing: list[str]) -> list[str]:
     if missing:
         return [f"Waitlist SMTP delivery is missing or has invalid settings: {', '.join(missing)}."]
     if settings and settings.admin_recipient_invalid:
         return ["Waitlist administrator notifications are disabled because ADMIN_NOTIFICATION_EMAIL is invalid."]
     if settings and not settings.admin_recipient:
-        return ["Waitlist administrator notifications are disabled because ADMIN_NOTIFICATION_EMAIL is not configured."]
+        return ["Waitlist administrator notifications are disabled because no administrator address is configured."]
     return []
 
 

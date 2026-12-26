@@ -354,6 +354,70 @@ paths:
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
         "422": {description: Invalid setting}
+  /auth/settings/email:
+    get:
+      operationId: getEmailSettings
+      tags: [auth]
+      summary: Read saved SMTP settings; secrets are never returned
+      responses:
+        "200":
+          description: Settings without any secret value
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/EmailSettings"}
+        "401": {description: No active superadmin session}
+    put:
+      operationId: updateEmailSettings
+      tags: [auth]
+      summary: Save SMTP settings; a blank secret keeps the saved one; audited
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/EmailSettingsInput"}
+      responses:
+        "200":
+          description: Settings saved
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/EmailSettings"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "422": {description: Invalid setting or a required secret is missing}
+  /auth/settings/sms:
+    get:
+      operationId: getSmsSettings
+      tags: [auth]
+      summary: Read saved SMS settings; secrets are never returned
+      responses:
+        "200":
+          description: Settings without any secret value
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SmsSettings"}
+        "401": {description: No active superadmin session}
+    put:
+      operationId: updateSmsSettings
+      tags: [auth]
+      summary: Save SMS settings; a blank secret keeps the saved one; audited
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SmsSettingsInput"}
+      responses:
+        "200":
+          description: Settings saved
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SmsSettings"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "422": {description: Invalid setting or a required secret is missing}
   /auth/waitlist/view:
     post:
       operationId: viewWaitlistContacts
@@ -730,6 +794,47 @@ components:
         timezones:
           type: array
           items: {type: string}
+    EmailSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [host, port, username, fromAddress]
+      properties:
+        host: {type: string, minLength: 1, maxLength: 253}
+        port: {type: integer, minimum: 1, maximum: 65535}
+        username: {type: string, minLength: 1, maxLength: 254}
+        password: {type: string, maxLength: 1024, writeOnly: true}
+        fromAddress: {type: string, minLength: 1, maxLength: 254}
+        adminAddress: {type: string, maxLength: 254}
+    EmailSettings:
+      type: object
+      required: [source, host, port, username, fromAddress, adminAddress, passwordSet]
+      properties:
+        source: {type: string, enum: [saved, environment, none]}
+        host: {type: string}
+        port: {type: [integer, "null"]}
+        username: {type: string}
+        fromAddress: {type: string}
+        adminAddress: {type: string}
+        passwordSet: {type: boolean}
+    SmsSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [providerName, apiUrl, senderId]
+      properties:
+        providerName: {type: string, minLength: 1, maxLength: 100}
+        apiUrl: {type: string, minLength: 1, maxLength: 500}
+        apiKey: {type: string, maxLength: 1024, writeOnly: true}
+        apiSecret: {type: string, maxLength: 1024, writeOnly: true}
+        senderId: {type: string, minLength: 1, maxLength: 64}
+    SmsSettings:
+      type: object
+      required: [providerName, apiUrl, senderId, apiKeySet, apiSecretSet]
+      properties:
+        providerName: {type: string}
+        apiUrl: {type: string}
+        senderId: {type: string}
+        apiKeySet: {type: boolean}
+        apiSecretSet: {type: boolean}
     AdminLogs:
       type: object
       required: [items, nextCursor]

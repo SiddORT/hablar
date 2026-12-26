@@ -18,7 +18,8 @@ from slowapi import Limiter
 from admin_auth import actor_names, client_details, locked_session, require_intent, unauthorized
 from auth_crypto import FIELDS, decrypt, decrypt_value, lookup
 from auth_store import insert_record, update_record
-from email_delivery import agent_registration_message, email_configuration, send_email
+from communication_settings import load_email_configuration
+from email_delivery import agent_registration_message, send_email
 from pincodes import PINCODE_PATTERN, LookupUnavailable, lookup_pincode
 
 logger = logging.getLogger("hablar.agents")
@@ -225,7 +226,7 @@ async def register_agent(request: Request, payload: AgentInput, background_tasks
     except asyncpg.UniqueViolationError:
         raise HTTPException(409, DUPLICATE) from None
     # Sent after the response: a mail problem must not fail a saved registration.
-    mail_config, _ = email_configuration()
+    mail_config, _ = await load_email_configuration(request.app.state.db_pool)
     if mail_config and mail_config.admin_recipient:
         background_tasks.add_task(notify_registration, mail_config)
     else:

@@ -40,8 +40,8 @@ class FakeConnection:
         return FakeTransaction()
 
     async def fetchrow(self, query, *args):
-        if "system_settings" in query:
-            return None  # no saved display settings: defaults apply
+        if "system_settings" in query or "smtp_settings" in query:
+            return None  # nothing saved: defaults and environment secrets apply
         self.query = query
         self.args = args
         return self.inserted_signup

@@ -311,6 +311,83 @@ export interface SystemSettings {
   timezones: string[];
 }
 
+export interface EmailSettingsInput {
+  /**
+     * @minLength 1
+     * @maxLength 253
+     */
+  host: string;
+  /**
+     * @minimum 1
+     * @maximum 65535
+     */
+  port: number;
+  /**
+     * @minLength 1
+     * @maxLength 254
+     */
+  username: string;
+  /** @maxLength 1024 */
+  password?: string;
+  /**
+     * @minLength 1
+     * @maxLength 254
+     */
+  fromAddress: string;
+  /** @maxLength 254 */
+  adminAddress?: string;
+}
+
+export type EmailSettingsSource = typeof EmailSettingsSource[keyof typeof EmailSettingsSource];
+
+
+export const EmailSettingsSource = {
+  saved: 'saved',
+  environment: 'environment',
+  none: 'none',
+} as const;
+
+export interface EmailSettings {
+  source: EmailSettingsSource;
+  host: string;
+  /** @nullable */
+  port: number | null;
+  username: string;
+  fromAddress: string;
+  adminAddress: string;
+  passwordSet: boolean;
+}
+
+export interface SmsSettingsInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  providerName: string;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  apiUrl: string;
+  /** @maxLength 1024 */
+  apiKey?: string;
+  /** @maxLength 1024 */
+  apiSecret?: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  senderId: string;
+}
+
+export interface SmsSettings {
+  providerName: string;
+  apiUrl: string;
+  senderId: string;
+  apiKeySet: boolean;
+  apiSecretSet: boolean;
+}
+
 export interface AdminLogEvent {
   id: string;
   event: string;

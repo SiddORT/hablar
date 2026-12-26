@@ -151,7 +151,7 @@ class WaitlistHttpIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.restore_isolated_state)
 
         self.mail_patch = patch.object(
-            fastapi_app, "email_configuration", return_value=(None, ["SMTP_HOST"])
+            fastapi_app, "load_email_configuration", return_value=(None, ["SMTP_HOST"])
         )
         self.mail_patch.start()
         self.addCleanup(self.mail_patch.stop)

@@ -37,7 +37,8 @@ class WaitlistPostgresTests(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(self.connection.close)
         # Session-local copies shadow application tables. Real signup records
         # cannot be read, changed, or notified by these requests.
-        for table in ("waitlist_signups", "waitlist_email_logs"):
+        # An empty smtp_settings copy keeps these checks on the test environment.
+        for table in ("waitlist_signups", "waitlist_email_logs", "smtp_settings"):
             await self.connection.execute(
                 f"CREATE TEMP TABLE {table} (LIKE public.{table} INCLUDING ALL)"
             )

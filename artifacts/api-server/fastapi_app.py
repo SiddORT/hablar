@@ -32,6 +32,7 @@ from agents import public_router as agent_public_router, router as agents_router
 from languages import router as languages_router
 from issues import router as issues_router
 from system_settings import router as settings_router
+from communication_settings import load_email_configuration, router as communication_router
 from display_settings import load_display_settings
 from waitlist_export import MEDIA_TYPES, build_csv, build_xlsx, signed_up
 from auth_store import audit, now, provision, reconcile, reconciliation_loop, stamp
@@ -40,7 +41,6 @@ from email_delivery import (
     admin_notification_message,
     configuration_warnings,
     confirmation_message,
-    email_configuration,
     LAUNCH_UPDATE_COPY,
     LAUNCH_UPDATE_SUBJECT,
     launch_update_message,
@@ -336,9 +336,6 @@ async def lifespan(app: FastAPI):
     if not database_url:
         raise RuntimeError("DATABASE_URL is required for the HABLAR API.")
 
-    for warning in configuration_warnings():
-        logger.warning("%s", warning)
-
     app.state.db_pool = await asyncpg.create_pool(
         **_database_connection_args(database_url),
         min_size=1,
@@ -347,6 +344,8 @@ async def lifespan(app: FastAPI):
         command_timeout=10,
     )
     try:
+        for warning in configuration_warnings(*await load_email_configuration(app.state.db_pool)):
+            logger.warning("%s", warning)
         await provision(app.state.db_pool)
         await reconcile(app.state.db_pool)
         auth_cleanup = asyncio.create_task(reconciliation_loop(app.state.db_pool))
@@ -373,6 +372,7 @@ app.include_router(auth_router)
 app.include_router(languages_router)
 app.include_router(issues_router)
 app.include_router(settings_router)
+app.include_router(communication_router)
 app.include_router(agents_router)
 app.include_router(agent_public_router)
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -404,7 +404,11 @@ async def validation_error_handler(
     # Do not echo Pydantic's `input` field: it can contain contact information.
     return JSONResponse(
         status_code=422,
-        content={"detail": "Check the agent details: name, date of birth, pincode, address, email and mobile number."
+        content={"detail": "Check the email settings: host, port (1–65535), username, password and email addresses."
+                 if _request.url.path == "/api/auth/settings/email"
+                 else "Check the SMS settings: provider name, an https:// API URL, API key and sender ID."
+                 if _request.url.path == "/api/auth/settings/sms"
+                 else "Check the agent details: name, date of birth, pincode, address, email and mobile number."
                  if _request.url.path.startswith(("/api/auth/agents", "/api/agents/", "/api/pincodes/"))
                  else "Enter an issue name of 1–100 characters, an optional description of up to 2000 characters, and valid filters."
                  if _request.url.path.startswith("/api/auth/issues")
@@ -478,7 +482,7 @@ async def send_launch_update(
             detail="Review the message and submit the exact approval phrase.",
         )
 
-    mail_config, missing_settings = email_configuration()
+    mail_config, missing_settings = await load_email_configuration(request.app.state.db_pool)
     if missing_settings or mail_config is None:
         raise HTTPException(
             status_code=503,
@@ -721,7 +725,7 @@ async def create_waitlist_signup(
     email_lookup_hash = _contact_lookup_hash(email, "email") if email else None
     phone_ciphertext = _encrypt_contact(phone, "phone") if phone else None
     phone_lookup_hash = _contact_lookup_hash(phone, "phone") if phone else None
-    mail_config, missing_settings = email_configuration()
+    mail_config, missing_settings = await load_email_configuration(request.app.state.db_pool)
     smtp_ready = mail_config is not None and not missing_settings
 
     query = """
@@ -833,7 +837,7 @@ async def create_waitlist_signup(
                 else:
                     logger.warning(
                         "Waitlist administrator notification skipped because "
-                        "ADMIN_NOTIFICATION_EMAIL is not configured."
+                        "no administrator address is configured."
                     )
 
     if not inserted_signup:

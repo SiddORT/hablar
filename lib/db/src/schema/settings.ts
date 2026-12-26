@@ -1,5 +1,9 @@
 import { sql } from "drizzle-orm";
-import { check, pgTable, smallint, timestamp, varchar } from "drizzle-orm/pg-core";
+import { check, customType, integer, pgTable, smallint, timestamp, varchar } from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
+  dataType: () => "bytea",
+});
 
 export const systemSettingsTable = pgTable("system_settings", {
   id: smallint("id").primaryKey().default(1),
@@ -12,3 +16,30 @@ export const systemSettingsTable = pgTable("system_settings", {
   check("system_settings_date_check", sql`${table.dateFormat} IN ('DD MMM YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'MMM DD, YYYY')`),
   check("system_settings_time_check", sql`${table.timeFormat} IN ('12h', '24h')`),
 ]);
+
+// SMTP and SMS settings. bytea columns are encrypted by the API.
+export const smtpSettingsTable = pgTable("smtp_settings", {
+  id: smallint("id").primaryKey().default(1),
+  host: varchar("host", { length: 253 }).notNull(),
+  port: integer("port").notNull(),
+  username: bytea("username").notNull(),
+  password: bytea("password").notNull(),
+  fromAddress: bytea("from_address").notNull(),
+  adminAddress: bytea("admin_address"),
+  keyVersion: smallint("key_version").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  check("smtp_settings_single_check", sql`${table.id} = 1`),
+  check("smtp_settings_port_check", sql`${table.port} BETWEEN 1 AND 65535`),
+]);
+
+export const smsSettingsTable = pgTable("sms_settings", {
+  id: smallint("id").primaryKey().default(1),
+  providerName: varchar("provider_name", { length: 100 }).notNull(),
+  apiUrl: varchar("api_url", { length: 500 }).notNull(),
+  apiKey: bytea("api_key").notNull(),
+  apiSecret: bytea("api_secret"),
+  senderId: bytea("sender_id").notNull(),
+  keyVersion: smallint("key_version").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [check("sms_settings_single_check", sql`${table.id} = 1`)]);

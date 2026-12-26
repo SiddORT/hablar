@@ -55,6 +55,8 @@ class FakeLaunchConnection:
         return len(self._eligible_signups(query, args))
 
     async def fetchrow(self, query, *_args):
+        if "smtp_settings" in query:
+            return None  # nothing saved: environment secrets apply
         if "SELECT started_at" in query:
             return self.dispatch
         if "INSERT INTO waitlist_launch_email_dispatches" in query:

@@ -125,8 +125,8 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
                         patch.object(agents, "require_intent"),
                         patch.object(agents, "lookup_pincode", AsyncMock(return_value=PLACE)),
                         patch.object(agents.limiter, "enabled", False),
-                        patch.object(agents, "email_configuration", return_value=(
-                            SimpleNamespace(admin_recipient="admin@example.com"), []))]
+                        patch.object(agents, "load_email_configuration", AsyncMock(return_value=(
+                            SimpleNamespace(admin_recipient="admin@example.com"), [])))]
         self.tasks = BackgroundTasks()
         for item in self.patches:
             item.start()

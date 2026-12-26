@@ -200,6 +200,13 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 .aw-settings-field { display: grid; gap: 6px; font-weight: 700; }
 .aw-settings-field .themed-select { width: 100%; }
 .aw-settings .aw-btn { justify-self: start; min-height: 44px; padding-inline: 20px; }
+.aw-settings-field .lm-input { width: 100%; min-width: 0; min-height: 44px; font-weight: 400; }
+.aw-settings-field .aw-muted { font-weight: 400; }
+.aw-settings-note { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.aw-subnav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.aw-subnav--inner { padding-left: 12px; border-left: 2px solid var(--theme-border); }
+.aw-shell .aw-subnav-link { justify-content: center; min-height: 44px; min-width: 96px; padding-inline: 18px; text-decoration: none; }
+.aw-shell .aw-subnav-link.is-active, .aw-shell .aw-subnav-link.is-active:hover { background: var(--theme-accent); border-color: var(--theme-accent); color: #fff; }
 .aw-shell .aw-table { min-width: 780px; }
 
 /* Table pager, shared by every admin table */

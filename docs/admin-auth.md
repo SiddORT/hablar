@@ -6,7 +6,7 @@ workspace.
 
 ## Agents
 
-Apply all migrations, through `0009_encrypted_columns.sql`, before starting the
+Apply all migrations, through `0011_agent_about.sql`, before starting the
 new API. Each personal field is encrypted in its own column (see
 [Encrypted columns](#encrypted-columns)), with keyed lookup hashes for email and
 mobile (both unique), using the authentication derivation; contact-data

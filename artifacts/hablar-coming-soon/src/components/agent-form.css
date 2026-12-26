@@ -7,6 +7,8 @@ html .agent-form .agent-input, html .agent-form .phone-country-select { width: 1
 html .agent-form .agent-input:read-only { background: var(--theme-surface-soft); color: var(--theme-muted); }
 html .agent-form .agent-input:focus-visible, html .agent-form .phone-country-select:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 1px; }
 html .agent-form .agent-input[aria-invalid="true"] { border-color: #c0392b; }
+html .agent-form textarea.agent-input { height: auto; min-height: 120px; line-height: 1.5; resize: vertical; }
+.agent-count { margin: 0; font-size: 12px; text-align: right; color: var(--theme-muted); }
 .agent-phone { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
 .agent-hint { margin: -4px 0 0; font-size: 12px; color: var(--theme-muted); }
 .agent-hint.is-error { color: #a1261b; font-weight: 700; }
@@ -21,11 +23,35 @@ html .agent-form .agent-input[aria-invalid="true"] { border-color: #c0392b; }
 .lm-dialog.ag-dialog { width: min(660px, calc(100vw - 24px)); grid-template-columns: minmax(0, 1fr); }
 body:has(.ag-dialog) [data-radix-popper-content-wrapper] { z-index: 70 !important; }
 
-/* Public registration page */
-.agent-card { width: min(100%, 680px); padding: 24px 28px; border-radius: 28px; background: var(--theme-surface); box-shadow: var(--panel-shadow); text-align: center; }
-.agent-card h1 { font: 700 clamp(26px, 4vw, 36px)/1.15 'Montserrat', sans-serif; letter-spacing: -.04em; margin: 8px 0; outline: none; }
-.agent-card > p { margin: 0 0 8px; color: var(--theme-muted); line-height: 1.6; }
+/* Public registration page: introduction on the left, form on the right. */
+html .portal-page.portal-page--register { overflow: visible; isolation: isolate; background: #f1f0f3; }
+/* The picture is fixed to the screen, so the long form never stretches it. */
+html .portal-page.portal-page--register::before { position: fixed; inset: 0; z-index: -1; width: auto; height: auto; border-radius: 0; opacity: 1; filter: none; background: url('../assets/admin-login-bg.jpg') center / cover no-repeat; }
+html .portal-page.portal-page--register .portal-main { flex: 1 0 auto; padding: 24px 0; }
+.register-layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: start; width: min(100%, 1180px); }
+.register-intro, .agent-card { border: 1px solid #fff; border-radius: 28px; box-shadow: var(--panel-shadow); }
+.register-intro { position: sticky; top: 24px; padding: 32px; background: rgb(255 255 255 / 82%); backdrop-filter: blur(14px); }
+.register-logo { display: block; width: min(100%, 220px); margin-bottom: 20px; }
+.register-logo .brand-logo { display: block; margin: -13% 0 -21%; }
+.register-logo:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 5px; border-radius: 8px; }
+.register-intro h1 { font: 700 clamp(30px, 4vw, 46px)/1.12 'Montserrat', sans-serif; letter-spacing: -.04em; margin: 10px 0 12px; outline: none; }
+.register-intro p { margin: 0; color: var(--theme-muted); font-size: 17px; line-height: 1.6; }
+.agent-card { min-width: 0; padding: 24px 28px; background: var(--theme-surface); text-align: center; }
+.agent-card .agent-form { margin-top: 0; }
+.agent-card [role="status"] p { color: var(--theme-muted); line-height: 1.6; }
 .agent-card .agent-actions .button-primary { width: 100%; min-height: 48px; border: 0; cursor: pointer; background: var(--theme-accent); color: #fff; }
 .agent-card .agent-actions .button-primary:disabled { opacity: .75; cursor: progress; transform: none; }
 .agent-card .admin-back { margin-top: 12px; }
-@media (max-width: 560px) { .agent-card { padding: 18px 16px; border-radius: 22px; } }
+@media (max-width: 900px) {
+  .register-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 680px; }
+  .register-intro { position: static; padding: 24px; text-align: center; }
+  .register-logo { width: 176px; margin: 0 auto 16px; }
+}
+@media (max-width: 560px) {
+  html .portal-page.portal-page--register .portal-main { padding: 12px 0; }
+  .register-intro { padding: 18px 16px; border-radius: 22px; }
+  .register-intro p { font-size: 15px; }
+  .agent-card { padding: 18px 16px; border-radius: 22px; }
+}
+/* A short desktop window must not pin the introduction over its own end. */
+@media (max-height: 560px) { .register-intro { position: static; } }

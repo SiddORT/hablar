@@ -33,7 +33,7 @@ FIELDS = {
         "name": "name", "date_of_birth": "dateOfBirth", "pincode": "pincode", "city": "city",
         "state": "state", "country": "country", "address_line1": "addressLine1",
         "address_line2": "addressLine2", "email": "email", "mobile_country": "mobileCountry",
-        "mobile": "mobile",
+        "mobile": "mobile", "about": "about",
     },
     "users": {
         "email": "email", "name": "name", "display_name": "display_name", "enabled": "enabled",

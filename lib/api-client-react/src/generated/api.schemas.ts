@@ -40,6 +40,11 @@ export interface AgentInput {
   mobileCountry: string;
   /** @pattern ^\+[1-9][0-9]{7,14}$ */
   mobile: string;
+  /**
+     * Why the applicant wants to be an agent. Public registration rejects a blank answer; the superadmin may leave it blank.
+     * @maxLength 1000
+     */
+  about?: string;
 }
 
 export type AgentStatusInputStatus = typeof AgentStatusInputStatus[keyof typeof AgentStatusInputStatus];
@@ -83,6 +88,7 @@ export interface Agent {
   email: string;
   mobileCountry: string;
   mobile: string;
+  about: string;
   source: AgentSource;
   status: AgentStatus;
   createdAt: string;

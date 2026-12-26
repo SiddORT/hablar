@@ -21,6 +21,7 @@ export interface Agent {
   email: string;
   mobileCountry: string;
   mobile: string;
+  about: string;
   source: AgentSource;
   status: AgentStatus;
   createdAt: Date;

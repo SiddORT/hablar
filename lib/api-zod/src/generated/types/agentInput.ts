@@ -41,4 +41,9 @@ export interface AgentInput {
   mobileCountry: string;
   /** @pattern ^\+[1-9][0-9]{7,14}$ */
   mobile: string;
+  /**
+     * Why the applicant wants to be an agent. Public registration rejects a blank answer; the superadmin may leave it blank.
+     * @maxLength 1000
+     */
+  about?: string;
 }

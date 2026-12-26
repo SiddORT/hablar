@@ -3,6 +3,7 @@ import { Link } from 'wouter';
 import { registerAgent, type AgentInput } from '@workspace/api-client-react';
 import { ArrowLeft, ArrowUpRight, Check } from 'lucide-react';
 import { AgentForm } from '@/components/agent-form';
+import { BrandLogo } from '@/components/brand-logo';
 import { PortalShell } from '@/components/portal-shell';
 
 export default function AgentRegisterPage() {
@@ -29,30 +30,40 @@ export default function AgentRegisterPage() {
   }
 
   return (
-    <PortalShell labelledBy="agent-register-heading">
-      <section className="agent-card">
-        {confirmation ? (
-          <div role="status">
-            <div className="admin-check" aria-hidden="true"><Check size={24} /></div>
+    <PortalShell labelledBy="agent-register-heading" register>
+      <div className="register-layout">
+        <div className="register-intro">
+          <Link href="/" className="register-logo" aria-label="HABLAR home" data-testid="link-home">
+            <BrandLogo src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`} alt="HABLAR — Your safe space to express" />
+          </Link>
+          <span className="section-kicker">Agent portal</span>
+          {confirmation ? (
             <h1 id="agent-register-heading" ref={heading} tabIndex={-1}>Registration received</h1>
-            <p data-testid="text-agent-confirmation">{confirmation}</p>
-          </div>
-        ) : (
-          <>
-            <span className="section-kicker">Agent portal</span>
-            <h1 id="agent-register-heading">Register as an agent</h1>
-            <p>Tell us about yourself. Every field is needed unless marked optional.</p>
+          ) : (
+            <>
+              <h1 id="agent-register-heading">Register as an agent</h1>
+              <p>Tell us about yourself. Every field is needed unless marked optional.</p>
+            </>
+          )}
+        </div>
+        <div className="agent-card">
+          {confirmation ? (
+            <div role="status">
+              <div className="admin-check" aria-hidden="true"><Check size={24} /></div>
+              <p data-testid="text-agent-confirmation">{confirmation}</p>
+            </div>
+          ) : (
             <AgentForm onSubmit={register} actions={(saving) => (
               <button type="submit" className="button-primary" disabled={saving} data-testid="button-register-agent">
                 {saving ? 'Sending…' : 'Submit registration'} <ArrowUpRight size={17} aria-hidden="true" />
               </button>
             )} />
-          </>
-        )}
-        <Link href="/portals" className="admin-back" data-testid="link-back-portals">
-          <ArrowLeft size={16} aria-hidden="true" /> All portals
-        </Link>
-      </section>
+          )}
+          <Link href="/portals" className="admin-back" data-testid="link-back-portals">
+            <ArrowLeft size={16} aria-hidden="true" /> All portals
+          </Link>
+        </div>
+      </div>
     </PortalShell>
   );
 }

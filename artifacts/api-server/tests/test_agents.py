@@ -20,7 +20,7 @@ from auth_store import insert_record
 import email_delivery
 from migrate import CONVERSIONS
 import pincodes
-from fastapi_app import _database_connection_args
+from fastapi_app import _database_connection_args, app
 
 PLACE = {"city": "Bengaluru", "state": "Karnataka", "country": "India"}
 
@@ -28,7 +28,8 @@ PLACE = {"city": "Bengaluru", "state": "Karnataka", "country": "India"}
 def details(**changes):
     return {"name": "  Asha Rao ", "dateOfBirth": "1990-05-20", "pincode": "560001",
             "addressLine1": "1 Main Road", "email": " Asha@Example.com ",
-            "mobileCountry": "in", "mobile": "+919876543210", **changes}
+            "mobileCountry": "in", "mobile": "+919876543210",
+            "about": "I enjoy listening.", **changes}
 
 
 async def add_admin(conn, name):
@@ -50,9 +51,37 @@ class AgentValidationTests(unittest.TestCase):
         for change in ({"name": " "}, {"pincode": "012345"}, {"pincode": "56001"},
                        {"dateOfBirth": "2999-01-01"}, {"dateOfBirth": "1899-12-31"},
                        {"mobile": "9876543210"}, {"mobile": "+91987654321"}, {"email": "nope"},
-                       {"addressLine1": ""}, {"status": "Active"}, {"source": "admin"}):
+                       {"addressLine1": ""}, {"about": "a" * 1001}, {"status": "Active"}, {"source": "admin"}):
             with self.assertRaises(ValidationError, msg=change):
                 agents.AgentInput(**details(**change))
+
+
+class RequestSizeTests(unittest.IsolatedAsyncioTestCase):
+    async def status(self, path, body):
+        """Send one request straight to the application."""
+        sent = []
+
+        async def receive():
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        async def send(message):
+            sent.append(message)
+
+        await app({"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST",
+                   "scheme": "http", "path": path, "raw_path": path.encode(), "root_path": "",
+                   "query_string": b"", "client": ("127.0.0.1", 1), "server": ("test", 80),
+                   "headers": [(b"content-type", b"application/json"),
+                               (b"content-length", str(len(body)).encode())]}, receive, send)
+        return sent[0]["status"]
+
+    async def test_longest_answer_fits_only_on_agent_routes(self):
+        # Escaped non-Latin text is the largest form an answer can take on the wire.
+        # The invalid pincode stops these before any database or lookup work.
+        body = json.dumps(details(about="\U0001F642" * 1000, pincode="012345")).encode()
+        self.assertGreater(len(body), 12000)
+        for path in ("/api/agents/register", "/api/auth/agents"):
+            self.assertEqual(await self.status(path, body), 422, path)
+        self.assertEqual(await self.status("/api/auth/login", body), 413)
 
 
 class MinimumAgeTests(unittest.IsolatedAsyncioTestCase):
@@ -114,7 +143,7 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
         async with self.pool.acquire() as conn:
             for filename in ("0001_admin_auth.sql", "0002_languages.sql", "0003_issues.sql",
                             "0004_optional_issue_description.sql", "0007_agents.sql", "0008_audit_details.sql",
-                            "0009_encrypted_columns.sql"):
+                            "0009_encrypted_columns.sql", "0011_agent_about.sql"):
                 await conn.execute((Path(__file__).resolve().parents[3] / "lib/db/drizzle" / filename).read_text())
                 if filename in CONVERSIONS:
                     await CONVERSIONS[filename](conn)
@@ -222,6 +251,28 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
         stored = b" ".join(bytes(value) for value in row.values() if isinstance(value, bytes)).lower()
         for secret in (b"asha", b"9876543210", b"560001", b"main road", b"1990-05-20"):
             self.assertNotIn(secret, stored)
+
+    async def test_introduction(self):
+        with self.assertRaises(HTTPException) as blank:
+            await self.register(about="  \n ")
+        self.assertEqual((blank.exception.status_code, blank.exception.detail), (422, agents.MISSING_ABOUT))
+        self.assertEqual((await self.listing())["total"], 0)
+        answer = "मैं सुनना चाहती हूँ।\nSecond line"
+        await self.register(about=f"  {answer} ")
+        item = (await self.listing())["items"][0]
+        self.assertEqual(item["about"], answer)
+        stored = await self.pool.fetchval("SELECT about FROM agents")
+        self.assertNotIn(b"Second line", bytes(stored))
+        edited = await agents.update_agent(uuid.UUID(item["id"]), self.request, self.input(about="Updated"))
+        self.assertEqual(edited["about"], "Updated")
+        # Older agents have no answer, and the superadmin can save them without one.
+        await self.pool.execute("UPDATE agents SET about=NULL")
+        self.assertEqual((await self.listing())["items"][0]["about"], "")
+        saved = await agents.update_agent(uuid.UUID(item["id"]), self.request, self.input(about=""))
+        self.assertEqual(saved["about"], "")
+        added = await agents.create_agent(self.request, self.input(
+            about="", email="ravi@example.com", mobile="+919876543211"))
+        self.assertEqual(added["about"], "")
 
     async def test_pincode_unknown_and_unavailable(self):
         with patch.object(agents, "lookup_pincode", AsyncMock(return_value=None)):

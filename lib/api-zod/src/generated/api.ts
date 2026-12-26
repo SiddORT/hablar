@@ -42,6 +42,7 @@ export const GetAgentsResponse = zod.object({
   "email": zod.string(),
   "mobileCountry": zod.string(),
   "mobile": zod.string(),
+  "about": zod.string(),
   "source": zod.enum(['self', 'admin']),
   "status": zod.enum(['Active', 'Inactive']),
   "createdAt": zod.coerce.date(),
@@ -76,6 +77,9 @@ export const createAgentBodyEmailMax = 254;
 
 export const createAgentBodyMobileCountryRegExp = new RegExp('^[a-z]{2}$');
 export const createAgentBodyMobileRegExp = new RegExp('^\\+[1-9][0-9]{7,14}$');
+export const createAgentBodyAboutDefault = ``;
+export const createAgentBodyAboutMax = 1000;
+
 
 
 export const CreateAgentBody = zod.object({
@@ -88,7 +92,8 @@ export const CreateAgentBody = zod.object({
   "addressLine2": zod.string().max(createAgentBodyAddressLine2Max).default(createAgentBodyAddressLine2Default),
   "email": zod.string().email().max(createAgentBodyEmailMax),
   "mobileCountry": zod.string().regex(createAgentBodyMobileCountryRegExp).describe('ISO code chosen in the country code list'),
-  "mobile": zod.string().regex(createAgentBodyMobileRegExp)
+  "mobile": zod.string().regex(createAgentBodyMobileRegExp),
+  "about": zod.string().max(createAgentBodyAboutMax).default(createAgentBodyAboutDefault).describe('Why the applicant wants to be an agent. Public registration rejects a blank answer; the superadmin may leave it blank.')
 })
 
 export const CreateAgentResponse = zod.object({
@@ -104,6 +109,7 @@ export const CreateAgentResponse = zod.object({
   "email": zod.string(),
   "mobileCountry": zod.string(),
   "mobile": zod.string(),
+  "about": zod.string(),
   "source": zod.enum(['self', 'admin']),
   "status": zod.enum(['Active', 'Inactive']),
   "createdAt": zod.coerce.date(),
@@ -137,6 +143,9 @@ export const updateAgentBodyEmailMax = 254;
 
 export const updateAgentBodyMobileCountryRegExp = new RegExp('^[a-z]{2}$');
 export const updateAgentBodyMobileRegExp = new RegExp('^\\+[1-9][0-9]{7,14}$');
+export const updateAgentBodyAboutDefault = ``;
+export const updateAgentBodyAboutMax = 1000;
+
 
 
 export const UpdateAgentBody = zod.object({
@@ -149,7 +158,8 @@ export const UpdateAgentBody = zod.object({
   "addressLine2": zod.string().max(updateAgentBodyAddressLine2Max).default(updateAgentBodyAddressLine2Default),
   "email": zod.string().email().max(updateAgentBodyEmailMax),
   "mobileCountry": zod.string().regex(updateAgentBodyMobileCountryRegExp).describe('ISO code chosen in the country code list'),
-  "mobile": zod.string().regex(updateAgentBodyMobileRegExp)
+  "mobile": zod.string().regex(updateAgentBodyMobileRegExp),
+  "about": zod.string().max(updateAgentBodyAboutMax).default(updateAgentBodyAboutDefault).describe('Why the applicant wants to be an agent. Public registration rejects a blank answer; the superadmin may leave it blank.')
 })
 
 export const UpdateAgentResponse = zod.object({
@@ -165,6 +175,7 @@ export const UpdateAgentResponse = zod.object({
   "email": zod.string(),
   "mobileCountry": zod.string(),
   "mobile": zod.string(),
+  "about": zod.string(),
   "source": zod.enum(['self', 'admin']),
   "status": zod.enum(['Active', 'Inactive']),
   "createdAt": zod.coerce.date(),
@@ -199,6 +210,7 @@ export const SetAgentStatusResponse = zod.object({
   "email": zod.string(),
   "mobileCountry": zod.string(),
   "mobile": zod.string(),
+  "about": zod.string(),
   "source": zod.enum(['self', 'admin']),
   "status": zod.enum(['Active', 'Inactive']),
   "createdAt": zod.coerce.date(),
@@ -227,6 +239,9 @@ export const registerAgentBodyEmailMax = 254;
 
 export const registerAgentBodyMobileCountryRegExp = new RegExp('^[a-z]{2}$');
 export const registerAgentBodyMobileRegExp = new RegExp('^\\+[1-9][0-9]{7,14}$');
+export const registerAgentBodyAboutDefault = ``;
+export const registerAgentBodyAboutMax = 1000;
+
 
 
 export const RegisterAgentBody = zod.object({
@@ -239,7 +254,8 @@ export const RegisterAgentBody = zod.object({
   "addressLine2": zod.string().max(registerAgentBodyAddressLine2Max).default(registerAgentBodyAddressLine2Default),
   "email": zod.string().email().max(registerAgentBodyEmailMax),
   "mobileCountry": zod.string().regex(registerAgentBodyMobileCountryRegExp).describe('ISO code chosen in the country code list'),
-  "mobile": zod.string().regex(registerAgentBodyMobileRegExp)
+  "mobile": zod.string().regex(registerAgentBodyMobileRegExp),
+  "about": zod.string().max(registerAgentBodyAboutMax).default(registerAgentBodyAboutDefault).describe('Why the applicant wants to be an agent. Public registration rejects a blank answer; the superadmin may leave it blank.')
 })
 
 export const RegisterAgentResponse = zod.object({

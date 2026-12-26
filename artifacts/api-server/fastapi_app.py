@@ -55,6 +55,8 @@ TERMS_VERSION = "draft-2026-10-27"
 ENCRYPTION_KEY_VERSION = 1
 PHONE_PATTERN = re.compile(r"^\+[1-9][0-9]{7,14}$")
 MAX_BODY_BYTES = 4096
+# Agent records carry a 1,000-character introduction; non-Latin or escaped text takes several bytes each.
+MAX_AGENT_BODY_BYTES = 16384
 LAUNCH_UPDATE_CAMPAIGN_ID = "hablar-launch-update-v1"
 LAUNCH_UPDATE_APPROVAL = "SEND ONE HABLAR LAUNCH UPDATE"
 logger = logging.getLogger("hablar.waitlist")
@@ -381,13 +383,15 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 @app.middleware("http")
 async def reject_oversized_requests(request: Request, call_next):
     content_length = request.headers.get("content-length")
-    if content_length and content_length.isdigit() and int(content_length) > MAX_BODY_BYTES:
+    limit = (MAX_AGENT_BODY_BYTES
+             if request.url.path.startswith(("/api/auth/agents", "/api/agents/")) else MAX_BODY_BYTES)
+    if content_length and content_length.isdigit() and int(content_length) > limit:
         return JSONResponse(status_code=413, content={"detail": "Request is too large."})
     if request.url.path.startswith(("/api/auth/", "/api/agents/")):
         body = bytearray()
         async for chunk in request.stream():
             body.extend(chunk)
-            if len(body) > MAX_BODY_BYTES:
+            if len(body) > limit:
                 return JSONResponse(status_code=413, content={"detail": "Request is too large."})
         request._body = bytes(body)
     response = await call_next(request)
@@ -408,7 +412,7 @@ async def validation_error_handler(
                  if _request.url.path == "/api/auth/settings/email"
                  else "Check the SMS settings: provider name, an https:// API URL, API key and sender ID."
                  if _request.url.path == "/api/auth/settings/sms"
-                 else "Check the agent details: name, date of birth, pincode, address, email and mobile number."
+                 else "Check the agent details: name, date of birth, pincode, address, email, mobile number and introduction."
                  if _request.url.path.startswith(("/api/auth/agents", "/api/agents/", "/api/pincodes/"))
                  else "Enter an issue name of 1–100 characters, an optional description of up to 2000 characters, and valid filters."
                  if _request.url.path.startswith("/api/auth/issues")

@@ -234,7 +234,7 @@ class CommunicationSettingsTests(unittest.IsolatedAsyncioTestCase):
         import agents
         agent = {"name": "Asha", "dateOfBirth": "1990-05-20", "pincode": "560001",
                  "addressLine1": "1 Main Road", "email": "asha@example.com", "mobileCountry": "in",
-                 "mobile": "+919876543210"}
+                 "mobile": "+919876543210", "about": "I enjoy listening."}
         place = {"city": "Bengaluru", "state": "Karnataka", "country": "India"}
         with patch.object(agents, "lookup_pincode", AsyncMock(return_value=place)), \
                 patch.object(agents, "send_email", AsyncMock(side_effect=OSError)) as send, \

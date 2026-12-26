@@ -8,7 +8,7 @@ import uuid
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from auth_crypto import VERSION, decrypt, key, seal
+from auth_crypto import FIELDS, VERSION, decrypt, key, seal
 
 # Table and the column that identifies a record in it.
 CONVERTED_TABLES = {"agents": "id", "users": "id", "roles": "id", "auth_sessions": "id",
@@ -60,10 +60,14 @@ async def convert_record(conn, table, identity, row):
                            value, VERSION)
         return
     # seal() rejects any field without a column, so nothing can be left behind.
-    values = {**seal(table, record_id, document), "key_version": VERSION}
+    # Empty columns are skipped: fields added by later migrations have no column yet.
+    sealed = seal(table, record_id, document)
+    values = {**{column: item for column, item in sealed.items() if item is not None},
+              "key_version": VERSION}
     sets = ",".join(f"{column}=${index}" for index, column in enumerate(values, 2))
     await conn.execute(f"UPDATE {table} SET {sets} WHERE {identity}=$1", value, *values.values())
     stored = await conn.fetchrow(f"SELECT * FROM {table} WHERE {identity}=$1", value)
+    stored = {**dict.fromkeys(FIELDS[table]), **dict(stored)}
     if present(decrypt(table, stored)) != present(document):
         raise ValueError("Verification failed")
 

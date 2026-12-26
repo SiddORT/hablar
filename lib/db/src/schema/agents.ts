@@ -18,6 +18,7 @@ export const agentsTable = pgTable("agents", {
   email: bytea("email"),
   mobileCountry: bytea("mobile_country"),
   mobile: bytea("mobile"),
+  about: bytea("about"),
   keyVersion: smallint("key_version").notNull(),
   emailLookupHash: bytea("email_lookup_hash").notNull(),
   mobileLookupHash: bytea("mobile_lookup_hash").notNull(),

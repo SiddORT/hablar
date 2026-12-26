@@ -6,6 +6,7 @@ import './agent-form.css';
 // Mirrors MINIMUM_AGE in the API, which enforces it.
 const MINIMUM_AGE = 18;
 const AGE_RULE = `Agents must be at least ${MINIMUM_AGE} years old.`;
+const ABOUT_LIMIT = 1000;
 
 type Lookup = 'idle' | 'loading' | 'found' | 'notfound' | 'unavailable';
 type Invalid = { field: string; message: string };
@@ -40,7 +41,7 @@ type Props = {
   /** Resolves to a message to show, or null when nothing needs to be shown. */
   onSubmit: (input: AgentInput) => Promise<string | null>;
   actions: (saving: boolean) => ReactNode;
-  /** Set when the form sits inside a modal dialog. */
+  /** Set when the form sits inside the admin's modal dialog, where the introduction is optional. */
   inDialog?: boolean;
 };
 
@@ -57,6 +58,7 @@ export function AgentForm({ agent, onSubmit, actions, inDialog }: Props) {
     email: agent?.email ?? '',
     mobileCountry: agent?.mobileCountry ?? 'in',
     mobile: agent ? nationalNumber(agent.mobile, agent.mobileCountry) : '',
+    about: agent?.about ?? '',
   }));
   const [lookup, setLookup] = useState<Lookup>(agent ? 'found' : 'idle');
   const [invalid, setInvalid] = useState<Invalid | null>(null);
@@ -118,12 +120,14 @@ export function AgentForm({ agent, onSubmit, actions, inDialog }: Props) {
       return problem('mobile', 'Enter a valid mobile number for the chosen country code.');
     }
     if (dial === '91' && mobile.length !== 13) return problem('mobile', 'Enter a 10-digit Indian mobile number.');
+    if (!inDialog && !text(values.about)) return problem('about', 'Tell us about yourself and why you want to be an agent.');
     return {
       input: {
         name: text(values.name), dateOfBirth: values.dateOfBirth, pincode: values.pincode,
         city: text(values.city), state: text(values.state),
         addressLine1: text(values.addressLine1), addressLine2: text(values.addressLine2),
         email: text(values.email), mobileCountry: values.mobileCountry, mobile,
+        about: text(values.about),
       },
     };
   }
@@ -209,6 +213,14 @@ export function AgentForm({ agent, onSubmit, actions, inDialog }: Props) {
           <CountryPicker value={values.mobileCountry} onChange={(iso2) => set('mobileCountry', iso2)} modal={inDialog} />
           <input {...typed('mobile')} type="tel" maxLength={24} autoComplete={inDialog ? 'off' : 'tel-national'} required />
         </div>
+      </div>
+      <div className="agent-field agent-field--wide">
+        <label htmlFor="agent-about">Tell us about yourself and why you want to be an agent{inDialog && <span> (optional)</span>}</label>
+        <textarea {...typed('about')} rows={5} maxLength={ABOUT_LIMIT} required={!inDialog}
+          aria-describedby={invalid?.field === 'about' ? 'agent-about-count agent-form-error' : 'agent-about-count'} />
+        <p id="agent-about-count" className="agent-count" data-testid="text-agent-about-count">
+          {values.about.length.toLocaleString('en-US')} / {ABOUT_LIMIT.toLocaleString('en-US')} characters
+        </p>
       </div>
       {invalid && <p id="agent-form-error" className="form-status form-status--error agent-field--wide" role="alert" data-testid="text-agent-form-error">{invalid.message}</p>}
       <div className="agent-actions agent-field--wide">{actions(saving)}</div>

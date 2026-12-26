@@ -56,12 +56,25 @@ class DateRange(BaseModel):
         return self
 
 
-class DownloadLogViewInput(DateRange):
+class SearchableDateRange(DateRange):
+    search: str | None = Field(default=None, max_length=200)
+
+    @field_validator("search", mode="before")
+    @classmethod
+    def normalize_search(cls, value):
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("Search must be text.")
+        return value.strip() or None
+
+
+class DownloadLogViewInput(SearchableDateRange):
     page: int = Field(default=1, ge=1, le=1_000_000)
     pageSize: int = Field(default=10, ge=1, le=100)
 
 
-class DownloadLogExportInput(DateRange):
+class DownloadLogExportInput(SearchableDateRange):
     format: Literal["csv", "xlsx"]
 
 
@@ -161,14 +174,30 @@ def _item(row) -> dict:
     }
 
 
+def _matches_search(item: dict, search: str | None) -> bool:
+    if not search:
+        return True
+    query = search.casefold()
+    return any(
+        isinstance(item[field], str) and query in item[field].casefold()
+        for field in ("downloadedBy", "fileName", "source", "fileType")
+    )
+
+
 # The downloaded_at calendar date as shown in the system timezone.
 IN_RANGE = ("WHERE ($1::date IS NULL OR (d.downloaded_at AT TIME ZONE $3)::date >= $1::date) "
             "AND ($2::date IS NULL OR (d.downloaded_at AT TIME ZONE $3)::date <= $2::date)")
 
 
-async def _count(conn, dates: DateRange, display) -> int:
-    return await conn.fetchval(f"SELECT COUNT(*) FROM download_logs d {IN_RANGE}",
-                               dates.startDate, dates.endDate, display.timezone)
+async def _matching_records(conn, dates: DateRange, display, search: str | None = None):
+    """Match decrypted details after the date range has narrowed the database query."""
+    rows = await _records(conn, dates, display)
+    matches = []
+    for row in rows:
+        item = _item(row)
+        if _matches_search(item, search):
+            matches.append((row, item))
+    return matches
 
 
 async def _records(conn, dates: DateRange, display, limit=None, offset=0) -> list:
@@ -189,25 +218,25 @@ async def view_download_logs(request: Request, payload: DownloadLogViewInput):
         session, _ = await locked_session(conn, request)
         if not session:
             return unauthorized()
-        total = await _count(conn, payload, display)
+        matches = await _matching_records(conn, payload, display, payload.search)
+        total = len(matches)
         total_pages = max(1, (total + payload.pageSize - 1) // payload.pageSize)
         page = min(payload.page, total_pages)
-        rows = await _records(conn, payload, display, payload.pageSize,
-                              (page - 1) * payload.pageSize)
-        items = [_item(row) for row in rows]
+        start = (page - 1) * payload.pageSize
+        items = [item for _, item in matches[start:start + payload.pageSize]]
     return {"items": items, "total": total, "page": page, "pageSize": payload.pageSize,
             "totalPages": total_pages}
 
 
 @router.post("/export/count")
-async def count_download_log_export(request: Request, payload: DateRange):
+async def count_download_log_export(request: Request, payload: SearchableDateRange):
     require_intent(request)
     display = await load_display_settings(request.app.state.db_pool)
     async with request.app.state.db_pool.acquire() as conn, conn.transaction():
         session, _ = await locked_session(conn, request)
         if not session:
             return unauthorized()
-        return {"count": await _count(conn, payload, display)}
+        return {"count": len(await _matching_records(conn, payload, display, payload.search))}
 
 
 @router.post("/export")
@@ -220,8 +249,8 @@ async def export_download_logs(request: Request, payload: DownloadLogExportInput
         if not session:
             return unauthorized()
         rows = []
-        for number, row in enumerate(await _records(conn, payload, display), 1):
-            item = _item(row)
+        matches = await _matching_records(conn, payload, display, payload.search)
+        for number, (row, item) in enumerate(matches, 1):
             rows.append((
                 number, signed_up(row["downloaded_at"], display),
                 *(NOT_RECORDED if item[key] is None else item[key] for key in (

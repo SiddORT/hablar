@@ -63,16 +63,21 @@ const LOGS = Array.from({ length: 25 }, (_, index) => {
   const day = String(25 - index).padStart(2, '0');
   const old = index === 24;
   return {
-    id: `log-${day}`, downloadedAt: `2026-03-${day}T06:00:00+00:00`, downloadedBy: 'Superadmin',
+    id: `log-${day}`, downloadedAt: `2026-03-${day}T06:00:00+00:00`,
+    downloadedBy: Number(day) % 2 ? 'Taylor Listener' : 'Superadmin',
     fileName: old ? null : `hablar-waitlist-2026-03-${day}.csv`, fileType: 'CSV', source: 'Waitlist',
     recordCount: old ? null : Number(day), scope: old ? null : 'All entries', ipAddress: '192.0.2.18', device: 'Firefox on Windows',
   };
 });
 
-function viewPage({ page = 1, pageSize = 10, startDate, endDate }) {
-  const matches = LOGS.filter(({ downloadedAt }) => {
+function viewPage({ page = 1, pageSize = 10, startDate, endDate, search }) {
+  const query = search?.trim().toLocaleLowerCase();
+  const matches = LOGS.filter((log) => {
+    const { downloadedAt } = log;
     const date = downloadedAt.slice(0, 10);
-    return (!startDate || date >= startDate) && (!endDate || date <= endDate);
+    const matchesSearch = !query || ['downloadedBy', 'fileName', 'source', 'fileType']
+      .some((field) => log[field]?.toLocaleLowerCase().includes(query));
+    return (!startDate || date >= startDate) && (!endDate || date <= endDate) && matchesSearch;
   });
   const totalPages = Math.max(1, Math.ceil(matches.length / pageSize));
   const current = Math.min(page, totalPages);
@@ -138,6 +143,26 @@ test('the menu opens Download Logs, which filters, pages and exports on wide and
   await total('15 records');
   const range = { startDate: '2026-03-05', endDate: '2026-03-19' };
   assert.deepEqual(views.at(-1), { page: 1, pageSize: 10, ...range });
+
+  const searchInput = page.getByTestId('input-search-download-logs');
+  const searchRequest = page.waitForRequest((request) => request.url().includes('/api/auth/download-logs/view')
+    && request.postData()?.includes('"search":"Taylor Listener"'));
+  await searchInput.fill('Taylor Listener');
+  await searchRequest;
+  await total('8 records');
+  assert.deepEqual(views.at(-1), { page: 1, pageSize: 10, ...range, search: 'Taylor Listener' });
+
+  await page.getByTestId('button-export-download-logs').click();
+  await page.getByRole('dialog', { name: 'Export download logs' }).waitFor();
+  await page.getByTestId('radio-export-filtered').check();
+  await page.getByTestId('text-export-count').filter({ hasText: 'include 8 records.' }).waitFor();
+  const searchedExport = page.waitForEvent('download');
+  await page.getByTestId('button-confirm-export').click();
+  await searchedExport;
+  assert.deepEqual(exports.at(-1), { format: 'csv', ...range, search: 'Taylor Listener' });
+
+  await page.getByTestId('button-clear-search-download-logs').click();
+  await total('15 records');
 
   for (const [scope, format] of [['filtered', 'csv'], ['filtered', 'xlsx'], ['all', 'csv'], ['all', 'xlsx']]) {
     await page.getByTestId('button-export-download-logs').click();

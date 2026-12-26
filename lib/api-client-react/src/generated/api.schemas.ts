@@ -446,6 +446,11 @@ export interface DownloadLogViewInput {
      * @maximum 100
      */
   pageSize?: number;
+  /**
+     * Case-insensitive substring match in downloader, file name, page or file type
+     * @maxLength 200
+     */
+  search?: string;
   /** Inclusive first download date in the system timezone; omit for no lower bound */
   startDate?: string;
   /** Inclusive last download date in the system timezone; omit for no upper bound */
@@ -462,6 +467,11 @@ export const DownloadLogExportInputFormat = {
 
 export interface DownloadLogExportInput {
   format: DownloadLogExportInputFormat;
+  /**
+     * Case-insensitive substring match in downloader, file name, page or file type
+     * @maxLength 200
+     */
+  search?: string;
   /** Inclusive first download date in the system timezone; omit for no lower bound */
   startDate?: string;
   /** Inclusive last download date in the system timezone; omit for no upper bound */
@@ -469,6 +479,11 @@ export interface DownloadLogExportInput {
 }
 
 export interface DownloadLogExportCountInput {
+  /**
+     * Case-insensitive substring match in downloader, file name, page or file type
+     * @maxLength 200
+     */
+  search?: string;
   /** Inclusive first download date in the system timezone; omit for no lower bound */
   startDate?: string;
   /** Inclusive last download date in the system timezone; omit for no upper bound */

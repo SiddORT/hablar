@@ -207,7 +207,7 @@ test('the collapsible date filter filters the table and keeps the range through 
 
   await toggle.click();
   assert.equal(await start.isVisible(), false);
-  assert.equal(await toggle.getAttribute('aria-label'), 'Show filters (date range applied)');
+  assert.equal(await toggle.getAttribute('aria-label'), 'Show filters (filters applied)');
   assert.equal(await toggle.locator('.aw-filter-dot').count(), 1, 'Applied range is shown while collapsed');
   await toggle.click();
 

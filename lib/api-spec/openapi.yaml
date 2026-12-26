@@ -746,7 +746,7 @@ paths:
     post:
       operationId: viewDownloadLogs
       tags: [auth]
-      summary: List file downloads by download date, newest first
+      summary: List file downloads by date and detail search, newest first
       parameters:
         - $ref: "#/components/parameters/AuthIntent"
       requestBody:
@@ -767,7 +767,7 @@ paths:
     post:
       operationId: exportDownloadLogs
       tags: [auth]
-      summary: Download the download records, all or by date; the export is itself recorded
+      summary: Download the download records, all or by date and detail search; the export is itself recorded
       parameters:
         - $ref: "#/components/parameters/AuthIntent"
       requestBody:
@@ -793,7 +793,7 @@ paths:
     post:
       operationId: countDownloadLogExport
       tags: [auth]
-      summary: Count download records matching export dates
+      summary: Count download records matching export dates and detail search
       parameters:
         - $ref: "#/components/parameters/AuthIntent"
       requestBody:
@@ -803,7 +803,7 @@ paths:
             schema: {$ref: "#/components/schemas/DownloadLogExportCountInput"}
       responses:
         "200":
-          description: Count of records that would be included by the date range
+          description: Count of records that would be included by the date range and detail search
           content:
             application/json:
               schema: {$ref: "#/components/schemas/DownloadLogExportCount"}
@@ -1263,6 +1263,10 @@ components:
       properties:
         page: {type: integer, minimum: 1, maximum: 1000000, default: 1}
         pageSize: {type: integer, minimum: 1, maximum: 100, default: 10}
+        search:
+          type: string
+          maxLength: 200
+          description: Case-insensitive substring match in downloader, file name, page or file type
         startDate:
           type: string
           format: date
@@ -1277,6 +1281,10 @@ components:
       required: [format]
       properties:
         format: {type: string, enum: [csv, xlsx]}
+        search:
+          type: string
+          maxLength: 200
+          description: Case-insensitive substring match in downloader, file name, page or file type
         startDate:
           type: string
           format: date
@@ -1289,6 +1297,10 @@ components:
       type: object
       additionalProperties: false
       properties:
+        search:
+          type: string
+          maxLength: 200
+          description: Case-insensitive substring match in downloader, file name, page or file type
         startDate:
           type: string
           format: date

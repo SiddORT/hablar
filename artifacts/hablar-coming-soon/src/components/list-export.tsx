@@ -20,7 +20,7 @@ export function FilterToggle({ open, filtered, onToggle, controls, testId }: {
   return (
     <button type="button" className="aw-btn aw-filter-toggle" onClick={onToggle}
       aria-expanded={open} aria-controls={controls}
-      aria-label={`${open ? 'Hide' : 'Show'} filters${filtered ? ' (date range applied)' : ''}`}
+      aria-label={`${open ? 'Hide' : 'Show'} filters${filtered ? ' (filters applied)' : ''}`}
       data-testid={testId}>
       <Filter size={16} aria-hidden="true" />
       {filtered && <span className="aw-filter-dot" aria-hidden="true" />}
@@ -107,7 +107,9 @@ type ExportOptions = {
   noun: string;
   url: string;
   range: AppliedRange;
+  search?: string;
   count: (range: AppliedRange, options: RequestInit) => Promise<{ count: number }>;
+  countWithSearch?: (filters: AppliedRange & { search: string }, options: RequestInit) => Promise<{ count: number }>;
   onAuthLost: (message: string) => void;
   onExported?: () => void;
   headingRef: RefObject<HTMLHeadingElement | null>;
@@ -117,7 +119,8 @@ type ExportOptions = {
 export function useListExport(options: ExportOptions): { button: ReactNode; error: ReactNode; dialog: ReactNode } {
   const { id, title, description, legend, noun, url, range, headingRef } = options;
   const { startDate, endDate } = range;
-  const filtered = !!(startDate || endDate);
+  const search = options.search?.trim() ?? '';
+  const filtered = !!(startDate || endDate || search);
   const latest = useRef(options);
   latest.current = options;
 
@@ -141,9 +144,14 @@ export function useListExport(options: ExportOptions): { button: ReactNode; erro
     const ctrl = new AbortController();
     setExportCount({ kind: 'loading' });
     const dates = scope === 'filtered' ? { startDate, endDate } : {};
-    latest.current.count(dates, {
+    const search = scope === 'filtered' ? latest.current.search?.trim() : undefined;
+    const countOptions = {
       headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin', cache: 'no-store', signal: ctrl.signal,
-    }).then(({ count }) => {
+    } satisfies RequestInit;
+    const countPromise = search && latest.current.countWithSearch
+      ? latest.current.countWithSearch({ ...dates, search }, countOptions)
+      : latest.current.count(dates, countOptions);
+    countPromise.then(({ count }) => {
       if (!ctrl.signal.aborted) setExportCount({ kind: 'ok', count });
     }).catch((err) => {
       if (ctrl.signal.aborted) return;
@@ -155,7 +163,7 @@ export function useListExport(options: ExportOptions): { button: ReactNode; erro
       setExportCount({ kind: 'error' });
     });
     return () => ctrl.abort();
-  }, [choosing, scope, startDate, endDate]);
+  }, [choosing, scope, startDate, endDate, search]);
 
   function openExport() {
     setScope(filtered ? 'filtered' : 'all');
@@ -183,7 +191,9 @@ export function useListExport(options: ExportOptions): { button: ReactNode; erro
         credentials: 'same-origin',
         cache: 'no-store',
         // No dates means every entry.
-        body: JSON.stringify(scope === 'filtered' ? { format, startDate, endDate } : { format }),
+        body: JSON.stringify(scope === 'filtered'
+          ? { format, startDate, endDate, ...(latest.current.search?.trim() ? { search: latest.current.search.trim() } : {}) }
+          : { format }),
         signal: ctrl.signal,
       });
       if (response.status === 401 || response.status === 403) {
@@ -248,7 +258,7 @@ export function useListExport(options: ExportOptions): { button: ReactNode; erro
                   <input type="radio" name="aw-export-scope" checked={scope === 'all'} onChange={() => setScope('all')} data-testid="radio-export-all" />
                   All entries
                 </label>
-                {!filtered && <p id="aw-export-scope-hint" className="aw-muted">Apply a date filter to export filtered entries.</p>}
+                {!filtered && <p id="aw-export-scope-hint" className="aw-muted">Apply a date or search filter to export filtered entries.</p>}
               </fieldset>
               <fieldset className="aw-choices">
                 <legend className="lm-label">File type</legend>

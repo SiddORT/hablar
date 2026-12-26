@@ -429,6 +429,44 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         row = self.csv_rows()[-1]
         self.assertEqual([row[3], row[6], row[7]], ["Not recorded"] * 3)
 
+    async def test_download_log_search_matches_decrypted_details_and_filtered_exports(self):
+        await update_record(self.pool, "users", self.user, {"enabled": True, "name": "Taylor Listener"})
+        at = now()
+        records = (
+            ("hablar-monthly-report.csv", "csv", "Analytics"),
+            ("hablar-agent-archive.xlsx", "xlsx", "Waitlist"),
+            ("hablar-contact-list.csv", "csv", "Waitlist"),
+        )
+        async with self.pool.acquire() as conn, conn.transaction():
+            for offset, (filename, filetype, source) in enumerate(records):
+                record_id = uuid.uuid4()
+                await insert_record(
+                    conn, "download_logs", record_id,
+                    {"file_name": filename, "file_type": filetype, "source": source,
+                     "record_count": "1", "start_date": None, "end_date": None,
+                     "date_range_recorded": True, "ip": None, "user_agent": None},
+                    id=record_id, user_id=self.user, downloaded_at=at - timedelta(days=offset))
+
+        for term, count in (("taylor listener", 3), ("REPORT", 1), ("analytics", 1),
+                            ("excel", 1), ("archive.xlsx", 1)):
+            with self.subTest(search=term):
+                result = await self.listed(search=term)
+                self.assertEqual(result["total"], count)
+        result = await self.listed(search="waitlist")
+        self.assertEqual(result["total"], 2)
+        self.assertEqual(await self.listed(search="missing"), {
+            "items": [], "total": 0, "page": 1, "pageSize": 10, "totalPages": 1})
+
+        scope = {"startDate": "2000-01-01", "search": "archive"}
+        status, content = await self.logs(scope, "export/count")
+        self.assertEqual((status, json.loads(content)), (200, {"count": 1}))
+        status, _ = await self.logs({"format": "csv", **scope}, "export")
+        self.assertEqual(status, 200)
+        rows = self.csv_rows()
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1][3], "hablar-agent-archive.xlsx")
+        self.assertEqual((await self.logs({"search": "x" * 201}))[0], 422)
+
     async def test_download_logs_filter_page_export_and_record_themselves(self):
         await self.pool.execute("DELETE FROM waitlist_signups")
         await update_record(self.pool, "users", self.user, {"enabled": True, "name": "=1+1"})

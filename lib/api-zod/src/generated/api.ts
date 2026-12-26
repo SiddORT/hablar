@@ -1077,7 +1077,7 @@ export const CountWaitlistExportContactsResponse = zod.object({
 
 
 /**
- * @summary List file downloads by download date, newest first
+ * @summary List file downloads by date and detail search, newest first
  */
 export const ViewDownloadLogsHeader = zod.object({
   "X-Hablar-Intent": zod.enum(['admin'])
@@ -1089,11 +1089,14 @@ export const viewDownloadLogsBodyPageMax = 1000000;
 export const viewDownloadLogsBodyPageSizeDefault = 10;
 export const viewDownloadLogsBodyPageSizeMax = 100;
 
+export const viewDownloadLogsBodySearchMax = 200;
+
 
 
 export const ViewDownloadLogsBody = zod.object({
   "page": zod.number().int().min(1).max(viewDownloadLogsBodyPageMax).default(viewDownloadLogsBodyPageDefault),
   "pageSize": zod.number().int().min(1).max(viewDownloadLogsBodyPageSizeMax).default(viewDownloadLogsBodyPageSizeDefault),
+  "search": zod.string().max(viewDownloadLogsBodySearchMax).optional().describe('Case-insensitive substring match in downloader, file name, page or file type'),
   "startDate": zod.coerce.date().optional().describe('Inclusive first download date in the system timezone; omit for no lower bound'),
   "endDate": zod.coerce.date().optional().describe('Inclusive last download date in the system timezone; omit for no upper bound')
 })
@@ -1129,14 +1132,19 @@ export const ViewDownloadLogsResponse = zod.object({
 
 
 /**
- * @summary Download the download records, all or by date; the export is itself recorded
+ * @summary Download the download records, all or by date and detail search; the export is itself recorded
  */
 export const ExportDownloadLogsHeader = zod.object({
   "X-Hablar-Intent": zod.enum(['admin'])
 })
 
+export const exportDownloadLogsBodySearchMax = 200;
+
+
+
 export const ExportDownloadLogsBody = zod.object({
   "format": zod.enum(['csv', 'xlsx']),
+  "search": zod.string().max(exportDownloadLogsBodySearchMax).optional().describe('Case-insensitive substring match in downloader, file name, page or file type'),
   "startDate": zod.coerce.date().optional().describe('Inclusive first download date in the system timezone; omit for no lower bound'),
   "endDate": zod.coerce.date().optional().describe('Inclusive last download date in the system timezone; omit for no upper bound')
 })
@@ -1145,13 +1153,18 @@ export const ExportDownloadLogsResponse = zod.unknown()
 
 
 /**
- * @summary Count download records matching export dates
+ * @summary Count download records matching export dates and detail search
  */
 export const CountDownloadLogExportHeader = zod.object({
   "X-Hablar-Intent": zod.enum(['admin'])
 })
 
+export const countDownloadLogExportBodySearchMax = 200;
+
+
+
 export const CountDownloadLogExportBody = zod.object({
+  "search": zod.string().max(countDownloadLogExportBodySearchMax).optional().describe('Case-insensitive substring match in downloader, file name, page or file type'),
   "startDate": zod.coerce.date().optional().describe('Inclusive first download date in the system timezone; omit for no lower bound'),
   "endDate": zod.coerce.date().optional().describe('Inclusive last download date in the system timezone; omit for no upper bound')
 })

@@ -7,6 +7,11 @@
  */
 
 export interface DownloadLogExportCountInput {
+  /**
+     * Case-insensitive substring match in downloader, file name, page or file type
+     * @maxLength 200
+     */
+  search?: string;
   /** Inclusive first download date in the system timezone; omit for no lower bound */
   startDate?: Date;
   /** Inclusive last download date in the system timezone; omit for no upper bound */

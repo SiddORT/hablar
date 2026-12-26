@@ -3292,7 +3292,7 @@ export const getViewDownloadLogsUrl = () => {
 }
 
 /**
- * @summary List file downloads by download date, newest first
+ * @summary List file downloads by date and detail search, newest first
  */
 export const viewDownloadLogs = async (downloadLogViewInput: DownloadLogViewInput, options?: Parameters<typeof customFetch>[1]): Promise<DownloadLogPage> => {
 
@@ -3358,7 +3358,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ViewDownloadLogsMutationVariables = {data: BodyType<DownloadLogViewInput>}
 
     /**
- * @summary List file downloads by download date, newest first
+ * @summary List file downloads by date and detail search, newest first
  */
 export const useViewDownloadLogs = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof viewDownloadLogs>>, TError,ViewDownloadLogsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -3380,7 +3380,7 @@ export const getExportDownloadLogsUrl = () => {
 }
 
 /**
- * @summary Download the download records, all or by date; the export is itself recorded
+ * @summary Download the download records, all or by date and detail search; the export is itself recorded
  */
 export const exportDownloadLogs = async (downloadLogExportInput: DownloadLogExportInput, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
 
@@ -3446,7 +3446,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ExportDownloadLogsMutationVariables = {data: BodyType<DownloadLogExportInput>}
 
     /**
- * @summary Download the download records, all or by date; the export is itself recorded
+ * @summary Download the download records, all or by date and detail search; the export is itself recorded
  */
 export const useExportDownloadLogs = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportDownloadLogs>>, TError,ExportDownloadLogsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -3468,7 +3468,7 @@ export const getCountDownloadLogExportUrl = () => {
 }
 
 /**
- * @summary Count download records matching export dates
+ * @summary Count download records matching export dates and detail search
  */
 export const countDownloadLogExport = async (downloadLogExportCountInput: DownloadLogExportCountInput, options?: Parameters<typeof customFetch>[1]): Promise<DownloadLogExportCount> => {
 
@@ -3534,7 +3534,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CountDownloadLogExportMutationVariables = {data: BodyType<DownloadLogExportCountInput>}
 
     /**
- * @summary Count download records matching export dates
+ * @summary Count download records matching export dates and detail search
  */
 export const useCountDownloadLogExport = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof countDownloadLogExport>>, TError,CountDownloadLogExportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}

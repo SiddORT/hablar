@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { countDownloadLogExport, getExportDownloadLogsUrl, viewDownloadLogs, type DownloadLog, type DownloadLogPage } from '@workspace/api-client-react';
-import { Download, RefreshCw } from 'lucide-react';
+import { Download, RefreshCw, Search, X } from 'lucide-react';
 import { DateRangeFilter, FilterToggle, useListExport } from '@/components/list-export';
 import { TablePager } from '@/components/table-pager';
 
 type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; data: DownloadLogPage };
-type Request = { page: number; pageSize: number; startDate?: string; endDate?: string };
+type Request = { page: number; pageSize: number; startDate?: string; endDate?: string; search?: string };
 type Props = {
   onAuthLost: (message: string) => void;
   when: (value: string | null | undefined) => string;
@@ -26,6 +26,8 @@ const COLUMNS: { title: string; value: (log: DownloadLog, when: Props['when']) =
 export function DownloadLogs({ onAuthLost, when }: Props) {
   const [request, setRequest] = useState<Request>({ page: 1, pageSize: 10 });
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const [draftSearch, setDraftSearch] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const authRef = useRef(onAuthLost);
   authRef.current = onAuthLost;
@@ -42,19 +44,29 @@ export function DownloadLogs({ onAuthLost, when }: Props) {
           authRef.current('You were signed out. Please sign in again.');
           return;
         }
-        setState({ kind: 'error', message: status === 422 ? 'Those dates could not be used. Please check the range.' : err instanceof TypeError ? 'The connection was interrupted.' : 'We could not load download logs.' });
+        setState({ kind: 'error', message: status === 422 ? 'Those filters could not be used. Please check the dates and search text.' : err instanceof TypeError ? 'The connection was interrupted.' : 'We could not load download logs.' });
       });
     return () => ctrl.abort();
   }, [request]);
 
+  useEffect(() => {
+    const search = draftSearch.trim();
+    if (search === (request.search ?? '')) return;
+    const timer = window.setTimeout(() => {
+      setRequest((current) => ({ ...current, page: 1, search: search || undefined }));
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [draftSearch, request.search]);
+
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const filtered = !!(request.startDate || request.endDate);
+  const filtered = !!(request.startDate || request.endDate || request.search);
   const refresh = () => setRequest((r) => ({ ...r }));
   const exporter = useListExport({
     id: 'download-logs', title: 'Export download logs', description: 'Choose which entries to export and the file type.',
     legend: 'Entries', noun: 'record', url: getExportDownloadLogsUrl(),
     range: { startDate: request.startDate, endDate: request.endDate },
-    count: countDownloadLogExport, onAuthLost, headingRef,
+    search: request.search, count: countDownloadLogExport, countWithSearch: countDownloadLogExport,
+    onAuthLost, headingRef,
     // The export is a download too, so show it.
     onExported: refresh,
   });
@@ -88,8 +100,25 @@ export function DownloadLogs({ onAuthLost, when }: Props) {
       </div>
 
       <DateRangeFilter id="aw-download-filters" noun="download" open={filtersOpen} filtered={filtered} disabled={loading}
-        onApply={(range) => setRequest(({ pageSize }) => ({ page: 1, pageSize, ...range }))}
-        onClear={() => setRequest(({ pageSize }) => ({ page: 1, pageSize }))} />
+        onApply={(range) => setRequest((current) => ({ ...current, page: 1, ...range }))}
+        onClear={() => setRequest((current) => ({ ...current, page: 1, startDate: undefined, endDate: undefined }))} />
+
+      <div className="lm-toolbar">
+        <div className="im-search" role="search" aria-label="Search download logs">
+          <label htmlFor="aw-download-search" className="visually-hidden">Search person, file name, page or file type</label>
+          <span className="im-search-field">
+            <Search size={15} aria-hidden="true" />
+            <input id="aw-download-search" ref={searchRef} type="search" className="lm-input"
+              placeholder="Search person, file name, page or type" value={draftSearch} maxLength={200}
+              onChange={(event) => setDraftSearch(event.target.value)} data-testid="input-search-download-logs" />
+            {draftSearch && <button type="button" className="im-search-clear" aria-label="Clear download log search"
+              data-testid="button-clear-search-download-logs"
+              onClick={() => { setDraftSearch(''); setRequest((current) => ({ ...current, page: 1, search: undefined })); searchRef.current?.focus(); }}>
+              <X size={15} aria-hidden="true" />
+            </button>}
+          </span>
+        </div>
+      </div>
 
       {exporter.error}
 
@@ -104,7 +133,7 @@ export function DownloadLogs({ onAuthLost, when }: Props) {
         {data && data.items.length === 0 && (
           <div className="aw-state" data-testid="text-download-logs-empty">
             <Download size={28} aria-hidden="true" />
-            <p>{filtered ? 'No downloads match these dates.' : 'No files have been downloaded yet.'}</p>
+            <p>{filtered ? 'No downloads match these filters.' : 'No files have been downloaded yet.'}</p>
           </div>
         )}
         {(loading || (data && data.items.length > 0)) && (

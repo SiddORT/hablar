@@ -284,3 +284,23 @@ html .aw-shell .aw-body.aw-body--collapsed .aw-side :is(.aw-side-item, .aw-side-
   .aw-shell .aw-side { box-shadow: 0 14px 32px rgb(30 24 45 / 14%); background: linear-gradient(#d9d5e0, #d9d5e0) top center / calc(100% - 28px) 1px no-repeat, var(--theme-surface); }
   .aw-shell .aw-nav-left::after { background: linear-gradient(rgb(30 24 45 / 12%), rgb(30 24 45 / 4%) 45%, transparent), var(--theme-page); }
 }
+
+/* Logo-coloured glow around the frame and a shining gradient divider. */
+@media (min-width: 901px) {
+  .aw-shell .aw-side {
+    box-shadow: -6px 0 22px rgb(255 140 20 / 22%), 8px 4px 26px rgb(124 58 237 / 20%), 0 18px 30px rgb(0 190 160 / 28%), 0 10px 28px rgb(236 30 110 / 14%);
+    background:
+      linear-gradient(100deg, transparent 40%, rgb(255 255 255 / 95%) 50%, transparent 60%) -60px 0 / 60px 3px no-repeat,
+      linear-gradient(90deg, #ff9a1f, #e91e63, #7c3aed, #1e6bff, #00bfa5) top center / calc(100% - 28px) 3px no-repeat,
+      var(--theme-surface);
+    animation: aw-shine 3.6s ease-in-out infinite;
+  }
+  .aw-shell .aw-nav-left::after {
+    background: linear-gradient(transparent, var(--theme-page)), linear-gradient(90deg, rgb(255 154 31 / 42%), rgb(233 30 99 / 34%) 28%, rgb(124 58 237 / 34%) 52%, rgb(30 107 255 / 34%) 76%, rgb(0 191 165 / 42%)), var(--theme-page);
+  }
+}
+@keyframes aw-shine {
+  0% { background-position: -60px 0, top center, 0 0; }
+  60%, 100% { background-position: calc(100% + 60px) 0, top center, 0 0; }
+}
+@media (prefers-reduced-motion: reduce) { .aw-shell .aw-side { animation: none; } }

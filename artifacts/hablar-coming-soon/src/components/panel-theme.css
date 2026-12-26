@@ -59,3 +59,34 @@ body:has(.aw-shell) .lm-dialog { background: var(--theme-surface); border-color:
 body:has(.aw-shell) .lm-dialog .aw-btn { border-radius: 999px; }
 body:has(.aw-shell) .aw-event { background: var(--theme-surface); box-shadow: 0 6px 18px rgb(30 24 45 / 7%); }
 body:has(.aw-shell) .aw-events-list { border-left-color: var(--theme-border); }
+
+/* Admin sign-in */
+html .portal-page--admin {
+  --theme-text: #151417;
+  --theme-muted: #66636b;
+  --theme-surface: #ffffff;
+  --theme-surface-soft: #f4f3f6;
+  --theme-surface-warm: #f7f6f9;
+  --theme-border: #e6e4ea;
+  --theme-accent: #151417;
+  --theme-secondary: #151417;
+  --theme-focus: #6c4fd6;
+  background: #f1f0f3 url('../assets/admin-login-bg.jpg') center / cover no-repeat;
+}
+.portal-page--admin .admin-card { border-color: #fff; background: rgb(255 255 255 / 92%); backdrop-filter: blur(14px); box-shadow: 0 24px 60px rgb(30 24 45 / 14%); }
+.portal-page--admin .section-kicker { color: var(--theme-muted); }
+html .portal-page--admin .admin-card .contact-input { background: var(--theme-surface-soft); border-color: transparent; border-radius: 999px; }
+html .portal-page--admin .admin-card .contact-input:focus-visible { background: var(--theme-surface); border-color: var(--theme-focus); }
+html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { border-color: #c0392b; }
+html .portal-page--admin .admin-card .form-submit { background: var(--theme-accent); color: #fff; box-shadow: 0 8px 18px rgb(20 16 30 / 22%); }
+/* Short phones: tighten the card so the whole form and footer fit without scrolling. */
+@media (max-width: 600px) and (max-height: 740px) {
+  .portal-page--admin .portal-main { padding: 8px 0; }
+  .portal-page--admin .admin-card { padding: 14px 18px 8px; }
+  .portal-page--admin .admin-card-logo { width: 80px; margin-bottom: 4px; }
+  .portal-page--admin .admin-card h1 { font-size: 26px; margin: 4px 0; }
+  .portal-page--admin .admin-lede { font-size: 13px; line-height: 1.4; }
+  .portal-page--admin .admin-form { margin-top: 8px; }
+  .portal-page--admin .admin-required-note { margin-bottom: 8px; }
+  .portal-page--admin .admin-back { margin-top: 2px; }
+}

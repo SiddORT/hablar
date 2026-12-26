@@ -323,7 +323,7 @@ export function TemplatesPage({ onAuthLost }: Props) {
   useEffect(() => {
     if (selected) { backButton.current?.focus(); return; }
     if (!returnTo.current) return;
-    document.querySelector<HTMLElement>(`[data-testid="button-template-${returnTo.current}"]`)?.focus();
+    document.querySelector<HTMLElement>(`[data-testid="button-card-preview-${returnTo.current}"]`)?.focus();
     returnTo.current = '';
   }, [selected]);
 
@@ -345,6 +345,14 @@ export function TemplatesPage({ onAuthLost }: Props) {
     cancelPreview();
     dirty.current = false;
     setSelected(item);
+  }
+
+  /** Leave the preview for the editor. Focus then belongs to the editor, not the card. */
+  function editShown() {
+    if (!shown) return;
+    editing.current = true;
+    setShown(null);
+    edit(shown.item);
   }
 
   function back() {
@@ -423,8 +431,6 @@ export function TemplatesPage({ onAuthLost }: Props) {
             onClick={(e) => void showPreview(item, false, e.currentTarget)} data-testid={`button-card-preview-${testId}`}>
             {preparing === `${key}.preview` ? 'Preparing…' : 'Preview'}
           </button>
-          <button type="button" className="aw-btn" aria-describedby={id} onClick={() => edit(item)}
-            data-testid={`button-template-${testId}`}>Edit</button>
           {item.channel === 'email' && (
             <button type="button" className="aw-btn" aria-describedby={id} aria-disabled={!!preparing}
               onClick={(e) => void showPreview(item, true, e.currentTarget)} data-testid={`button-card-test-${testId}`}>
@@ -488,7 +494,7 @@ export function TemplatesPage({ onAuthLost }: Props) {
       <TemplatePreviewDrawer preview={email ? shown!.preview : null} name={lastShown.current?.item.name ?? ''} unsaved={false}
         startWithSample startTesting={!!shown?.testing}
         onClose={() => setShown(null)}
-        onEdit={() => { if (!shown) return; editing.current = true; setShown(null); edit(shown.item); }}
+        onEdit={editShown}
         returnFocus={() => { if (!editing.current) opener.current?.focus(); }}
         onSendTest={(content, to) => sendTestOf(lastShown.current!.item.event, content, to, onAuthLost)} />
 
@@ -496,7 +502,7 @@ export function TemplatesPage({ onAuthLost }: Props) {
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="lm-overlay" />
           <DialogPrimitive.Content className="lm-dialog" data-testid="dialog-sms-preview"
-            onCloseAutoFocus={(e) => { e.preventDefault(); opener.current?.focus(); }}>
+            onCloseAutoFocus={(e) => { e.preventDefault(); if (!editing.current) opener.current?.focus(); }}>
             <DialogHeading icon={MessageSquare} tone="edit" title={sms?.item.name ?? ''}>
               Saved SMS with sample data. SMS is not sent yet.
             </DialogHeading>
@@ -504,6 +510,7 @@ export function TemplatesPage({ onAuthLost }: Props) {
             <p className="aw-muted" data-testid="text-preview-count">{sms?.preview.result.characters} characters</p>
             <div className="lm-dialog-actions">
               <DialogPrimitive.Close asChild><button type="button" className="aw-btn">Close</button></DialogPrimitive.Close>
+              <button type="button" className="aw-btn aw-btn--primary" onClick={editShown} data-testid="button-preview-edit">Edit</button>
             </div>
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>

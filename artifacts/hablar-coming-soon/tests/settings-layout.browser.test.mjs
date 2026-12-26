@@ -132,6 +132,9 @@ async function openSettings({
       } else {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [templateSummary] }) });
       }
+    } else if (pathname.endsWith('/email/preview')) {
+      await route.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ subject: 'Preview', text: 'Preview', html: '', characters: 7 }) });
     } else if (pathname === '/api/auth/templates/waitlist_confirmation/email' && method === 'GET') {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(templateDetail) });
     } else if (pathname === '/api/auth/templates/waitlist_confirmation/email' && method === 'PUT') {
@@ -215,7 +218,8 @@ test('settings navigation, General save errors, and narrow-screen layout work', 
   assert.ok(phoneLayout.scrollWidth <= phoneLayout.width, `phone layout has no horizontal overflow: ${JSON.stringify(phoneLayout)}`);
 
   await page.goto(`${appUrl}/admin/settings/templates`, { waitUntil: 'networkidle' });
-  await page.getByTestId('button-template-waitlist_confirmation-email').click();
+  await page.getByTestId('button-card-preview-waitlist_confirmation-email').click();
+  await page.getByTestId('button-preview-edit').click();
   await page.getByTestId('input-template-text').waitFor();
   assert.equal(await page.getByTestId('link-settings-templates').getAttribute('aria-current'), 'page');
   const templatePhone = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, width: innerWidth }));
@@ -260,7 +264,8 @@ test('Email, SMS, and template settings retain save and error feedback', async (
   assert.equal(smsSave?.body.providerName, 'Updated SMS');
 
   await page.goto(`${appUrl}/admin/settings/templates`, { waitUntil: 'networkidle' });
-  await page.getByTestId('button-template-waitlist_confirmation-email').click();
+  await page.getByTestId('button-card-preview-waitlist_confirmation-email').click();
+  await page.getByTestId('button-preview-edit').click();
   await page.getByTestId('panel-template-editor').waitFor();
   await page.getByTestId('input-template-text').fill('Saved from the new Settings panel.');
   await page.getByTestId('button-save-template').click();
@@ -287,7 +292,7 @@ test('Email, SMS, and template load failures remain retryable', async (t) => {
   await page.goto(`${appUrl}/admin/settings/templates`, { waitUntil: 'networkidle' });
   await page.getByRole('alert').getByText('We could not load templates.').waitFor();
   await page.getByRole('button', { name: 'Try again' }).click();
-  await page.getByTestId('button-template-waitlist_confirmation-email').waitFor();
+  await page.getByTestId('button-card-preview-waitlist_confirmation-email').waitFor();
 });
 
 test('the configuration popup works by keyboard and stays within a phone screen', async (t) => {

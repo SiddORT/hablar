@@ -85,8 +85,11 @@ async function openList(viewport) {
 
 async function openEditor(viewport) {
   const opened = await openList(viewport);
-  await opened.page.getByTestId('button-template-waitlist_confirmation-email').click();
+  await opened.page.getByTestId('button-card-preview-waitlist_confirmation-email').click();
+  await opened.page.getByTestId('button-preview-edit').click();
   await opened.page.getByTestId('input-template-subject').waitFor();
+  // The card's drawer is still sliding out; the editor has a drawer of its own.
+  await opened.page.getByTestId('drawer-template-preview').waitFor({ state: 'detached' });
   return opened;
 }
 
@@ -102,6 +105,7 @@ test('cards preview, test send and switch the saved template without the editor'
   await preview.press('Enter');
   await drawer.waitFor();
   assert.equal(await page.getByTestId('text-preview-subject').textContent(), 'Saved SAMPLE');
+  assert.equal((await drawer.boundingBox()).width, 960, 'the preview drawer is wide on desktop');
   await page.keyboard.press('Escape');
   await drawer.waitFor({ state: 'hidden' });
   assert.ok(await focused(preview), 'focus returns to the card');
@@ -142,8 +146,10 @@ test('returning from the editor keeps filters and warns about unsaved changes', 
   await page.getByTestId('input-template-search').fill('wait');
   await page.getByTestId('select-template-audience').click();
   await page.getByRole('option', { name: 'Callers' }).click();
-  const edit = page.getByTestId('button-template-waitlist_confirmation-sms');
-  await edit.click();
+  const preview = page.getByTestId('button-card-preview-waitlist_confirmation-sms');
+  assert.equal(await page.getByRole('button', { name: 'Edit', exact: true }).count(), 0, 'cards have no Edit button');
+  await preview.click();
+  await page.getByTestId('button-preview-edit').click();
   await page.getByTestId('input-template-text').fill('Unsaved');
 
   page.once('dialog', (dialog) => dialog.dismiss());
@@ -151,8 +157,8 @@ test('returning from the editor keeps filters and warns about unsaved changes', 
   assert.equal(await page.getByTestId('input-template-text').inputValue(), 'Unsaved');
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByTestId('button-back-to-templates').click();
-  await edit.waitFor();
-  assert.ok(await focused(edit), 'focus returns to the Edit button');
+  await preview.waitFor();
+  assert.ok(await focused(preview), 'focus returns to the Preview button');
   assert.equal(await page.getByRole('tab', { name: 'SMS templates' }).getAttribute('aria-selected'), 'true');
   assert.equal(await page.getByTestId('input-template-search').inputValue(), 'wait');
   assert.equal(await page.getByTestId('select-template-audience').getAttribute('data-value'), 'Callers');

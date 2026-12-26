@@ -291,8 +291,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                 <col className="mt-sr" />
                 <col className="ag-col-name" />
                 <col className="ag-col-mobile" />
-                <col className="ag-col-city" />
-                <col className="ag-col-country" />
+                <col className="ag-col-location" />
                 <col className="mt-audit" />
                 <col className="mt-audit" />
                 <col className="ag-col-since" />
@@ -304,8 +303,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                   <th scope="col">Sr. No.</th>
                   <th scope="col">Name</th>
                   <th scope="col">Mobile</th>
-                  <th scope="col">City</th>
-                  <th scope="col">Country</th>
+                  <th scope="col">Location</th>
                   <th scope="col" className="aw-audit-h">Created details</th>
                   <th scope="col" className="aw-audit-h">Updated details</th>
                   <th scope="col">Agent since</th>
@@ -315,7 +313,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
               </thead>
               <tbody>
                 {showSkeleton
-                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 10 }, (_, j) => <td key={j}><i /></td>)}</tr>)
+                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 9 }, (_, j) => <td key={j}><i /></td>)}</tr>)
                   : items.map((agent, i) => {
                     const rowBusy = busyIds.has(agent.id);
                     const sending = sendingIds.has(agent.id);
@@ -328,8 +326,12 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                           <span className="aw-sub ag-email">{agent.email}</span>
                         </td>
                         <td className="ag-mobile">{formatMobile(agent.mobile, agent.mobileCountry)}</td>
-                        <td>{agent.city}<span className="aw-sub">{agent.state}</span></td>
-                        <td>{agent.country}</td>
+                        <td className="ag-location">
+                          {agent.city && <span>{agent.city}</span>}
+                          {agent.state && <span className="aw-sub">State: {agent.state}</span>}
+                          {agent.country && <span className="aw-sub">Country: {agent.country}</span>}
+                          {!agent.city && !agent.state && !agent.country && '—'}
+                        </td>
                         <AuditCell by={agent.createdBy} at={agent.createdAt} when={when} />
                         <AuditCell by={agent.updatedBy} at={agent.updatedAt} when={when} />
                         <td className="ag-since" data-testid={`since-agent-${agent.id}`}>

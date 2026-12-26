@@ -289,15 +289,32 @@
 .aw-shell .aw-table.im-table { min-width: 1080px; }
 /* Agents: mobile numbers and each labelled date stay on one line. */
 .ag-col-mobile { width: 128px; }
-.ag-col-city { width: 148px; }
-.ag-col-country { width: 96px; }
+.ag-col-location { width: 180px; }
 .ag-col-since { width: 252px; }
 .aw-shell .aw-table.ag-table { min-width: 1560px; }
 .ag-agent-name, .ag-email { display: block; }
 .ag-mobile { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ag-location > span { display: block; }
 .ag-since { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ag-since-label { color: var(--theme-muted); }
 /* The longest label: its date goes on the next line, so the column stays narrow. */
 .ag-expiry-label { display: block; }
 /* Phones show icon-only row buttons. */
 @media (max-width: 560px) { .mt-action { width: 120px; } }
+
+/* Laptop-width Agents view: keep every field visible without a horizontal table scroll. */
+@media (min-width: 1200px) {
+  .aw-shell .aw-table.ag-table { width: 100%; min-width: 0; }
+  .ag-table col.mt-sr { width: 6%; }
+  .ag-table .ag-col-name { width: 12%; }
+  .ag-table .ag-col-mobile { width: 11%; }
+  .ag-table .ag-col-location { width: 11%; }
+  .ag-table col.mt-audit { width: 10%; }
+  .ag-table .ag-col-since { width: 18%; }
+  .ag-table col.mt-status { width: 9%; }
+  .ag-table col.mt-action { width: 13%; }
+  .ag-table th { padding-inline: 6px; white-space: normal; }
+  .ag-table .ag-mobile,
+  .ag-table .ag-since,
+  .ag-table .aw-audit .aw-sub { white-space: normal; overflow-wrap: anywhere; }
+}

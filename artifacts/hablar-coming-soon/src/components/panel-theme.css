@@ -131,3 +131,35 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 @media (max-width: 600px) and (max-height: 740px) {
   .portal-page--admin .admin-card-logo { width: 122px; margin-bottom: 4px; }
 }
+
+/* Frame: floating menu bar and collapsible sidebar. */
+.aw-shell .aw-nav { top: 10px; margin: 10px 12px 0; height: 92px; padding: 0 18px 0 22px; border: 1px solid #fff; border-radius: 999px; background: rgb(255 255 255 / 88%); box-shadow: var(--panel-shadow); }
+.aw-shell .aw-logo { width: 92px; }
+.aw-shell .aw-logo .brand-logo { display: block; margin: 0 0 -14%; }
+.aw-shell .aw-profile-trigger { background: var(--theme-surface-soft); box-shadow: none; }
+.aw-shell .aw-body { grid-template-columns: 232px minmax(0, 1fr); }
+.aw-shell .aw-body--collapsed { grid-template-columns: 76px minmax(0, 1fr); }
+.aw-shell .aw-side { top: 114px; height: calc(100dvh - 126px); margin: 12px 0 0 12px; padding: 10px; border: 1px solid #fff; border-radius: 28px; background: var(--theme-surface); box-shadow: var(--panel-shadow); }
+.aw-shell .aw-side-collapse { display: grid; place-items: center; width: 40px; height: 40px; margin: 0 0 10px auto; border: 0; border-radius: 50%; background: var(--theme-surface-soft); color: var(--theme-text); cursor: pointer; }
+.aw-shell .aw-side-collapse:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.aw-shell .aw-side-item:hover:not(.is-active), .aw-shell .aw-side-link:hover:not(.is-active) { background: var(--theme-surface-soft); }
+.aw-shell .aw-side-link { min-height: 38px; }
+
+@media (min-width: 901px) {
+  .aw-body--collapsed .aw-side-collapse { margin-inline: auto; }
+  .aw-body--collapsed .aw-side-item, .aw-body--collapsed .aw-side-link { justify-content: center; width: 44px; height: 44px; margin-inline: auto; padding: 0; }
+  .aw-body--collapsed .aw-side-item:not(.is-active), .aw-body--collapsed .aw-side-link:not(.is-active) { background: var(--theme-surface-soft); }
+  .aw-body--collapsed .aw-side-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .aw-body--collapsed .aw-side-chev { display: none; }
+  .aw-body--collapsed .aw-side-list { gap: 8px; }
+  .aw-body--collapsed .aw-side-sub { margin: 8px 0 0; padding: 0; border: 0; gap: 8px; }
+  .aw-body--collapsed .aw-side-sub[hidden] { display: none; }
+}
+@media (max-width: 900px) {
+  .aw-shell .aw-body { grid-template-columns: minmax(0, 1fr); }
+  .aw-shell .aw-nav { margin-inline: 8px; padding-inline: 10px; }
+  .aw-shell .aw-logo { width: 82px; }
+  .aw-shell .aw-side { top: 0; height: 100dvh; margin: 0; padding: 116px 10px 16px; border-radius: 0 28px 28px 0; background: var(--theme-surface); }
+  .aw-shell .aw-side-collapse { display: none; }
+}
+.aw-shell .aw-logo .brand-logo__trademark { transform: translateY(7px); }

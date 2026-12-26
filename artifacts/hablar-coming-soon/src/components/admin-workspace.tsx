@@ -351,7 +351,7 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
   );
 }
 
-function Sidebar({ open, onClose, path }: { open: boolean; onClose: () => void; path: string }) {
+function Sidebar({ open, onClose, path, collapsed, onCollapse }: { open: boolean; onClose: () => void; path: string; collapsed: boolean; onCollapse: () => void }) {
   const inMasters = path.startsWith('/admin/masters');
   const [mastersOpen, setMastersOpen] = useState(inMasters);
   useEffect(() => { if (inMasters) setMastersOpen(true); }, [inMasters]);
@@ -360,26 +360,30 @@ function Sidebar({ open, onClose, path }: { open: boolean; onClose: () => void; 
       <div className={`aw-side-scrim${open ? ' is-open' : ''}`} onClick={onClose} aria-hidden="true" />
       <nav id="aw-sidebar" className={`aw-side${open ? ' is-open' : ''}`} aria-label="Admin navigation"
         onKeyDown={(e) => { if (e.key === 'Escape' && open) { onClose(); document.getElementById('aw-side-toggle')?.focus(); } }}>
+        <button type="button" className="aw-side-collapse" onClick={onCollapse} aria-expanded={!collapsed}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} data-testid="button-collapse-sidebar">
+          {collapsed ? <ChevronRight size={17} aria-hidden="true" /> : <ChevronLeft size={17} aria-hidden="true" />}
+        </button>
         <ul className="aw-side-list">
           <li>
             <button type="button" className={`aw-side-item${inMasters ? ' is-within' : ''}`} aria-expanded={mastersOpen} aria-controls="aw-masters-sub"
-              onClick={() => setMastersOpen((v) => !v)} data-testid="button-nav-masters">
-              <Database size={17} aria-hidden="true" /> <span>Masters</span>
+              onClick={() => setMastersOpen((v) => !v)} title="Masters" data-testid="button-nav-masters">
+              <Database size={17} aria-hidden="true" /> <span className="aw-side-text">Masters</span>
               <ChevronDown size={15} aria-hidden="true" className="aw-side-chev" />
             </button>
             <ul id="aw-masters-sub" className="aw-side-sub" hidden={!mastersOpen}>
               <li>
                 <Link href="/admin/masters/languages" onClick={onClose}
                   className={`aw-side-link${path === '/admin/masters/languages' ? ' is-active' : ''}`}
-                  aria-current={path === '/admin/masters/languages' ? 'page' : undefined} data-testid="link-nav-languages">
-                  <Languages size={15} aria-hidden="true" /> Language Master
+                  aria-current={path === '/admin/masters/languages' ? 'page' : undefined} title="Language Master" data-testid="link-nav-languages">
+                  <Languages size={15} aria-hidden="true" /> <span className="aw-side-text">Language Master</span>
                 </Link>
               </li>
               <li>
                 <Link href="/admin/masters/issues" onClick={onClose}
                   className={`aw-side-link${path === '/admin/masters/issues' ? ' is-active' : ''}`}
-                  aria-current={path === '/admin/masters/issues' ? 'page' : undefined} data-testid="link-nav-issues">
-                  <ClipboardList size={15} aria-hidden="true" /> Issue Master
+                  aria-current={path === '/admin/masters/issues' ? 'page' : undefined} title="Issue Master" data-testid="link-nav-issues">
+                  <ClipboardList size={15} aria-hidden="true" /> <span className="aw-side-text">Issue Master</span>
                 </Link>
               </li>
             </ul>
@@ -387,8 +391,8 @@ function Sidebar({ open, onClose, path }: { open: boolean; onClose: () => void; 
           <li>
             <Link href="/admin/activity-logs" onClick={onClose}
               className={`aw-side-item${path === '/admin/activity-logs' ? ' is-active' : ''}`}
-              aria-current={path === '/admin/activity-logs' ? 'page' : undefined} data-testid="link-nav-activity-logs">
-              <History size={17} aria-hidden="true" /> <span>Activity Logs</span>
+              aria-current={path === '/admin/activity-logs' ? 'page' : undefined} title="Activity Logs" data-testid="link-nav-activity-logs">
+              <History size={17} aria-hidden="true" /> <span className="aw-side-text">Activity Logs</span>
             </Link>
           </li>
         </ul>
@@ -405,6 +409,12 @@ export function AdminWorkspace({ onLogout, loggingOut, error, onAuthLost }: Prop
   const isIssues = path === '/admin/masters/issues';
   const [sideOpen, setSideOpen] = useState(false);
   useEffect(() => { setSideOpen(false); }, [path]);
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem('hablar-admin-sidebar') === 'collapsed'; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('hablar-admin-sidebar', collapsed ? 'collapsed' : 'open'); } catch { /* storage unavailable */ }
+  }, [collapsed]);
   return (
     <div className="aw-shell" onKeyDown={(event) => {
       if (event.key === 'Escape' && sideOpen) {
@@ -425,8 +435,9 @@ export function AdminWorkspace({ onLogout, loggingOut, error, onAuthLost }: Prop
         </div>
         <ProfileMenu onLogout={onLogout} loggingOut={loggingOut} />
       </header>
-      <div className="aw-body">
-        <Sidebar open={sideOpen} onClose={() => setSideOpen(false)} path={path} />
+      <div className={`aw-body${collapsed ? ' aw-body--collapsed' : ''}`}>
+        <Sidebar open={sideOpen} onClose={() => setSideOpen(false)} path={path}
+          collapsed={collapsed} onCollapse={() => setCollapsed((v) => !v)} />
         <main className={`aw-main${isLogs || isLanguages || isIssues ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
           {error && <p className="form-status form-status--error aw-error" role="alert">{error}</p>}
           {isLogs ? <ActivityLogs onAuthLost={onAuthLost} />

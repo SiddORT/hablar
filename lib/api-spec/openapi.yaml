@@ -191,6 +191,49 @@ paths:
         "401": {description: Invalid credentials}
         "403": {description: Same-origin intent required}
         "429": {description: Too many attempts}
+  /agent/sign-in-code-requests:
+    post:
+      operationId: requestAgentSignInCode
+      tags: [agents]
+      summary: Email a one-time sign-in code to a matching agent's account address
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentSignInCodeRequestInput"}
+      responses:
+        "202":
+          description: Account-neutral acknowledgment
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentSignInCodeSent"}
+        "403": {description: Same-origin intent required}
+        "422": {description: Not an email address or mobile number}
+        "429": {description: Resend wait or request limit reached}
+        "503": {description: Sign-in codes cannot be emailed at present}
+  /agent/code-login:
+    post:
+      operationId: agentCodeLogin
+      tags: [agents]
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentCodeLoginInput"}
+      responses:
+        "200":
+          description: Agent session started
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentSession"}
+        "401": {description: "Wrong, expired, used or locked code"}
+        "403": {description: Same-origin intent required}
+        "422": {description: Invalid request}
+        "429": {description: Too many attempts}
   /agent/session:
     get:
       operationId: getAgentSession
@@ -1218,7 +1261,7 @@ components:
   schemas:
     TemplateEvent:
       type: string
-      enum: [waitlist_confirmation, admin_signup_notice, agent_registration, agent_invitation, listener_verification]
+      enum: [waitlist_confirmation, admin_signup_notice, agent_registration, agent_invitation, agent_sign_in_code, listener_verification]
     TemplateChannel:
       type: string
       enum: [email, sms]
@@ -1399,6 +1442,28 @@ components:
       properties:
         email: {type: string, minLength: 1, maxLength: 254}
         password: {type: string, minLength: 1, maxLength: 1024}
+        remember: {type: boolean, default: false, description: Stay signed in for 30 days on this browser}
+    AgentSignInCodeRequestInput:
+      type: object
+      additionalProperties: false
+      required: [identifier]
+      properties:
+        identifier: {type: string, minLength: 1, maxLength: 254, description: Email address or mobile number}
+    AgentSignInCodeSent:
+      type: object
+      required: [message, resendAfterSeconds, expiresInMinutes]
+      properties:
+        message: {type: string}
+        resendAfterSeconds: {type: integer}
+        expiresInMinutes: {type: integer}
+    AgentCodeLoginInput:
+      type: object
+      additionalProperties: false
+      required: [identifier, code]
+      properties:
+        identifier: {type: string, minLength: 1, maxLength: 254}
+        code: {type: string, pattern: "^[0-9]{6}$"}
+        remember: {type: boolean, default: false, description: Stay signed in for 30 days on this browser}
     AgentSession:
       type: object
       required: [authenticated, role, name, idleExpiresAt, absoluteExpiresAt]

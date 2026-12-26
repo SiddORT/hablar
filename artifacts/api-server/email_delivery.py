@@ -44,6 +44,7 @@ SET_PASSWORD_PATH = "/portals/agent-set-password"
 AGENT_PASSWORD_RESET_SUBJECT = "Reset your HABLAR agent password"
 RESET_PASSWORD_PATH = "/portals/agent-reset-password"
 LISTENER_VERIFICATION_SUBJECT = "Your HABLAR verification code"
+AGENT_SIGN_IN_CODE_SUBJECT = "Your HABLAR sign-in code"
 _EMAIL_PATTERN = re.compile(r"^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$")
 EMAIL_PAGE_BG = "#f1f6fb"
 EMAIL_TEXT = "#203448"
@@ -181,6 +182,18 @@ EVENTS = {
         },
         # An email without it would invite nobody.
         "required": ("invitation_link",),
+    },
+    "agent_sign_in_code": {
+        "name": "Agent sign-in code",
+        "audience": "Agents",
+        "recipient": "The agent signing in",
+        "placeholders": {
+            "verification_code": "The six-digit code to enter",
+            "expiry_minutes": "How many minutes the code works for",
+        },
+        "required": ("verification_code",),
+        # Codes are only ever emailed.
+        "channels": ("email",),
     },
     "listener_verification": {
         "name": "Caller verification code",
@@ -336,6 +349,37 @@ DEFAULT_TEMPLATES = {
           <tr><td style="padding:24px 32px 28px;color:{EMAIL_TEXT};">
             <h1 style="margin:0 0 18px;font-size:25px;line-height:1.3;color:{EMAIL_TEXT};">Your verification code</h1>
             <p style="margin:0 0 18px;font-size:16px;line-height:1.7;">Enter this code on the caller registration page.</p>
+            <p style="margin:0 0 18px;padding:14px 16px;background:{EMAIL_PAGE_BG};border-left:4px solid {EMAIL_BLUE};font-size:30px;font-weight:bold;letter-spacing:6px;">{{{{verification_code}}}}</p>
+            <p style="margin:0;font-size:13px;line-height:1.6;color:{EMAIL_MUTED};">The code works for {{{{expiry_minutes}}}} minutes. If you did not ask for it, you can ignore this email.</p>
+            <p style="margin:26px 0 0;font-size:15px;line-height:1.6;font-weight:bold;color:{EMAIL_GREEN};">{SIGN_OFF}</p>
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>
+""",
+    ),
+    ("agent_sign_in_code", "email"): Template(
+        subject=AGENT_SIGN_IN_CODE_SUBJECT,
+        text=("Your HABLAR sign-in code is {{verification_code}}\n\n"
+              "Enter it on the agent sign-in page within {{expiry_minutes}} minutes. "
+              f"If you did not ask for this code, you can ignore this email.\n\n{SIGN_OFF}"),
+        html=f"""\
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+  <body style="margin:0;padding:0;background:{EMAIL_PAGE_BG};color:{EMAIL_TEXT};font-family:Arial,Helvetica,sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="{EMAIL_PAGE_BG}" style="background:{EMAIL_PAGE_BG};padding:32px 14px;">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:{EMAIL_SURFACE};border:1px solid {EMAIL_BORDER};border-radius:18px;overflow:hidden;">
+          <tr><td align="center" bgcolor="{EMAIL_SURFACE_SOFT}" style="padding:22px 24px;background:{EMAIL_SURFACE_SOFT};border-bottom:4px solid {EMAIL_GREEN};">
+            <img src="cid:{EMAIL_LOGO_CID}" width="104" alt="HABLAR" style="display:block;width:104px;max-width:100%;height:auto;border:0;">
+          </td></tr>
+          <tr><td height="4" bgcolor="{EMAIL_BLUE}" style="height:4px;background:{EMAIL_BLUE};font-size:0;line-height:4px;">&nbsp;</td></tr>
+          <tr><td style="padding:24px 32px 28px;color:{EMAIL_TEXT};">
+            <h1 style="margin:0 0 18px;font-size:25px;line-height:1.3;color:{EMAIL_TEXT};">Your sign-in code</h1>
+            <p style="margin:0 0 18px;font-size:16px;line-height:1.7;">Enter this code on the agent sign-in page.</p>
             <p style="margin:0 0 18px;padding:14px 16px;background:{EMAIL_PAGE_BG};border-left:4px solid {EMAIL_BLUE};font-size:30px;font-weight:bold;letter-spacing:6px;">{{{{verification_code}}}}</p>
             <p style="margin:0;font-size:13px;line-height:1.6;color:{EMAIL_MUTED};">The code works for {{{{expiry_minutes}}}} minutes. If you did not ask for it, you can ignore this email.</p>
             <p style="margin:26px 0 0;font-size:15px;line-height:1.6;font-weight:bold;color:{EMAIL_GREEN};">{SIGN_OFF}</p>

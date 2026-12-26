@@ -22,7 +22,8 @@ is unavailable, city and state are typed manually and the country is India.
 
 ## Agent invitation and sign-in
 
-Apply `0013_agent_sign_in.sql` before starting this API version, and set
+Apply `0013_agent_sign_in.sql` and `0021_agent_sign_in_codes.sql` before starting
+this API version, and set
 `PUBLIC_APP_URL` to the site's public `https://` address (a base path is
 allowed). Links are built only from it, never from request headers. Without it,
 **Send invitation** explains that it cannot send.
@@ -40,17 +41,35 @@ allowed). Links are built only from it, never from request headers. Without it,
   (`AGENT_INVITE_SECONDS`, up to 604800). A new invitation replaces earlier
   links; changing the agent's email or making them Inactive invalidates the link.
 - Setting a password (8–1024 characters) ends the agent's sessions. Passwords
-  use the same scrypt and per-column encryption as the superadmin's. There is no
-  forgot-password screen: resend an invitation.
-- `/api/agent/set-password`, `login`, `session` and `logout`. Writes require
+  use the same scrypt and per-column encryption as the superadmin's.
+  **Forgot password?** on the sign-in screen emails a one-time reset link that
+  lasts one hour.
+- `/api/agent/set-password`, `password-reset-requests`, `reset-password`,
+  `login`, `sign-in-code-requests`, `code-login`, `session` and `logout`. Writes require
   `X-Hablar-Intent: agent` and an approved Origin. The `hablar_agent` cookie is
   scoped to `/api/agent`. Agent sessions have an agent id and no user id, so no
   admin operation accepts them, and agent operations do not accept admin
   sessions. Lifetimes are the `AUTH_IDLE_SECONDS` and `AUTH_ABSOLUTE_SECONDS`
   values; the welcome page does not extend the idle time.
+- **Remember me** (either sign-in method, `remember: true`) gives a session and
+  cookie of 30 days, with no idle expiry and no sliding renewal. It is not
+  configurable. Signing out, making the agent Inactive, and setting or resetting
+  the password still end it at once.
 - Attempts are limited to 10 per email (or link) and 30 per IP in 15 minutes, in
   buckets separate from the superadmin's. Sign-in errors are the same for an
   unknown email, a wrong password and an Inactive agent.
+- **OTP sign-in:** an Active agent who has set a password enters their email
+  address or mobile number (ten digits are read as Indian; otherwise include the
+  country code). A six-digit code is **emailed to the account address**; SMS is
+  not sent. The reply is the same when nothing matches and names no address. The
+  code works once, for 10 minutes, and allows 5 wrong attempts. An agent has one
+  live code at a time. Each email or mobile typed may ask once a minute and 5
+  times an hour; requests and attempts are also limited per value and IP as
+  below. Only keyed digests are kept (`agent_sign_in_codes`). Making the agent
+  Inactive, changing their email, or setting or resetting the password cancels a
+  pending code. The **Agent sign-in code** email template can be edited; while it
+  is inactive, or email is not set up, no code can be requested. A sign-in by
+  code appears in Activity Logs like a password sign-in.
 - Making an agent Inactive ends their sessions immediately. Reactivating does not
   restore sessions or links.
 - Activity Logs shows agent sessions as "Name (Agent)" with sign-in and sign-out,
@@ -340,6 +359,7 @@ filtered by audience, channel and event.
 | Admin new-signup notice | Admin | Administrator notification address | `{{submission_time}}` |
 | New agent registration notice | Admin | Administrator notification address | `{{registration_time}}` |
 | Agent invitation | Agents | The invited agent | `{{agent_name}}`, `{{invitation_link}}`, `{{link_expiry}}` |
+| Agent sign-in code (email only) | Agents | The agent signing in | `{{verification_code}}`, `{{expiry_minutes}}` |
 
 An invitation email must keep `{{invitation_link}}` in both versions. Its preview
 and test send use a sample link that does not work. There are no Callers events.

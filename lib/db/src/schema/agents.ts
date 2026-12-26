@@ -55,3 +55,17 @@ export const agentInvitationsTable = pgTable("agent_invitations", {
   expiresAt: bytea("expires_at"),
   keyVersion: smallint("key_version").notNull(),
 });
+
+// One-time sign-in codes and resend limits. Keyed digests only.
+export const agentSignInCodesTable = pgTable("agent_sign_in_codes", {
+  lookupHash: bytea("lookup_hash").primaryKey(),
+  agentId: uuid("agent_id").references(() => agentsTable.id, { onDelete: "cascade" }),
+  codeDigest: bytea("code_digest"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  attempts: smallint("attempts").notNull().default(0),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  windowStartedAt: timestamp("window_started_at", { withTimezone: true }).notNull(),
+  sends: smallint("sends").notNull(),
+}, (table) => [
+  index("agent_sign_in_codes_agent_idx").on(table.agentId),
+]);

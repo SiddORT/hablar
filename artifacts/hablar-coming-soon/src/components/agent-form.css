@@ -105,6 +105,17 @@ html .agent-auth-card .admin-form .contact-input:focus-visible { background: #ff
 .agent-auth-card > div[role="status"] { text-align: left; }
 .agent-auth-card > div[role="status"] .admin-lede { margin-bottom: 12px; }
 .agent-auth-card .form-status { margin-top: 10px; }
+.agent-auth-card > div.agent-method { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 14px; padding: 4px; border: 1px solid var(--theme-border); border-radius: 999px; }
+.agent-method button { min-height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--theme-text); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.agent-method button[aria-pressed="true"] { background: var(--theme-accent); color: #fff; }
+.agent-method button:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.agent-signin-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; margin-top: 4px; }
+.agent-signin-options .admin-back { margin-block: 0; }
+.agent-remember { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.agent-remember input { flex: none; width: 18px; height: 18px; accent-color: var(--theme-accent); }
+.agent-remember input:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.agent-auth-card > div.agent-code-actions { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 28px; }
+.agent-code-actions .admin-back:disabled { opacity: .6; cursor: default; }
 
 /* Short laptop windows: trim heights so a step with an error still fits. */
 @media (min-width: 901px) and (max-height: 680px) {
@@ -150,6 +161,7 @@ html .agent-auth-card .admin-form .contact-input:focus-visible { background: #ff
   .agent-auth-card > h1::after { margin-top: 6px; height: 3px; }
   .agent-auth-card .admin-lede { margin-top: 6px; font-size: 13px; line-height: 1.4; }
   .agent-auth-card .admin-form { margin-top: 8px; }
+  .agent-auth-card > div.agent-method { margin-top: 10px; }
   .agent-auth-card .admin-form .form-submit { margin-top: 6px; }
   .agent-form.agent-form--stepped { gap: 8px; }
   .agent-form--stepped > .agent-field--dob { grid-column: span 8; }

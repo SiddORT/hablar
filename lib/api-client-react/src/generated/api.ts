@@ -24,6 +24,7 @@ import type {
   AdminLogs,
   AdminSessionResponse,
   Agent,
+  AgentCodeLoginInput,
   AgentInput,
   AgentInvitationResult,
   AgentLoginInput,
@@ -35,6 +36,8 @@ import type {
   AgentRegistration,
   AgentRegistrationInput,
   AgentSession,
+  AgentSignInCodeRequestInput,
+  AgentSignInCodeSent,
   AgentStatusInput,
   ApiError,
   DownloadLogExportCount,
@@ -854,6 +857,176 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getAgentLoginMutationOptions(options));
+    }
+
+export const getRequestAgentSignInCodeUrl = () => {
+
+
+
+
+  return `/api/agent/sign-in-code-requests`
+}
+
+/**
+ * @summary Email a one-time sign-in code to a matching agent's account address
+ */
+export const requestAgentSignInCode = async (agentSignInCodeRequestInput: AgentSignInCodeRequestInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentSignInCodeSent> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentSignInCodeSent>(getRequestAgentSignInCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentSignInCodeRequestInput)
+  }
+);}
+
+
+
+
+
+export const getRequestAgentSignInCodeMutationKey = () => ['requestAgentSignInCode'] as const;
+
+export const getRequestAgentSignInCodeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAgentSignInCode>>, TError,RequestAgentSignInCodeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestAgentSignInCode>>, TError,RequestAgentSignInCodeMutationVariables, TContext> => {
+
+const mutationKey = getRequestAgentSignInCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestAgentSignInCode>>, RequestAgentSignInCodeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestAgentSignInCode(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestAgentSignInCodeMutationResult = NonNullable<Awaited<ReturnType<typeof requestAgentSignInCode>>>
+    export type RequestAgentSignInCodeMutationBody = BodyType<AgentSignInCodeRequestInput>
+    export type RequestAgentSignInCodeMutationError = ErrorType<void>
+    export type RequestAgentSignInCodeMutationVariables = {data: BodyType<AgentSignInCodeRequestInput>}
+
+    /**
+ * @summary Email a one-time sign-in code to a matching agent's account address
+ */
+export const useRequestAgentSignInCode = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAgentSignInCode>>, TError,RequestAgentSignInCodeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestAgentSignInCode>>,
+        TError,
+        RequestAgentSignInCodeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestAgentSignInCodeMutationOptions(options));
+    }
+
+export const getAgentCodeLoginUrl = () => {
+
+
+
+
+  return `/api/agent/code-login`
+}
+
+export const agentCodeLogin = async (agentCodeLoginInput: AgentCodeLoginInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentSession> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentSession>(getAgentCodeLoginUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentCodeLoginInput)
+  }
+);}
+
+
+
+
+
+export const getAgentCodeLoginMutationKey = () => ['agentCodeLogin'] as const;
+
+export const getAgentCodeLoginMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof agentCodeLogin>>, TError,AgentCodeLoginMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof agentCodeLogin>>, TError,AgentCodeLoginMutationVariables, TContext> => {
+
+const mutationKey = getAgentCodeLoginMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof agentCodeLogin>>, AgentCodeLoginMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  agentCodeLogin(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AgentCodeLoginMutationResult = NonNullable<Awaited<ReturnType<typeof agentCodeLogin>>>
+    export type AgentCodeLoginMutationBody = BodyType<AgentCodeLoginInput>
+    export type AgentCodeLoginMutationError = ErrorType<void>
+    export type AgentCodeLoginMutationVariables = {data: BodyType<AgentCodeLoginInput>}
+
+    export const useAgentCodeLogin = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof agentCodeLogin>>, TError,AgentCodeLoginMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof agentCodeLogin>>,
+        TError,
+        AgentCodeLoginMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAgentCodeLoginMutationOptions(options));
     }
 
 export const getGetAgentSessionUrl = () => {

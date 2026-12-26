@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import {
-  agentLogin, agentLogout, getAgentSession, requestAgentPasswordReset, resetAgentPassword,
-  setAgentPassword, type AgentSession,
+  agentCodeLogin, agentLogin, agentLogout, getAgentSession, requestAgentPasswordReset, requestAgentSignInCode,
+  resetAgentPassword, setAgentPassword, type AgentSession, type AgentSignInCodeSent,
 } from '@workspace/api-client-react';
 import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff } from 'lucide-react';
 import { BrandLogo } from '@/components/brand-logo';
@@ -92,6 +92,18 @@ function FormError({ children }: { children: string | null }) {
   return children ? <p className="form-status form-status--error" role="alert" data-testid="text-agent-error">{children}</p> : null;
 }
 
+function RememberMe({ checked, onChange, disabled }: {
+  checked: boolean; onChange: (checked: boolean) => void; disabled: boolean;
+}) {
+  return (
+    <label className="agent-remember">
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)}
+        disabled={disabled} data-testid="checkbox-agent-remember" />
+      Remember me
+    </label>
+  );
+}
+
 function PasswordLinkPage({ reset = false }: { reset?: boolean }) {
   // The token arrives in the fragment; it is then removed from the address bar and history.
   const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '');
@@ -172,12 +184,78 @@ export function AgentLoginPage() {
   const [requestingReset, setRequestingReset] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const [resetMessage, setResetMessage] = useState('');
+  const [method, setMethod] = useState<'password' | 'otp'>('password');
+  const [remember, setRemember] = useState(false);
+  const [identifier, setIdentifier] = useState('');
+  /** Set once a code has been asked for: the reply to show while it is entered. */
+  const [sent, setSent] = useState<AgentSignInCodeSent | null>(null);
+  const [code, setCode] = useState('');
+  const [resendAt, setResendAt] = useState(0);
+  const [wait, setWait] = useState(0);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     let current = true;
     getAgentSession(READ).then(() => { if (current) navigate(HOME, { replace: true }); }).catch(() => {});
     return () => { current = false; };
   }, [navigate]);
+
+  useEffect(() => {
+    const tick = () => setWait(Math.max(0, Math.ceil((resendAt - Date.now()) / 1000)));
+    tick();
+    if (resendAt <= Date.now()) return;
+    const timer = window.setInterval(tick, 500);
+    return () => window.clearInterval(timer);
+  }, [resendAt]);
+
+  function choose(next: 'password' | 'otp') {
+    if (next === method) return;
+    setError(null); setNotice(''); setSent(null); setCode(''); setMethod(next);
+  }
+
+  async function sendCode(resending = false) {
+    if (submitting) return;
+    if (!identifier.trim()) { setError('Enter your email address or mobile number.'); return; }
+    setError(null); setNotice('');
+    setSubmitting(true);
+    try {
+      const result = await requestAgentSignInCode({ identifier: identifier.trim() }, WRITE);
+      setSent(result);
+      setCode('');
+      setResendAt(Date.now() + result.resendAfterSeconds * 1000);
+      if (resending) setNotice('New code requested. If one was emailed, earlier codes no longer work.');
+    } catch (err) {
+      const { status, data, headers } = err as { status?: number; data?: { detail?: unknown }; headers?: Headers };
+      const retry = Number(headers?.get('Retry-After'));
+      if (status === 429 && retry > 0 && retry <= 60) setResendAt(Date.now() + retry * 1000);
+      // These replies say what to do, and are the same whether or not an account matches.
+      setError((status === 429 || status === 503) && typeof data?.detail === 'string' ? data.detail
+        : problem(err, 'We could not send a code just now. Please try again.'));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function verifyCode() {
+    if (submitting) return;
+    if (!/^\d{6}$/.test(code)) { setError('Enter the six-digit code from the email.'); return; }
+    setError(null); setNotice('');
+    setSubmitting(true);
+    try {
+      await agentCodeLogin({ identifier: identifier.trim(), code, remember }, WRITE);
+      navigate(HOME);
+    } catch (err) {
+      setCode('');
+      setError(statusOf(err) === 401 ? 'That code is not correct or has expired. Check your email or request a new code.'
+        : problem(err, 'We could not sign you in just now. Please try again.'));
+      setSubmitting(false);
+    }
+  }
+
+  function submitOtp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void (sent ? verifyCode() : sendCode());
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -190,7 +268,7 @@ export function AgentLoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await agentLogin({ email, password }, WRITE);
+      await agentLogin({ email, password, remember }, WRITE);
       navigate(HOME);
     } catch (err) {
       const input = form.elements.namedItem('password') as HTMLInputElement | null;
@@ -244,23 +322,81 @@ export function AgentLoginPage() {
         )
       ) : (
         <>
-          <p className="admin-lede">Sign in with the password you set from your invitation.</p>
-          <form className="admin-form" onSubmit={submit} noValidate>
-            <label className="form-label" htmlFor="agent-email">Email address <span aria-hidden="true">*</span></label>
-            <input className="contact-input" id="agent-email" name="email" type="email" autoComplete="username" inputMode="email"
-              required maxLength={254} disabled={submitting} data-testid="input-agent-email" />
-            <PasswordField name="password" label="Password" autoComplete="current-password" disabled={submitting} />
-            <button className="button-primary form-submit" type="submit" disabled={submitting} data-testid="button-agent-login">
-              {submitting ? 'Signing you in…' : 'Sign in'} <ArrowUpRight size={17} aria-hidden="true" />
-            </button>
-            <FormError>{error}</FormError>
-          </form>
-          <div>
-            <button type="button" className="admin-back" data-testid="button-agent-forgot-password"
-              onClick={() => { setError(null); setResetSent(false); setRequestingReset(true); }}>
-              Forgot password?
-            </button>
+          <div className="agent-method" role="group" aria-label="Sign in with">
+            {(['password', 'otp'] as const).map((value) => (
+              <button key={value} type="button" aria-pressed={method === value} disabled={submitting}
+                onClick={() => choose(value)} data-testid={`button-agent-method-${value}`}>
+                {value === 'otp' ? 'OTP' : 'Password'}
+              </button>
+            ))}
           </div>
+          {method === 'password' ? (
+            <>
+              <p className="admin-lede">Sign in with the password you set from your invitation.</p>
+              <form key="password" className="admin-form" onSubmit={submit} noValidate>
+                <label className="form-label" htmlFor="agent-email">Email address <span aria-hidden="true">*</span></label>
+                <input className="contact-input" id="agent-email" name="email" type="email" autoComplete="username" inputMode="email"
+                  required maxLength={254} disabled={submitting} data-testid="input-agent-email" />
+                <PasswordField name="password" label="Password" autoComplete="current-password" disabled={submitting} />
+                <div className="agent-signin-options">
+                  <RememberMe checked={remember} onChange={setRemember} disabled={submitting} />
+                  <button type="button" className="admin-back" data-testid="button-agent-forgot-password" disabled={submitting}
+                    onClick={() => { setError(null); setResetSent(false); setRequestingReset(true); }}>
+                    Forgot password?
+                  </button>
+                </div>
+                <button className="button-primary form-submit" type="submit" disabled={submitting} data-testid="button-agent-login">
+                  {submitting ? 'Signing you in…' : 'Sign in'} <ArrowUpRight size={17} aria-hidden="true" />
+                </button>
+                <FormError>{error}</FormError>
+              </form>
+            </>
+          ) : (
+            <>
+              {sent ? (
+                <p className="admin-lede" role="status" data-testid="text-agent-code-sent">
+                  {sent.message} It works for {sent.expiresInMinutes} minutes.
+                </p>
+              ) : (
+                <p className="admin-lede">We’ll email a six-digit sign-in code to your account email. Outside India, include your mobile’s country code.</p>
+              )}
+              <form key="otp" className="admin-form" onSubmit={submitOtp} noValidate>
+                {sent ? (
+                  <>
+                    <label className="form-label" htmlFor="agent-code">Six-digit code <span aria-hidden="true">*</span></label>
+                    <input className="contact-input" id="agent-code" name="code" autoComplete="one-time-code" inputMode="numeric"
+                      required maxLength={6} autoFocus value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
+                      disabled={submitting} data-testid="input-agent-code" />
+                  </>
+                ) : (
+                  <>
+                    <label className="form-label" htmlFor="agent-identifier">Email address or mobile number <span aria-hidden="true">*</span></label>
+                    <input className="contact-input" id="agent-identifier" name="identifier" autoComplete="username"
+                      required maxLength={254} value={identifier} onChange={(event) => setIdentifier(event.target.value)}
+                      disabled={submitting} data-testid="input-agent-identifier" />
+                  </>
+                )}
+                <RememberMe checked={remember} onChange={setRemember} disabled={submitting} />
+                <button className="button-primary form-submit" type="submit" disabled={submitting || (!sent && wait > 0)} data-testid="button-agent-code-submit">
+                  {submitting ? 'Please wait…' : sent ? 'Sign in' : wait > 0 ? `Send code in ${wait}s` : 'Send code'} <ArrowUpRight size={17} aria-hidden="true" />
+                </button>
+                <FormError>{error}</FormError>
+                {notice && <p className="form-status" role="status">{notice}</p>}
+              </form>
+              {sent && (
+                <div className="agent-code-actions">
+                  <button type="button" className="admin-back" disabled={submitting || wait > 0} data-testid="button-agent-code-resend"
+                    onClick={() => { void sendCode(true); }}>
+                    {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
+                  </button>
+                  <button type="button" className="admin-back" disabled={submitting} data-testid="button-agent-code-change"
+                    onClick={() => { setError(null); setNotice(''); setCode(''); setSent(null); }}>
+                    Change email or mobile
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </>
       )}
       {requestingReset && (

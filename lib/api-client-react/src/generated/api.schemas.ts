@@ -13,6 +13,7 @@ export const TemplateEvent = {
   admin_signup_notice: 'admin_signup_notice',
   agent_registration: 'agent_registration',
   agent_invitation: 'agent_invitation',
+  agent_sign_in_code: 'agent_sign_in_code',
   listener_verification: 'listener_verification',
 } as const;
 
@@ -303,6 +304,35 @@ export interface AgentLoginInput {
      * @maxLength 1024
      */
   password: string;
+  /** Stay signed in for 30 days on this browser */
+  remember?: boolean;
+}
+
+export interface AgentSignInCodeRequestInput {
+  /**
+     * Email address or mobile number
+     * @minLength 1
+     * @maxLength 254
+     */
+  identifier: string;
+}
+
+export interface AgentSignInCodeSent {
+  message: string;
+  resendAfterSeconds: number;
+  expiresInMinutes: number;
+}
+
+export interface AgentCodeLoginInput {
+  /**
+     * @minLength 1
+     * @maxLength 254
+     */
+  identifier: string;
+  /** @pattern ^[0-9]{6}$ */
+  code: string;
+  /** Stay signed in for 30 days on this browser */
+  remember?: boolean;
 }
 
 export type AgentSessionRole = typeof AgentSessionRole[keyof typeof AgentSessionRole];

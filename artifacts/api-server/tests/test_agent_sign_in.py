@@ -5,6 +5,7 @@ import re
 import smtplib
 import unittest
 import uuid
+from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 os.environ.setdefault("SESSION_SECRET", "test-only-session-secret-32-bytes-long")
@@ -14,7 +15,7 @@ import agents
 import fastapi_app
 import test_communication_settings as settings_tests
 from auth_crypto import decrypt, lookup
-from auth_store import insert_record, now, reconcile, stamp, update_record
+from auth_store import insert_record, instant, now, reconcile, stamp, update_record
 from email_delivery import DEFAULT_TEMPLATES, Template, check_template
 
 admin = settings_tests.call
@@ -406,6 +407,170 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
                                       {"email": "guess@example.com", "password": "x"}, intent="admin")
         self.assertEqual(status, 401)
         self.assertEqual([await self.set_password("guessed") for _ in range(11)], [400] * 10 + [429])
+
+    async def request_code(self, identifier=EMAIL):
+        return await call("POST", "/api/agent/sign-in-code-requests", {"identifier": identifier})
+
+    async def code_login(self, code, identifier=EMAIL, **extra):
+        return await call("POST", "/api/agent/code-login",
+                          {"identifier": identifier, "code": code, **extra})
+
+    async def new_code(self, identifier=EMAIL):
+        """Skip the resend wait, ask for a code and return it from the email."""
+        await self.pool.execute("UPDATE agent_sign_in_codes SET sent_at=NULL")
+        status, body, _ = await self.request_code(identifier)
+        self.assertEqual((status, body["message"]), (202, agent_auth.CODE_REPLY), body)
+        message = self.reset_send.await_args.args[1]
+        self.assertEqual(message["To"], EMAIL)
+        return re.search(r"sign-in code is (\d{6})",
+                         message.get_body(("plain",)).get_content()).group(1)
+
+    async def ready(self):
+        self.assertEqual(await self.set_password(await self.link()), 204)
+
+    @staticmethod
+    def wrong(code):
+        return f"{(int(code) + 1) % 1_000_000:06d}"
+
+    async def test_code_sign_in_works_once_and_is_stored_as_a_digest(self):
+        await self.ready()
+        code = await self.new_code()
+        row = await self.pool.fetchrow("SELECT * FROM agent_sign_in_codes")
+        self.assertEqual(bytes(row["code_digest"]), agent_auth.code_digest(self.id, code))
+        status, body, token = await self.code_login(code)
+        self.assertEqual((status, body["name"]), (200, "Asha"))
+        self.assertEqual(await self.session(token), 200)
+        self.assertEqual((await self.code_login(code))[:2], (401, {"detail": agent_auth.BAD_CODE}))
+        status, logs, _ = await call("GET", "/api/auth/logs", token=settings_tests.TOKEN,
+                                     cookie="hablar_admin")
+        mine = next(item for item in logs["items"] if item["userName"] == "Asha (Agent)")
+        self.assertEqual([e["event"] for e in mine["events"]], ["login"])
+        for secret in (code, EMAIL):
+            self.assertNotIn(f'"{secret}"', json.dumps(logs))
+
+    async def test_mobile_lookup_emails_the_code(self):
+        await self.ready()
+        for number in ("+919876543210", "98765 43210", "09876543210", "91-9876543210", "0091 9876543210"):
+            await self.pool.execute("DELETE FROM agent_sign_in_codes")
+            await self.pool.execute("DELETE FROM auth_throttle_attempts")
+            code = await self.new_code(number)
+            self.assertEqual((await self.code_login(code, number))[0], 200, number)
+        # A code asked for by mobile also works against the email, being the same account.
+        self.assertEqual((await self.code_login(await self.new_code("9876543210")))[0], 200)
+        self.assertEqual((await self.request_code("12345"))[:2],
+                         (422, {"detail": agent_auth.BAD_IDENTIFIER}))
+
+    async def test_expired_and_replaced_codes(self):
+        await self.ready()
+        first = await self.new_code()
+        second = await self.new_code("9876543210")
+        if first != second:
+            self.assertEqual((await self.code_login(first))[0], 401)
+        await self.pool.execute("UPDATE agent_sign_in_codes SET expires_at=now()-interval '1 second' "
+                                "WHERE code_digest IS NOT NULL")
+        self.assertEqual((await self.code_login(second))[0], 401)
+
+    async def test_wrong_code_attempts_lock_the_code(self):
+        await self.ready()
+        code = await self.new_code()
+        for _ in range(agent_auth.MAX_ATTEMPTS):
+            self.assertEqual((await self.code_login(self.wrong(code)))[0], 401)
+        self.assertEqual((await self.code_login(code))[0], 401)
+        self.assertEqual((await self.code_login(await self.new_code()))[0], 200)
+
+    async def test_code_resend_limits_are_the_same_for_unknown_accounts(self):
+        await self.ready()
+        for identifier in (EMAIL, "nobody@example.com"):
+            self.assertEqual((await self.request_code(identifier))[0], 202)
+            status, body, _ = await self.request_code(identifier)
+            self.assertEqual(status, 429)
+            self.assertIn("seconds", body["detail"])
+            for _ in range(agent_auth.MAX_SENDS_PER_WINDOW - 1):
+                await self.pool.execute("UPDATE agent_sign_in_codes SET sent_at=NULL")
+                self.assertEqual((await self.request_code(identifier))[0], 202)
+            await self.pool.execute("UPDATE agent_sign_in_codes SET sent_at=NULL")
+            self.assertEqual((await self.request_code(identifier))[:2],
+                             (429, {"detail": agent_auth.TOO_MANY_CODES}))
+        self.assertEqual(self.reset_send.await_count, agent_auth.MAX_SENDS_PER_WINDOW)
+
+    async def test_code_attempts_are_throttled(self):
+        statuses = [(await self.code_login("000000", "nobody@example.com"))[0] for _ in range(11)]
+        self.assertEqual(statuses, [401] * 10 + [429])
+
+    async def test_unknown_inactive_and_passwordless_accounts_get_no_code(self):
+        await self.add_agent("never@example.com", "+919876543211")
+        await self.ready()
+        code = await self.new_code()
+        sent = self.reset_send.await_count
+        await self.set_status("Inactive")
+        replies = [await self.request_code(value) for value in
+                   ("nobody@example.com", "never@example.com", "+919876543211", "9876543210")]
+        self.assertEqual({(status, body["message"]) for status, body, _ in replies},
+                         {(202, agent_auth.CODE_REPLY)})
+        self.assertEqual(self.reset_send.await_count, sent)
+        self.assertEqual((await self.code_login(code))[0], 401)
+        await self.set_status("Active")
+        # Reactivating does not bring the code back.
+        self.assertEqual((await self.code_login(code))[0], 401)
+
+    async def test_password_change_cancels_a_pending_code(self):
+        await self.ready()
+        code = await self.new_code()
+        self.assertEqual(await self.reset_password(await self.reset_link(), "a replacement password"), 204)
+        self.assertEqual((await self.code_login(code))[0], 401)
+
+    async def test_no_code_when_the_template_is_off_or_email_is_not_set_up(self):
+        await self.ready()
+        template = "/api/auth/templates/agent_sign_in_code/email"
+        await admin("PUT", template + "/active", {"active": False})
+        for identifier in (EMAIL, "nobody@example.com"):
+            self.assertEqual((await self.request_code(identifier))[0], 503)
+        await admin("PUT", template + "/active", {"active": True})
+        with patch.dict(os.environ, {"SMTP_HOST": ""}):
+            self.assertEqual((await self.request_code())[0], 503)
+        self.reset_send.assert_not_awaited()
+
+    async def test_remembered_and_normal_session_lifetimes(self):
+        await self.ready()
+        for remember, lifetime, idle in ((False, 28800, 1800), (True, 30 * 86400, 30 * 86400)):
+            for method in ("password", "code"):
+                await self.pool.execute("UPDATE auth_sessions SET token_hash=NULL")
+                if method == "password":
+                    status, _, token = await call("POST", "/api/agent/login", {
+                        "email": EMAIL, "password": PASSWORD, "remember": remember})
+                else:
+                    status, _, token = await self.code_login(await self.new_code(), remember=remember)
+                self.assertEqual(status, 200)
+                data = decrypt("auth_sessions", await self.pool.fetchrow(
+                    "SELECT * FROM auth_sessions WHERE token_hash=$1", lookup("agent-session", token)))
+                start = instant(data["start_time"])
+                self.assertEqual(instant(data["absolute_deadline"]) - start, timedelta(seconds=lifetime))
+                self.assertEqual(instant(data["idle_deadline"]) - start, timedelta(seconds=idle))
+                with patch.object(agent_auth, "now", lambda: start + timedelta(seconds=1801)):
+                    self.assertEqual(await self.session(token), 200 if remember else 401)
+
+    async def test_remembered_sessions_end_like_any_other(self):
+        await self.ready()
+
+        async def remembered(password=PASSWORD):
+            status, _, token = await call("POST", "/api/agent/login",
+                                          {"email": EMAIL, "password": password, "remember": True})
+            self.assertEqual(status, 200)
+            return token
+
+        token = await remembered()
+        self.assertEqual((await call("POST", "/api/agent/logout", token=token))[0], 204)
+        self.assertEqual(await self.session(token), 401)
+        token = await remembered()
+        await self.set_status("Inactive")
+        await self.set_status("Active")
+        self.assertEqual(await self.session(token), 401)
+        token = await remembered()
+        self.assertEqual(await self.set_password(await self.link(), "a second password"), 204)
+        self.assertEqual(await self.session(token), 401)
+        token = await remembered("a second password")
+        self.assertEqual(await self.reset_password(await self.reset_link(), "a third password"), 204)
+        self.assertEqual(await self.session(token), 401)
 
     async def test_reconciliation_keeps_live_agent_sessions(self):
         session = await self.signed_in()

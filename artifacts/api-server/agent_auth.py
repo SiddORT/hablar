@@ -4,14 +4,16 @@ Agents have their own cookie, path, intent header, token hashes and throttle
 buckets. Their sessions share the encrypted session history, so Activity Logs
 shows them, but carry an agent id and no user id.
 """
+import hmac
 import logging
+import re
 import secrets
 import uuid
 from datetime import timedelta
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from admin_auth import (check_password, client_details, new_verifier, require_intent,
                         secure_cookie, throttle)
@@ -19,8 +21,9 @@ from auth_crypto import decrypt, decrypt_value, lookup
 from auth_store import (audit, duration, expired, flush_logout, insert_record, instant, now,
                         save_session, stamp, stop, update_record)
 from communication_settings import load_email_configuration
-from email_delivery import (agent_password_reset_message, password_reset_link, public_app_url,
-                            send_email)
+from email_delivery import (agent_password_reset_message, event_message, password_reset_link,
+                            public_app_url, send_email)
+from message_templates import load_delivery
 
 router = APIRouter(prefix="/api/agent", tags=["agents"])
 logger = logging.getLogger("hablar.agents")
@@ -39,12 +42,27 @@ COMMON_PASSWORDS = frozenset({
     "iloveyou",
     "admin123",
 })
+# "Remember me": the whole period, with no idle expiry inside it.
+REMEMBER_SECONDS = 30 * 24 * 3600
+CODE_LIFETIME = timedelta(minutes=10)
+RESEND_AFTER = timedelta(seconds=60)
+SEND_WINDOW = timedelta(hours=1)
+MAX_SENDS_PER_WINDOW = 5
+MAX_ATTEMPTS = 5
 BAD_LOGIN = "Email or password is incorrect."
 BAD_LINK = "This link is not valid or has expired. Ask HABLAR to send you a new invitation."
 BAD_RESET_LINK = "This password reset link is not valid or has expired. Request a new one."
 BAD_PASSWORD = f"Use a password of {MINIMUM_PASSWORD} to 1024 characters."
 COMMON_PASSWORD_ERROR = "Choose a less common password."
 PASSWORD_RESET_REPLY = "If an active agent account matches that email, a password reset link will be sent shortly."
+# The same whether or not there is an account, and never names its address.
+CODE_REPLY = ("If an active agent account matches, we have emailed a six-digit sign-in code "
+              "to its account email.")
+BAD_CODE = "That code is not correct or has expired. Check your email or request a new code."
+BAD_IDENTIFIER = "Enter your email address or your mobile number with its country code."
+CANNOT_SEND_CODE = ("We cannot email sign-in codes right now, so no code was sent. "
+                    "Sign in with your password or try again later.")
+TOO_MANY_CODES = "Too many codes were requested. Please try again in an hour."
 
 
 class SetPasswordInput(BaseModel):
@@ -57,6 +75,19 @@ class AgentLoginInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: str = Field(min_length=1, max_length=254)
     password: str = Field(min_length=1, max_length=1024)
+    remember: StrictBool = False
+
+
+class AgentSignInCodeRequestInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    identifier: str = Field(min_length=1, max_length=254)
+
+
+class AgentCodeLoginInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    identifier: str = Field(min_length=1, max_length=254)
+    code: str = Field(pattern=r"^[0-9]{6}$")
+    remember: StrictBool = False
 
 
 class AgentPasswordResetRequestInput(BaseModel):
@@ -95,7 +126,15 @@ async def mark_sent(conn, agent_id):
 
 
 async def invalidate_invitation(conn, agent_id):
+    """Cancel anything already emailed that could still be used: the link and any sign-in code."""
     await conn.execute("UPDATE agent_invitations SET token_hash=NULL WHERE id=$1", agent_id)
+    await clear_sign_in_codes(conn, agent_id)
+
+
+async def clear_sign_in_codes(conn, agent_id):
+    # The rows stay, so cancelling a code does not reset the resend limits.
+    await conn.execute(
+        "UPDATE agent_sign_in_codes SET code_digest=NULL,expires_at=NULL WHERE agent_id=$1", agent_id)
 
 
 async def create_password_reset(conn, agent_id):
@@ -328,7 +367,6 @@ async def login(request: Request, payload: AgentLoginInput):
     verifier = decrypt("agent_credentials", found)["verifier"] if found else None
     if not await check_password(payload.password, verifier):
         raise HTTPException(401, BAD_LOGIN)
-    token, sid, event_id = secrets.token_urlsafe(32), uuid.uuid4(), uuid.uuid4()
     async with pool.acquire() as conn, conn.transaction():
         # Serialize against deactivation, an email change and a password reset.
         agent = await conn.fetchrow("SELECT * FROM agents WHERE id=$1 FOR UPDATE", found["id"])
@@ -336,28 +374,173 @@ async def login(request: Request, payload: AgentLoginInput):
         if (agent["status"] != "Active" or bytes(agent["email_lookup_hash"]) != lookup("agent-email", email)
                 or not current or decrypt("agent_credentials", current)["verifier"] != verifier):
             raise HTTPException(401, BAD_LOGIN)
-        previous, old_data = await locked_agent_session(conn, request)
-        if previous:
-            at = now()
-            stop(old_data, at, "revocation", at)
-            await save_session(conn, previous, old_data, None)
+        token, content, name = await start_session(conn, request, agent["id"], payload.remember, details)
+    return signed_in_response(token, content, name, payload.remember)
+
+
+def session_lifetime(remember):
+    if remember:
+        return timedelta(seconds=REMEMBER_SECONDS)
+    return duration("AUTH_ABSOLUTE_SECONDS", 28800)
+
+
+async def start_session(conn, request, agent_id, remember, details):
+    """Replace this browser's session and audit the sign-in. The caller locks the agent."""
+    token, sid, event_id = secrets.token_urlsafe(32), uuid.uuid4(), uuid.uuid4()
+    previous, old_data = await locked_agent_session(conn, request)
+    if previous:
         at = now()
-        absolute = at + duration("AUTH_ABSOLUTE_SECONDS", 28800)
-        content = {"start_time": stamp(at), "last_activity": stamp(at),
-                   "idle_deadline": stamp(min(at + duration("AUTH_IDLE_SECONDS", 1800), absolute)),
-                   "absolute_deadline": stamp(absolute), "stop_time": None,
-                   "stop_reason": None, "processed_at": None,
-                   "login_event_id": str(event_id), "logout_event_id": None}
-        await insert_record(conn, "auth_sessions", sid, content,
-                            id=sid, agent_id=agent["id"], token_hash=lookup("agent-session", token))
-        await audit(conn, event_id, None, sid,
-                    {"event": "login", "timestamp": stamp(at), **details}, agent_id=agent["id"])
-        name = await agent_name(conn, agent["id"])
+        stop(old_data, at, "revocation", at)
+        await save_session(conn, previous, old_data, None)
+    at = now()
+    absolute = at + session_lifetime(remember)
+    idle = absolute if remember else min(at + duration("AUTH_IDLE_SECONDS", 1800), absolute)
+    content = {"start_time": stamp(at), "last_activity": stamp(at),
+               "idle_deadline": stamp(idle),
+               "absolute_deadline": stamp(absolute), "stop_time": None,
+               "stop_reason": None, "processed_at": None,
+               "login_event_id": str(event_id), "logout_event_id": None}
+    await insert_record(conn, "auth_sessions", sid, content,
+                        id=sid, agent_id=agent_id, token_hash=lookup("agent-session", token))
+    await audit(conn, event_id, None, sid,
+                {"event": "login", "timestamp": stamp(at), **details}, agent_id=agent_id)
+    return token, content, await agent_name(conn, agent_id)
+
+
+def signed_in_response(token, content, name, remember):
     response = JSONResponse(session_response(content, name))
     response.set_cookie(COOKIE, token, path=COOKIE_PATH, httponly=True,
                         secure=secure_cookie(), samesite="strict",
-                        max_age=int(duration("AUTH_ABSOLUTE_SECONDS", 28800).total_seconds()))
+                        max_age=int(session_lifetime(remember).total_seconds()))
     return response
+
+
+# One-time code sign-in. Only email delivery exists; SMS would be a second sender.
+
+def sign_in_identifier(value):
+    """("email" or "mobile", normalised value). A bare ten-digit number is Indian."""
+    value = value.strip()
+    if "@" in value:
+        return "email", value.lower()
+    number = re.sub(r"[\s().-]", "", value)
+    if re.fullmatch(r"0?[0-9]{10}", number):
+        number = "+91" + number[-10:]
+    elif re.fullmatch(r"91[0-9]{10}", number):
+        number = "+" + number
+    elif number.startswith("00"):
+        number = "+" + number[2:]
+    if not re.fullmatch(r"\+[1-9][0-9]{6,14}", number):
+        raise HTTPException(422, BAD_IDENTIFIER)
+    return "mobile", number
+
+
+async def locked_code_agent(conn, kind, value):
+    """The Active agent with a password who has this email or mobile, locked, or None."""
+    column = {"email": "email_lookup_hash", "mobile": "mobile_lookup_hash"}[kind]
+    return await conn.fetchrow(
+        "SELECT a.* FROM agents a JOIN agent_credentials c ON c.id=a.id "
+        f"WHERE a.{column}=$1 AND a.status='Active' FOR UPDATE OF a", lookup(f"agent-{kind}", value))
+
+
+def code_digest(agent_id, code):
+    return lookup("agent-code", f"{agent_id}:{code}")
+
+
+async def reserve_code_send(pool, address):
+    """Count one request for what was typed, whether or not it matches an account."""
+    at = now()
+    async with pool.acquire() as conn, conn.transaction():
+        await conn.execute(
+            "DELETE FROM agent_sign_in_codes WHERE lookup_hash<>$1 AND window_started_at<$2 "
+            "AND (expires_at IS NULL OR expires_at<$3)", address, at - SEND_WINDOW, at)
+        await conn.execute(
+            "INSERT INTO agent_sign_in_codes(lookup_hash,window_started_at,sends) "
+            "VALUES($1,$2,0) ON CONFLICT DO NOTHING", address, at)
+        row = await conn.fetchrow(
+            "SELECT * FROM agent_sign_in_codes WHERE lookup_hash=$1 FOR UPDATE", address)
+        if row["sent_at"] and at - row["sent_at"] < RESEND_AFTER:
+            wait = max(1, int((row["sent_at"] + RESEND_AFTER - at).total_seconds()))
+            raise HTTPException(429, f"Please wait {wait} seconds before asking for another code.",
+                                headers={"Retry-After": str(wait)})
+        started, sends = row["window_started_at"], row["sends"]
+        if at - started >= SEND_WINDOW:
+            started, sends = at, 0
+        if sends >= MAX_SENDS_PER_WINDOW:
+            raise HTTPException(429, TOO_MANY_CODES)
+        await conn.execute(
+            "UPDATE agent_sign_in_codes SET sent_at=$2,window_started_at=$3,sends=$4 "
+            "WHERE lookup_hash=$1", address, at, started, sends + 1)
+
+
+async def deliver_code_by_email(mail_config, template, recipient, code):
+    try:
+        await send_email(mail_config, event_message("agent_sign_in_code", recipient, template, {
+            "verification_code": code,
+            "expiry_minutes": str(int(CODE_LIFETIME.total_seconds() // 60)),
+        }))
+    except Exception:
+        # SMTP exception text can contain the recipient or message.
+        logger.warning("An agent sign-in code email could not be sent.")
+
+
+@router.post("/sign-in-code-requests", status_code=202)
+async def request_sign_in_code(request: Request, payload: AgentSignInCodeRequestInput,
+                               background_tasks: BackgroundTasks):
+    require_intent(request, "agent")
+    pool = request.app.state.db_pool
+    kind, value = sign_in_identifier(payload.identifier)
+    await throttle(pool, value, client_details(request)["ip"], scope="agent-code-send-")
+    # Checked before looking for an account, so this answer reveals nothing either.
+    template, blocked = await load_delivery(pool, "agent_sign_in_code")
+    config, missing = await load_email_configuration(pool)
+    if blocked or config is None or missing:
+        logger.warning("An agent sign-in code could not be sent: %s.", blocked or "email is not set up")
+        raise HTTPException(503, CANNOT_SEND_CODE)
+    address = lookup("agent-code-request", value)
+    await reserve_code_send(pool, address)
+    async with pool.acquire() as conn, conn.transaction():
+        agent = await locked_code_agent(conn, kind, value)
+        if agent:
+            code = f"{secrets.randbelow(1_000_000):06d}"
+            # One live code per agent, however it was asked for.
+            await clear_sign_in_codes(conn, agent["id"])
+            await conn.execute(
+                "UPDATE agent_sign_in_codes SET agent_id=$2,code_digest=$3,expires_at=$4,attempts=0 "
+                "WHERE lookup_hash=$1", address, agent["id"], code_digest(agent["id"], code),
+                now() + CODE_LIFETIME)
+            background_tasks.add_task(deliver_code_by_email, config, template,
+                                      decrypt("agents", agent)["email"], code)
+    return JSONResponse({"message": CODE_REPLY,
+                         "resendAfterSeconds": int(RESEND_AFTER.total_seconds()),
+                         "expiresInMinutes": int(CODE_LIFETIME.total_seconds() // 60)},
+                        status_code=202, background=background_tasks)
+
+
+@router.post("/code-login")
+async def code_login(request: Request, payload: AgentCodeLoginInput):
+    require_intent(request, "agent")
+    pool = request.app.state.db_pool
+    kind, value = sign_in_identifier(payload.identifier)
+    details = client_details(request)
+    await throttle(pool, value, details["ip"], scope="agent-code-")
+    session = None
+    async with pool.acquire() as conn, conn.transaction():
+        agent = await locked_code_agent(conn, kind, value)
+        row = agent and await conn.fetchrow(
+            "SELECT * FROM agent_sign_in_codes WHERE agent_id=$1 AND code_digest IS NOT NULL "
+            "FOR UPDATE", agent["id"])
+        if row and row["expires_at"] > now() and row["attempts"] < MAX_ATTEMPTS:
+            if hmac.compare_digest(bytes(row["code_digest"]), code_digest(agent["id"], payload.code)):
+                await clear_sign_in_codes(conn, agent["id"])
+                session = await start_session(conn, request, agent["id"], payload.remember, details)
+            else:
+                await conn.execute(
+                    "UPDATE agent_sign_in_codes SET attempts=attempts+1 WHERE lookup_hash=$1",
+                    row["lookup_hash"])
+    # Raised after the transaction, so a wrong attempt stays counted.
+    if not session:
+        raise HTTPException(401, BAD_CODE)
+    return signed_in_response(*session, payload.remember)
 
 
 @router.get("/session")

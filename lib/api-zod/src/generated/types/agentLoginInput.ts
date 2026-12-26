@@ -17,4 +17,6 @@ export interface AgentLoginInput {
      * @maxLength 1024
      */
   password: string;
+  /** Stay signed in for 30 days on this browser */
+  remember?: boolean;
 }

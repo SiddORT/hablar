@@ -14,5 +14,6 @@ export const TemplateEvent = {
   admin_signup_notice: 'admin_signup_notice',
   agent_registration: 'agent_registration',
   agent_invitation: 'agent_invitation',
+  agent_sign_in_code: 'agent_sign_in_code',
   listener_verification: 'listener_verification',
 } as const;

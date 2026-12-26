@@ -78,6 +78,9 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
         sender = patch.object(agents, "send_email", AsyncMock())
         self.send = sender.start()
         self.addCleanup(sender.stop)
+        reset_sender = patch.object(agent_auth, "send_email", AsyncMock())
+        self.reset_send = reset_sender.start()
+        self.addCleanup(reset_sender.stop)
         self.id = await self.add_agent(EMAIL, "+919876543210")
 
     async def add_agent(self, email, mobile, status="Active"):
@@ -99,6 +102,21 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
 
     async def set_password(self, token, password=PASSWORD):
         return (await call("POST", "/api/agent/set-password", {"token": token, "password": password}))[0]
+
+    async def reset_password(self, token, password=PASSWORD):
+        return (await call("POST", "/api/agent/reset-password",
+                           {"token": token, "password": password}))[0]
+
+    async def request_reset(self, email):
+        return await call("POST", "/api/agent/password-reset-requests", {"email": email})
+
+    async def reset_link(self):
+        status, body, _ = await self.request_reset(EMAIL)
+        self.assertEqual((status, body["message"]), (202, agent_auth.PASSWORD_RESET_REPLY), body)
+        message = self.reset_send.await_args.args[1]
+        text = message.get_body(("plain",)).get_content()
+        self.assertIn("expires in one hour", text)
+        return re.search(re.escape(BASE) + r"/portals/agent-reset-password#token=([\w-]+)", text).group(1)
 
     async def login(self, password=PASSWORD, email=EMAIL, **options):
         return await call("POST", "/api/agent/login", {"email": email, "password": password}, **options)
@@ -165,6 +183,47 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.session(session), 401)
         self.assertEqual((await self.login())[0], 401)
         self.assertEqual((await self.login("a replacement password"))[0], 200)
+
+    async def test_password_reset_is_one_time_expires_and_ends_sessions(self):
+        session = await self.signed_in()
+        token = await self.reset_link()
+        row = await self.pool.fetchrow("SELECT * FROM agent_invitations WHERE id=$1", self.id)
+        self.assertEqual(bytes(row["token_hash"]), lookup("agent-reset", token))
+        self.assertEqual(await self.reset_password(token, "a replacement password"), 204)
+        self.assertEqual(await self.reset_password(token, "another replacement password"), 400)
+        self.assertEqual(await self.session(session), 401)
+        self.assertEqual((await self.login())[0], 401)
+        self.assertEqual((await self.login("a replacement password"))[0], 200)
+
+    async def test_expired_password_reset_link_is_rejected(self):
+        await self.signed_in()
+        token = await self.reset_link()
+        async with self.pool.acquire() as conn:
+            row = await conn.fetchrow("SELECT * FROM agent_invitations WHERE id=$1", self.id)
+            data = decrypt("agent_invitations", row)
+            await update_record(conn, "agent_invitations", self.id,
+                                {**data, "expiresAt": stamp(now())})
+        self.assertEqual(await self.reset_password(token), 400)
+
+    async def test_password_reset_reply_is_neutral_and_inactive_agents_get_no_link(self):
+        await self.signed_in()
+        active = await self.request_reset(EMAIL)
+        missing = await self.request_reset("nobody@example.com")
+        self.assertEqual(active[:2], missing[:2])
+        self.assertEqual(active[0], 202)
+        self.assertEqual(self.reset_send.await_count, 1)
+        token = re.search(
+            re.escape(BASE) + r"/portals/agent-reset-password#token=([\w-]+)",
+            self.reset_send.await_args.args[1].get_body(("plain",)).get_content()).group(1)
+        await self.set_status("Inactive")
+        inactive = await self.request_reset(EMAIL)
+        self.assertEqual(inactive[:2], active[:2])
+        self.assertEqual(self.reset_send.await_count, 1)
+        self.assertEqual(await self.reset_password(token), 400)
+
+    async def test_password_reset_requests_are_rate_limited(self):
+        statuses = [(await self.request_reset("nobody@example.com"))[0] for _ in range(11)]
+        self.assertEqual(statuses, [202] * 10 + [429])
 
     async def test_inactive_agents(self):
         session = await self.signed_in()

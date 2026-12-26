@@ -4,10 +4,12 @@ Agents have their own cookie, path, intent header, token hashes and throttle
 buckets. Their sessions share the encrypted session history, so Activity Logs
 shows them, but carry an agent id and no user id.
 """
+import logging
 import secrets
 import uuid
+from datetime import timedelta
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -16,15 +18,22 @@ from admin_auth import (check_password, client_details, new_verifier, require_in
 from auth_crypto import decrypt, decrypt_value, lookup
 from auth_store import (audit, duration, expired, flush_logout, insert_record, instant, now,
                         save_session, stamp, stop, update_record)
+from communication_settings import load_email_configuration
+from email_delivery import (agent_password_reset_message, password_reset_link, public_app_url,
+                            send_email)
 
 router = APIRouter(prefix="/api/agent", tags=["agents"])
+logger = logging.getLogger("hablar.agents")
 COOKIE = "hablar_agent"
 COOKIE_PATH = "/api/agent"
 INVITE_SECONDS = 72 * 3600
+PASSWORD_RESET_SECONDS = 3600
 MINIMUM_PASSWORD = 12
 BAD_LOGIN = "Email or password is incorrect."
 BAD_LINK = "This link is not valid or has expired. Ask HABLAR to send you a new invitation."
+BAD_RESET_LINK = "This password reset link is not valid or has expired. Request a new one."
 BAD_PASSWORD = f"Use a password of {MINIMUM_PASSWORD} to 1024 characters."
+PASSWORD_RESET_REPLY = "If an active agent account matches that email, a password reset link will be sent shortly."
 
 
 class SetPasswordInput(BaseModel):
@@ -36,6 +45,17 @@ class SetPasswordInput(BaseModel):
 class AgentLoginInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: str = Field(min_length=1, max_length=254)
+    password: str = Field(min_length=1, max_length=1024)
+
+
+class AgentPasswordResetRequestInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(min_length=1, max_length=254)
+
+
+class AgentPasswordResetInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: str = Field(min_length=1, max_length=128)
     password: str = Field(min_length=1, max_length=1024)
 
 
@@ -67,6 +87,22 @@ async def invalidate_invitation(conn, agent_id):
     await conn.execute("UPDATE agent_invitations SET token_hash=NULL WHERE id=$1", agent_id)
 
 
+async def create_password_reset(conn, agent_id):
+    """Store a separate, short-lived reset token in the agent's one-link slot."""
+    token = secrets.token_urlsafe(32)
+    row = await conn.fetchrow("SELECT * FROM agent_invitations WHERE id=$1 FOR UPDATE", agent_id)
+    sent_at = decrypt("agent_invitations", row)["sentAt"] if row else None
+    expires_at = now() + timedelta(seconds=PASSWORD_RESET_SECONDS)
+    content = {"sentAt": sent_at, "expiresAt": stamp(expires_at)}
+    token_hash = lookup("agent-reset", token)
+    if row:
+        await update_record(conn, "agent_invitations", agent_id, content, token_hash=token_hash)
+    else:
+        await insert_record(conn, "agent_invitations", agent_id, content,
+                            id=agent_id, token_hash=token_hash)
+    return token
+
+
 async def last_invited(conn, agent_ids):
     rows = await conn.fetch("SELECT * FROM agent_invitations WHERE id = ANY($1::uuid[])", list(agent_ids))
     return {row["id"]: decrypt("agent_invitations", row)["sentAt"] for row in rows}
@@ -81,6 +117,21 @@ async def usable_invitation(conn, token_hash):
     row = await conn.fetchrow(
         "SELECT * FROM agent_invitations WHERE id=$1 AND token_hash=$2 FOR UPDATE", agent_id, token_hash)
     if (not row or agent["status"] != "Active"
+            or now() >= instant(decrypt("agent_invitations", row)["expiresAt"])):
+        return None
+    return agent_id
+
+
+async def usable_password_reset(conn, token_hash):
+    """A reset link and its Active agent with existing credentials, with locks held."""
+    agent_id = await conn.fetchval("SELECT id FROM agent_invitations WHERE token_hash=$1", token_hash)
+    if not agent_id:
+        return None
+    agent = await conn.fetchrow("SELECT * FROM agents WHERE id=$1 FOR UPDATE", agent_id)
+    row = await conn.fetchrow(
+        "SELECT * FROM agent_invitations WHERE id=$1 AND token_hash=$2 FOR UPDATE", agent_id, token_hash)
+    credential = await conn.fetchval("SELECT id FROM agent_credentials WHERE id=$1", agent_id)
+    if (not row or not agent or agent["status"] != "Active" or not credential
             or now() >= instant(decrypt("agent_invitations", row)["expiresAt"])):
         return None
     return agent_id
@@ -150,6 +201,40 @@ def unauthorized():
 
 # Operations
 
+async def deliver_password_reset(mail_config, recipient, base, token):
+    try:
+        await send_email(mail_config, agent_password_reset_message(
+            recipient, password_reset_link(base, token)))
+    except Exception:
+        # SMTP exception text can contain the recipient or message.
+        logger.warning("An agent password reset email could not be sent.")
+
+
+@router.post("/password-reset-requests", status_code=202)
+async def request_password_reset(request: Request, payload: AgentPasswordResetRequestInput,
+                                 background_tasks: BackgroundTasks):
+    require_intent(request, "agent")
+    pool = request.app.state.db_pool
+    email = payload.email.strip().lower()
+    details = client_details(request)
+    await throttle(pool, email, details["ip"], scope="agent-reset-")
+    config, missing = await load_email_configuration(pool)
+    base = public_app_url()
+    token = None
+    if config is not None and not missing and base:
+        async with pool.acquire() as conn, conn.transaction():
+            agent = await conn.fetchrow(
+                "SELECT a.* FROM agents a JOIN agent_credentials c ON c.id=a.id "
+                "WHERE a.email_lookup_hash=$1 AND a.status='Active' FOR UPDATE OF a",
+                lookup("agent-email", email))
+            if agent:
+                token = await create_password_reset(conn, agent["id"])
+                recipient = decrypt("agents", agent)["email"]
+    if token:
+        background_tasks.add_task(deliver_password_reset, config, recipient, base, token)
+    return JSONResponse({"message": PASSWORD_RESET_REPLY}, status_code=202, background=background_tasks)
+
+
 @router.post("/set-password", status_code=204)
 async def set_password(request: Request, payload: SetPasswordInput):
     require_intent(request, "agent")
@@ -167,6 +252,29 @@ async def set_password(request: Request, payload: SetPasswordInput):
         agent_id = await usable_invitation(conn, token_hash)
         if not agent_id:
             raise HTTPException(400, BAD_LINK)
+        await conn.execute("DELETE FROM agent_credentials WHERE id=$1", agent_id)
+        await insert_record(conn, "agent_credentials", agent_id, {"verifier": verifier}, id=agent_id)
+        await invalidate_invitation(conn, agent_id)
+        await end_agent_sessions(conn, agent_id)
+    return Response(status_code=204)
+
+
+@router.post("/reset-password", status_code=204)
+async def reset_password(request: Request, payload: AgentPasswordResetInput):
+    require_intent(request, "agent")
+    pool = request.app.state.db_pool
+    await throttle(pool, payload.token, client_details(request)["ip"], scope="agent-link-")
+    if len(payload.password) < MINIMUM_PASSWORD:
+        raise HTTPException(422, BAD_PASSWORD)
+    token_hash = lookup("agent-reset", payload.token)
+    async with pool.acquire() as conn, conn.transaction():
+        if not await usable_password_reset(conn, token_hash):
+            raise HTTPException(400, BAD_RESET_LINK)
+    verifier = await new_verifier(payload.password)
+    async with pool.acquire() as conn, conn.transaction():
+        agent_id = await usable_password_reset(conn, token_hash)
+        if not agent_id:
+            raise HTTPException(400, BAD_RESET_LINK)
         await conn.execute("DELETE FROM agent_credentials WHERE id=$1", agent_id)
         await insert_record(conn, "agent_credentials", agent_id, {"verifier": verifier}, id=agent_id)
         await invalidate_invitation(conn, agent_id)

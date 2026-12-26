@@ -260,6 +260,41 @@ export const SetAgentPasswordBody = zod.object({
 export const SetAgentPasswordResponse = zod.void()
 
 
+export const RequestAgentPasswordResetHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const requestAgentPasswordResetBodyEmailMax = 254;
+
+
+
+export const RequestAgentPasswordResetBody = zod.object({
+  "email": zod.string().min(1).max(requestAgentPasswordResetBodyEmailMax)
+})
+
+export const RequestAgentPasswordResetResponse = zod.object({
+  "message": zod.string()
+})
+
+
+export const ResetAgentPasswordHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const resetAgentPasswordBodyTokenMax = 128;
+
+export const resetAgentPasswordBodyPasswordMax = 1024;
+
+
+
+export const ResetAgentPasswordBody = zod.object({
+  "token": zod.string().min(1).max(resetAgentPasswordBodyTokenMax),
+  "password": zod.string().min(1).max(resetAgentPasswordBodyPasswordMax)
+})
+
+export const ResetAgentPasswordResponse = zod.void()
+
+
 export const AgentLoginHeader = zod.object({
   "X-Hablar-Intent": zod.enum(['agent'])
 })

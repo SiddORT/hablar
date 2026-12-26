@@ -134,6 +134,43 @@ paths:
         "403": {description: Same-origin intent required}
         "422": {description: Password not acceptable}
         "429": {description: Too many attempts}
+  /agent/password-reset-requests:
+    post:
+      operationId: requestAgentPasswordReset
+      tags: [agents]
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentPasswordResetRequestInput"}
+      responses:
+        "202":
+          description: Account-neutral acknowledgment
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentPasswordResetRequestResponse"}
+        "403": {description: Same-origin intent required}
+        "422": {description: Invalid request}
+        "429": {description: Too many requests}
+  /agent/reset-password:
+    post:
+      operationId: resetAgentPassword
+      tags: [agents]
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentPasswordResetInput"}
+      responses:
+        "204": {description: Password reset and link used up}
+        "400": {description: Link invalid or expired}
+        "403": {description: Same-origin intent required}
+        "422": {description: Password not acceptable}
+        "429": {description: Too many attempts}
   /agent/login:
     post:
       operationId: agentLogin
@@ -1011,6 +1048,24 @@ components:
       properties:
         token: {type: string, minLength: 1, maxLength: 128}
         password: {type: string, minLength: 12, maxLength: 1024}
+    AgentPasswordResetRequestInput:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: {type: string, minLength: 1, maxLength: 254}
+    AgentPasswordResetRequestResponse:
+      type: object
+      required: [message]
+      properties:
+        message: {type: string}
+    AgentPasswordResetInput:
+      type: object
+      additionalProperties: false
+      required: [token, password]
+      properties:
+        token: {type: string, minLength: 1, maxLength: 128}
+        password: {type: string, minLength: 1, maxLength: 1024}
     AgentLoginInput:
       type: object
       additionalProperties: false

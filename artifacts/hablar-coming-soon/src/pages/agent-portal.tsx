@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
-import { agentLogin, agentLogout, getAgentSession, setAgentPassword, type AgentSession } from '@workspace/api-client-react';
+import {
+  agentLogin, agentLogout, getAgentSession, requestAgentPasswordReset, resetAgentPassword,
+  setAgentPassword, type AgentSession,
+} from '@workspace/api-client-react';
 import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff } from 'lucide-react';
 import { BrandLogo } from '@/components/brand-logo';
 import { PortalShell } from '@/components/portal-shell';
@@ -67,7 +70,7 @@ function FormError({ children }: { children: string | null }) {
   return children ? <p className="form-status form-status--error" role="alert" data-testid="text-agent-error">{children}</p> : null;
 }
 
-export function AgentSetPasswordPage() {
+function PasswordLinkPage({ reset = false }: { reset?: boolean }) {
   // The token arrives in the fragment; it is then removed from the address bar and history.
   const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '');
   const [done, setDone] = useState(false);
@@ -88,7 +91,8 @@ export function AgentSetPasswordPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await setAgentPassword({ token, password }, WRITE);
+      if (reset) await resetAgentPassword({ token, password }, WRITE);
+      else await setAgentPassword({ token, password }, WRITE);
       setDone(true);
     } catch (err) {
       setError(problem(err, 'Your password could not be saved. Please try again.'));
@@ -99,17 +103,19 @@ export function AgentSetPasswordPage() {
 
   return (
     <AgentCard>
-      <h1 id="agent-heading">{done ? 'Password set' : 'Set your password'}</h1>
+      <h1 id="agent-heading">{done ? (reset ? 'Password updated' : 'Password set') : (reset ? 'Reset your password' : 'Set your password')}</h1>
       {done ? (
         <div role="status">
           <div className="admin-check" aria-hidden="true"><Check size={24} /></div>
-          <p className="admin-lede">You can now sign in with your email address and new password.</p>
+          <p className="admin-lede">{reset ? 'Your new password is ready. Sign in with it to return to the agent portal.' : 'You can now sign in with your email address and new password.'}</p>
           <Link href={LOGIN} className="button-primary form-submit" data-testid="link-agent-login">
             Go to sign in <ArrowUpRight size={17} aria-hidden="true" />
           </Link>
         </div>
       ) : !token ? (
-        <p className="admin-lede" data-testid="text-agent-no-link">Open this page from the link in your invitation email.</p>
+        <p className="admin-lede" data-testid="text-agent-no-link">
+          {reset ? 'Open this page from the password reset email.' : 'Open this page from the link in your invitation email.'}
+        </p>
       ) : (
         <>
           <p className="admin-lede">Choose a password of at least 12 characters.</p>
@@ -128,10 +134,21 @@ export function AgentSetPasswordPage() {
   );
 }
 
+export function AgentSetPasswordPage() {
+  return <PasswordLinkPage />;
+}
+
+export function AgentResetPasswordPage() {
+  return <PasswordLinkPage reset />;
+}
+
 export function AgentLoginPage() {
   const [, navigate] = useLocation();
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [requestingReset, setRequestingReset] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
+  const [resetMessage, setResetMessage] = useState('');
 
   useEffect(() => {
     let current = true;
@@ -161,20 +178,76 @@ export function AgentLoginPage() {
     }
   }
 
+  async function requestReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting) return;
+    const email = String(new FormData(event.currentTarget).get('email') || '').trim();
+    if (!email) { setError('Enter your email address to request a password reset.'); return; }
+    setError(null);
+    setSubmitting(true);
+    try {
+      const result = await requestAgentPasswordReset({ email }, WRITE);
+      setResetSent(true);
+      setError(null);
+      setResetMessage(result.message);
+    } catch (err) {
+      setError(problem(err, 'We could not submit the request just now. Please try again.'));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <AgentCard>
-      <h1 id="agent-heading">Agent sign in</h1>
-      <p className="admin-lede">Sign in with the password you set from your invitation.</p>
-      <form className="admin-form" onSubmit={submit} noValidate>
-        <label className="form-label" htmlFor="agent-email">Email address <span aria-hidden="true">*</span></label>
-        <input className="contact-input" id="agent-email" name="email" type="email" autoComplete="username" inputMode="email"
-          required maxLength={254} disabled={submitting} data-testid="input-agent-email" />
-        <PasswordField name="password" label="Password" autoComplete="current-password" disabled={submitting} />
-        <button className="button-primary form-submit" type="submit" disabled={submitting} data-testid="button-agent-login">
-          {submitting ? 'Signing you in…' : 'Sign in'} <ArrowUpRight size={17} aria-hidden="true" />
+      <h1 id="agent-heading">{requestingReset ? 'Forgot your password?' : 'Agent sign in'}</h1>
+      {requestingReset ? (
+        resetSent ? (
+          <div role="status" data-testid="status-agent-reset-request">
+            <p className="admin-lede">{resetMessage}</p>
+          </div>
+        ) : (
+          <>
+            <p className="admin-lede">Enter your agent account email. If it matches an active account, we’ll email a reset link.</p>
+            <form className="admin-form" onSubmit={requestReset} noValidate>
+              <label className="form-label" htmlFor="agent-reset-email">Email address <span aria-hidden="true">*</span></label>
+              <input className="contact-input" id="agent-reset-email" name="email" type="email" autoComplete="email" inputMode="email"
+                required maxLength={254} disabled={submitting} data-testid="input-agent-reset-email" />
+              <button className="button-primary form-submit" type="submit" disabled={submitting} data-testid="button-agent-reset-request">
+                {submitting ? 'Sending request…' : 'Send reset link'} <ArrowUpRight size={17} aria-hidden="true" />
+              </button>
+              <FormError>{error}</FormError>
+            </form>
+          </>
+        )
+      ) : (
+        <>
+          <p className="admin-lede">Sign in with the password you set from your invitation.</p>
+          <form className="admin-form" onSubmit={submit} noValidate>
+            <label className="form-label" htmlFor="agent-email">Email address <span aria-hidden="true">*</span></label>
+            <input className="contact-input" id="agent-email" name="email" type="email" autoComplete="username" inputMode="email"
+              required maxLength={254} disabled={submitting} data-testid="input-agent-email" />
+            <PasswordField name="password" label="Password" autoComplete="current-password" disabled={submitting} />
+            <button className="button-primary form-submit" type="submit" disabled={submitting} data-testid="button-agent-login">
+              {submitting ? 'Signing you in…' : 'Sign in'} <ArrowUpRight size={17} aria-hidden="true" />
+            </button>
+            <FormError>{error}</FormError>
+          </form>
+          <div>
+            <button type="button" className="admin-back" data-testid="button-agent-forgot-password"
+              onClick={() => { setError(null); setResetSent(false); setRequestingReset(true); }}>
+              Forgot password?
+            </button>
+          </div>
+        </>
+      )}
+      {requestingReset && (
+        <div>
+        <button type="button" className="admin-back" data-testid="button-agent-back-to-sign-in"
+          onClick={() => { setError(null); setResetSent(false); setRequestingReset(false); }}>
+          <ArrowLeft size={16} aria-hidden="true" /> Back to sign in
         </button>
-        <FormError>{error}</FormError>
-      </form>
+        </div>
+      )}
       <AllPortals />
     </AgentCard>
   );

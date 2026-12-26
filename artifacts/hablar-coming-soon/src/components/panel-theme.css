@@ -258,3 +258,9 @@ html .aw-shell .aw-side-item:hover:not(.is-active), html .aw-shell .aw-side-link
   .aw-shell :is(.aw-profile-trigger, .aw-side-collapse, .aw-side-item, .aw-side-link), .aw-shell :is(.aw-side-item, .aw-side-link) svg { transition: none; }
   .aw-shell .aw-profile-trigger:hover, .aw-shell .aw-side-collapse:hover, html .aw-shell :is(.aw-side-item, .aw-side-link):hover, .aw-shell :is(.aw-side-item, .aw-side-link):hover svg:first-child { transform: none; }
 }
+
+/* Sidebar hover uses the table-heading gradient, open or collapsed. */
+html .aw-shell .aw-side :is(.aw-side-item, .aw-side-link):hover:not(.is-active),
+html .aw-shell .aw-body.aw-body--collapsed .aw-side :is(.aw-side-item, .aw-side-link):hover:not(.is-active) {
+  background: linear-gradient(90deg, #ffe6c7, #ffd9e7 28%, #eadcff 52%, #d8e8ff 76%, #d2f4ea);
+}

@@ -12,4 +12,10 @@ export interface Language {
   name: string;
   status: LanguageStatus;
   createdAt: Date;
+  /** @nullable */
+  createdBy: string | null;
+  /** @nullable */
+  updatedBy: string | null;
+  /** @nullable */
+  updatedAt: Date | null;
 }

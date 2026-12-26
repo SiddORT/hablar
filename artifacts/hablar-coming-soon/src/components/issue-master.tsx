@@ -6,6 +6,7 @@ import {
 } from '@workspace/api-client-react';
 import { ClipboardList, Pencil, Plus, Power, RefreshCw, Search, X } from 'lucide-react';
 import { TablePager } from '@/components/table-pager';
+import { AuditCell } from '@/components/audit-cell';
 import { DialogHeading, StatusDialog, useReturnFocus } from '@/components/admin-dialogs';
 import { notify } from '@/hooks/use-toast';
 
@@ -20,7 +21,9 @@ function statusOf(error: unknown): number | undefined {
 
 type Editing = { mode: 'add' } | { mode: 'edit'; issue: Issue } | null;
 
-export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => void }) {
+type Props = { onAuthLost: (message: string) => void; when: (value: string) => string };
+
+export function IssueMaster({ onAuthLost, when }: Props) {
   const [filter, setFilter] = useState<Filter>('All');
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
@@ -261,19 +264,23 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
                   <th scope="col" className="lm-sr">Sr. No.</th>
                   <th scope="col" className="im-name-h">Issue Name</th>
                   <th scope="col">Description</th>
+                  <th scope="col" className="aw-audit-h">Created details</th>
+                  <th scope="col" className="aw-audit-h">Updated details</th>
                   <th scope="col">Status</th>
                   <th scope="col" className="lm-act-h">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {showSkeleton
-                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{[0, 1, 2, 3, 4].map((j) => <td key={j}><i /></td>)}</tr>)
+                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6].map((j) => <td key={j}><i /></td>)}</tr>)
                   : items.map((issue, i) => {
                     return (
                       <tr key={issue.id} data-testid={`row-issue-${issue.id}`}>
                         <td className="lm-sr">{startRow + i + 1}</td>
                         <td className="lm-name im-name" data-testid={`text-issue-name-${issue.id}`}>{issue.name}</td>
                         <td className="im-desc" data-testid={`text-issue-description-${issue.id}`}>{issue.description || '—'}</td>
+                        <AuditCell by={issue.createdBy} at={issue.createdAt} when={when} />
+                        <AuditCell by={issue.updatedBy} at={issue.updatedAt} when={when} />
                         <td><span className={`aw-pill ${issue.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-issue-${issue.id}`}>{issue.status}</span></td>
                         <td>
                           <div className="lm-actions">

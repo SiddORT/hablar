@@ -86,7 +86,12 @@ export interface Agent {
   source: AgentSource;
   status: AgentStatus;
   createdAt: string;
-  updatedAt: string;
+  /** @nullable */
+  createdBy: string | null;
+  /** @nullable */
+  updatedBy: string | null;
+  /** @nullable */
+  updatedAt: string | null;
 }
 
 export interface AgentPage {
@@ -143,6 +148,12 @@ export interface Issue {
   description: string;
   status: IssueStatus;
   createdAt: string;
+  /** @nullable */
+  createdBy: string | null;
+  /** @nullable */
+  updatedBy: string | null;
+  /** @nullable */
+  updatedAt: string | null;
 }
 
 export interface IssuePage {
@@ -187,6 +198,12 @@ export interface Language {
   name: string;
   status: LanguageStatus;
   createdAt: string;
+  /** @nullable */
+  createdBy: string | null;
+  /** @nullable */
+  updatedBy: string | null;
+  /** @nullable */
+  updatedAt: string | null;
 }
 
 export interface LanguagePage {

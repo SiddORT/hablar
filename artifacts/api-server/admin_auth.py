@@ -219,6 +219,23 @@ def session_user_name(row):
             or role_data.get("label", "").capitalize() or "Unknown user")
 
 
+async def user_names(conn, ids):
+    """Display names for stored user ids, worded as Activity Logs shows them."""
+    ids = list({user_id for user_id in ids if user_id})
+    if not ids:
+        return {}
+    rows = await conn.fetch(
+        "SELECT u.id AS user_id, u.payload AS user_payload, u.key_version AS user_version, "
+        "u.role_id, r.payload AS role_payload, r.key_version AS role_version "
+        "FROM users u LEFT JOIN roles r ON r.id=u.role_id WHERE u.id = ANY($1::uuid[])", ids)
+    return {row["user_id"]: session_user_name(row) for row in rows}
+
+
+async def actor_names(conn, rows):
+    """Names of everyone who created or last updated any of these records."""
+    return await user_names(conn, [row[key] for row in rows for key in ("created_by", "updated_by")])
+
+
 def searchable_text(row, data, display):
     """The visible table columns, one per line so a match cannot span two."""
     end = expired(data, now())

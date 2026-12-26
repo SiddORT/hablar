@@ -24,5 +24,10 @@ export interface Agent {
   source: AgentSource;
   status: AgentStatus;
   createdAt: Date;
-  updatedAt: Date;
+  /** @nullable */
+  createdBy: string | null;
+  /** @nullable */
+  updatedBy: string | null;
+  /** @nullable */
+  updatedAt: Date | null;
 }

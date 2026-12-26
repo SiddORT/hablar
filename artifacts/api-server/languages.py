@@ -7,7 +7,7 @@ from fastapi import APIRouter, Query, Request, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from admin_auth import locked_session, require_intent, unauthorized
+from admin_auth import actor_names, locked_session, require_intent, unauthorized
 
 router = APIRouter(prefix="/api/auth/languages", tags=["auth"])
 Status = Literal["Active", "Inactive"]
@@ -28,9 +28,11 @@ class LanguageStatusInput(BaseModel):
     status: Status
 
 
-def language(row):
+def language(row, names):
     return {"id": str(row["id"]), "name": row["name"], "status": row["status"],
-            "createdAt": row["created_at"].isoformat()}
+            "createdAt": row["created_at"].isoformat(),
+            "createdBy": names.get(row["created_by"]), "updatedBy": names.get(row["updated_by"]),
+            "updatedAt": row["updated_at"].isoformat() if row["updated_at"] else None}
 
 
 @router.get("")
@@ -58,48 +60,56 @@ async def list_languages(
                 SELECT total, greatest(1, (total+$3-1)/$3) AS pages FROM summary
             )
             SELECT b.total,b.pages,least($2,b.pages) AS page,
-                   l.id,l.name,l.status,l.created_at
+                   l.id,l.name,l.status,l.created_at,
+                   l.created_by,l.updated_by,l.updated_at
             FROM bounds b LEFT JOIN LATERAL (
                 SELECT * FROM filtered ORDER BY created_at,id
                 LIMIT $3 OFFSET (least($2,b.pages)-1)*$3
             ) l ON true ORDER BY l.created_at,l.id
             """, status, page, pageSize, search.strip())
-    return {"items": [language(row) for row in rows if row["id"] is not None],
+        found = [row for row in rows if row["id"] is not None]
+        names = await actor_names(conn, found)
+    return {"items": [language(row, names) for row in found],
             "total": rows[0]["total"], "page": rows[0]["page"],
             "pageSize": pageSize, "totalPages": rows[0]["pages"]}
 
 
-async def mutate(request, query, *args):
+async def mutate(request, query, *args, record_actor=True):
+    """Unless told otherwise, the signed-in admin's id is the query's last parameter."""
     require_intent(request)
     try:
         async with request.app.state.db_pool.acquire() as conn, conn.transaction():
             current, _ = await locked_session(conn, request)
             if not current:
                 return unauthorized()
+            if record_actor:
+                args = (*args, current["user_id"])
             row = await conn.fetchrow(query, *args)
+            names = await actor_names(conn, [row]) if row else {}
     except asyncpg.UniqueViolationError:
         raise HTTPException(409, "A language with that name already exists.") from None
     if row is None:
         raise HTTPException(404, "Language not found. Refresh the list and try again.")
-    return language(row)
+    return language(row, names)
 
 
 @router.post("", status_code=201)
 async def create_language(request: Request, payload: LanguageInput):
-    return await mutate(request, "INSERT INTO languages(name) VALUES($1) RETURNING *", payload.name)
+    return await mutate(request, "INSERT INTO languages(name,created_by) VALUES($1,$2) RETURNING *", payload.name)
 
 
 @router.put("/{id}")
 async def update_language(id: UUID, request: Request, payload: LanguageInput):
-    return await mutate(request, "UPDATE languages SET name=$2 WHERE id=$1 RETURNING *", id, payload.name)
+    return await mutate(request, "UPDATE languages SET name=$2,updated_by=$3,updated_at=now() WHERE id=$1 RETURNING *", id, payload.name)
 
 
 @router.patch("/{id}/status")
 async def set_language_status(id: UUID, request: Request, payload: LanguageStatusInput):
-    return await mutate(request, "UPDATE languages SET status=$2 WHERE id=$1 RETURNING *", id, payload.status)
+    return await mutate(request, "UPDATE languages SET status=$2,updated_by=$3,updated_at=now() WHERE id=$1 RETURNING *", id, payload.status)
 
 
 @router.delete("/{id}", status_code=204)
 async def delete_language(id: UUID, request: Request):
-    result = await mutate(request, "DELETE FROM languages WHERE id=$1 RETURNING *", id)
+    result = await mutate(request, "DELETE FROM languages WHERE id=$1 RETURNING *", id,
+                          record_actor=False)
     return result if isinstance(result, Response) else Response(status_code=204)

@@ -13,4 +13,10 @@ export interface Issue {
   description: string;
   status: IssueStatus;
   createdAt: Date;
+  /** @nullable */
+  createdBy: string | null;
+  /** @nullable */
+  updatedBy: string | null;
+  /** @nullable */
+  updatedAt: Date | null;
 }

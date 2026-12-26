@@ -11,7 +11,18 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 import issues
+from auth_crypto import VERSION, encrypt, lookup
 from fastapi_app import _database_connection_args
+
+
+async def add_admin(conn, name):
+    """A stored user for the mocked session, so creator ids resolve to a name."""
+    role, user = uuid.uuid4(), uuid.uuid4()
+    await conn.execute("INSERT INTO roles VALUES($1,$2,$3,$4)", role, lookup("role", str(role)),
+                       encrypt("roles", role, {"label": "superadmin"}), VERSION)
+    await conn.execute("INSERT INTO users VALUES($1,$2,$3,$4,$5)", user, role, lookup("email", str(user)),
+                       encrypt("users", user, {"enabled": True, "display_name": name}), VERSION)
+    return user
 
 
 class IssueValidationTests(unittest.TestCase):
@@ -45,12 +56,12 @@ class IssueDatabaseTests(unittest.IsolatedAsyncioTestCase):
         args["server_settings"]["search_path"] = f"{self.schema},public"
         self.pool = await asyncpg.create_pool(**args, min_size=1, max_size=2)
         async with self.pool.acquire() as conn:
-            await conn.execute((Path(__file__).resolve().parents[3] /
-                                "lib/db/drizzle/0003_issues.sql").read_text())
-            await conn.execute((Path(__file__).resolve().parents[3] /
-                                "lib/db/drizzle/0004_optional_issue_description.sql").read_text())
+            for filename in ("0001_admin_auth.sql", "0002_languages.sql", "0003_issues.sql",
+                            "0004_optional_issue_description.sql", "0007_agents.sql", "0008_audit_details.sql"):
+                await conn.execute((Path(__file__).resolve().parents[3] / "lib/db/drizzle" / filename).read_text())
+            self.user = await add_admin(conn, "Meera")
         self.request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(db_pool=self.pool)))
-        self.auth = patch.object(issues, "locked_session", AsyncMock(return_value=({"id": uuid.uuid4()}, {})))
+        self.auth = patch.object(issues, "locked_session", AsyncMock(return_value=({"user_id": self.user}, {})))
         self.intent = patch.object(issues, "require_intent")
         self.auth.start()
         self.intent.start()
@@ -123,3 +134,26 @@ class IssueDatabaseTests(unittest.IsolatedAsyncioTestCase):
                                            issues.IssueInput(name="No description", description=" "))
         self.assertEqual(cleared["description"], "")
         self.assertEqual((await self.listing())["items"][0]["description"], "")
+
+    async def test_created_and_updated_details(self):
+        with self.assertRaises(ValidationError):
+            issues.IssueInput(name="Forged", createdBy="x")
+        created = await issues.create_issue(self.request, issues.IssueInput(name="Sleep"))
+        self.assertEqual((created["createdBy"], created["updatedBy"], created["updatedAt"]), ("Meera", None, None))
+        async with self.pool.acquire() as conn:
+            other = await add_admin(conn, "Ravi")
+        id = uuid.UUID(created["id"])
+        with patch.object(issues, "locked_session", AsyncMock(return_value=({"user_id": other}, {}))):
+            edited = await issues.update_issue(id, self.request, issues.IssueInput(name="Rest"))
+            self.assertEqual((edited["createdBy"], edited["updatedBy"]), ("Meera", "Ravi"))
+            self.assertGreater(edited["updatedAt"], edited["createdAt"])
+        toggled = await issues.set_issue_status(id, self.request, issues.IssueStatusInput(status="Inactive"))
+        self.assertEqual((toggled["createdBy"], toggled["updatedBy"]), ("Meera", "Meera"))
+        self.assertGreater(toggled["updatedAt"], edited["updatedAt"])
+        self.assertEqual((await self.listing())["items"], [toggled])
+
+    async def test_older_record_without_details(self):
+        await self.pool.execute("INSERT INTO issues(name) VALUES('Older')")
+        older = (await self.listing())["items"][0]
+        self.assertTrue(older["createdAt"])
+        self.assertEqual((older["createdBy"], older["updatedBy"], older["updatedAt"]), (None, None, None))

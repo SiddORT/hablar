@@ -477,8 +477,8 @@ export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
         <main className={`aw-main${isLogs || isLanguages || isIssues || isSettings || isAgents ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
           {isLogs ? <ActivityLogs onAuthLost={onAuthLost} when={when} />
             : isSettings ? <SettingsPage onAuthLost={onAuthLost} onSaved={setDisplay} />
-            : isLanguages ? <LanguageMaster onAuthLost={onAuthLost} />
-            : isIssues ? <IssueMaster onAuthLost={onAuthLost} />
+            : isLanguages ? <LanguageMaster onAuthLost={onAuthLost} when={when} />
+            : isIssues ? <IssueMaster onAuthLost={onAuthLost} when={when} />
             : isAgents ? <AgentMaster onAuthLost={onAuthLost} when={when} />
             : <h1 className="visually-hidden" id="admin-heading">HABLAR admin</h1>}
         </main>

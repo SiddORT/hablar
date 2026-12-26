@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { check, customType, index, pgTable, smallint, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { usersTable } from "./auth";
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
@@ -14,6 +15,8 @@ export const agentsTable = pgTable("agents", {
   status: varchar("status", { length: 8 }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
+  updatedBy: uuid("updated_by").references(() => usersTable.id, { onDelete: "set null" }),
 }, (table) => [
   uniqueIndex("agents_email_lookup_hash_unique").on(table.emailLookupHash),
   uniqueIndex("agents_mobile_lookup_hash_unique").on(table.mobileLookupHash),

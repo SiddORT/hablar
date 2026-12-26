@@ -228,8 +228,9 @@
 .im-search-clear:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 .im-table { min-width: 720px; table-layout: fixed; }
 .im-table .lm-sr { width: 84px; }
-.im-name-h { width: 22%; }
-.im-table th:nth-child(4) { width: 110px; }
+.im-name-h { width: 160px; }
+.im-table .aw-audit-h { width: 180px; }
+.im-table th:nth-child(6) { width: 110px; }
 .im-table .lm-act-h { width: 230px; }
 .im-desc { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; color: var(--theme-muted); }
 .im-empty { overflow-wrap: anywhere; }
@@ -244,3 +245,9 @@
   .im-table .lm-sr { width: 52px; }
   .im-table .lm-act-h { width: 110px; }
 }
+
+/* Created and updated details: wider tables scroll sideways. These selectors outrank the shared admin minimum width. */
+.aw-audit { min-width: 170px; overflow-wrap: anywhere; }
+.aw-shell .aw-table.lm-table { min-width: 1000px; }
+.aw-shell .aw-table.im-table { min-width: 1150px; }
+@media (max-width: 560px) { .aw-shell .aw-table.im-table { min-width: 1050px; } }

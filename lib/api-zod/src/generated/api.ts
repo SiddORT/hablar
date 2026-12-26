@@ -45,7 +45,9 @@ export const GetAgentsResponse = zod.object({
   "source": zod.enum(['self', 'admin']),
   "status": zod.enum(['Active', 'Inactive']),
   "createdAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
 })),
   "total": zod.number().int(),
   "page": zod.number().int(),
@@ -105,7 +107,9 @@ export const CreateAgentResponse = zod.object({
   "source": zod.enum(['self', 'admin']),
   "status": zod.enum(['Active', 'Inactive']),
   "createdAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
 })
 
 
@@ -164,7 +168,9 @@ export const UpdateAgentResponse = zod.object({
   "source": zod.enum(['self', 'admin']),
   "status": zod.enum(['Active', 'Inactive']),
   "createdAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
 })
 
 
@@ -196,7 +202,9 @@ export const SetAgentStatusResponse = zod.object({
   "source": zod.enum(['self', 'admin']),
   "status": zod.enum(['Active', 'Inactive']),
   "createdAt": zod.coerce.date(),
-  "updatedAt": zod.coerce.date()
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
 })
 
 
@@ -279,7 +287,10 @@ export const GetIssuesResponse = zod.object({
   "name": zod.string(),
   "description": zod.string(),
   "status": zod.enum(['Active', 'Inactive']),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
 })),
   "total": zod.number().int(),
   "page": zod.number().int(),
@@ -309,7 +320,10 @@ export const CreateIssueResponse = zod.object({
   "name": zod.string(),
   "description": zod.string(),
   "status": zod.enum(['Active', 'Inactive']),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
 })
 
 
@@ -338,7 +352,10 @@ export const UpdateIssueResponse = zod.object({
   "name": zod.string(),
   "description": zod.string(),
   "status": zod.enum(['Active', 'Inactive']),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
 })
 
 
@@ -370,7 +387,10 @@ export const SetIssueStatusResponse = zod.object({
   "name": zod.string(),
   "description": zod.string(),
   "status": zod.enum(['Active', 'Inactive']),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
 })
 
 
@@ -399,7 +419,10 @@ export const GetLanguagesResponse = zod.object({
   "id": zod.string().uuid(),
   "name": zod.string(),
   "status": zod.enum(['Active', 'Inactive']),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
 })),
   "total": zod.number().int(),
   "page": zod.number().int(),
@@ -424,7 +447,10 @@ export const CreateLanguageResponse = zod.object({
   "id": zod.string().uuid(),
   "name": zod.string(),
   "status": zod.enum(['Active', 'Inactive']),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
 })
 
 
@@ -448,7 +474,10 @@ export const UpdateLanguageResponse = zod.object({
   "id": zod.string().uuid(),
   "name": zod.string(),
   "status": zod.enum(['Active', 'Inactive']),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
 })
 
 
@@ -479,7 +508,10 @@ export const SetLanguageStatusResponse = zod.object({
   "id": zod.string().uuid(),
   "name": zod.string(),
   "status": zod.enum(['Active', 'Inactive']),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
 })
 
 

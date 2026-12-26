@@ -15,6 +15,7 @@ from pydantic import ValidationError
 os.environ.setdefault("SESSION_SECRET", "test-only-session-secret-32-bytes-long")
 
 import agents
+from auth_crypto import VERSION, encrypt, lookup
 import email_delivery
 import pincodes
 from fastapi_app import _database_connection_args
@@ -26,6 +27,16 @@ def details(**changes):
     return {"name": "  Asha Rao ", "dateOfBirth": "1990-05-20", "pincode": "560001",
             "addressLine1": "1 Main Road", "email": " Asha@Example.com ",
             "mobileCountry": "in", "mobile": "+919876543210", **changes}
+
+
+async def add_admin(conn, name):
+    """A stored user for the mocked session, so creator ids resolve to a name."""
+    role, user = uuid.uuid4(), uuid.uuid4()
+    await conn.execute("INSERT INTO roles VALUES($1,$2,$3,$4)", role, lookup("role", str(role)),
+                       encrypt("roles", role, {"label": "superadmin"}), VERSION)
+    await conn.execute("INSERT INTO users VALUES($1,$2,$3,$4,$5)", user, role, lookup("email", str(user)),
+                       encrypt("users", user, {"enabled": True, "display_name": name}), VERSION)
+    return user
 
 
 class AgentValidationTests(unittest.TestCase):
@@ -99,11 +110,13 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
         args["server_settings"]["search_path"] = f"{self.schema},public"
         self.pool = await asyncpg.create_pool(**args, min_size=1, max_size=2)
         async with self.pool.acquire() as conn:
-            await conn.execute((Path(__file__).resolve().parents[3] /
-                                "lib/db/drizzle/0007_agents.sql").read_text())
+            for filename in ("0001_admin_auth.sql", "0002_languages.sql", "0003_issues.sql",
+                            "0004_optional_issue_description.sql", "0007_agents.sql", "0008_audit_details.sql"):
+                await conn.execute((Path(__file__).resolve().parents[3] / "lib/db/drizzle" / filename).read_text())
+            self.user = await add_admin(conn, "Meera")
         self.request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(db_pool=self.pool)),
                                        client=SimpleNamespace(host="127.0.0.1"), headers={})
-        self.patches = [patch.object(agents, "locked_session", AsyncMock(return_value=({"id": 1}, {}))),
+        self.patches = [patch.object(agents, "locked_session", AsyncMock(return_value=({"user_id": self.user}, {}))),
                         patch.object(agents, "require_intent"),
                         patch.object(agents, "lookup_pincode", AsyncMock(return_value=PLACE)),
                         patch.object(agents.limiter, "enabled", False),
@@ -161,6 +174,40 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HTTPException) as missing:
             await agents.set_agent_status(uuid.uuid4(), self.request, agents.AgentStatusInput(status="Active"))
         self.assertEqual(missing.exception.status_code, 404)
+
+    async def test_created_and_updated_details(self):
+        response = await self.register()
+        self.assertEqual(list(response), ["message"])
+        added = await agents.create_agent(self.request, self.input(
+            name="Ravi", email="ravi@example.com", mobile="+919876543211"))
+        self.assertEqual((added["createdBy"], added["updatedBy"], added["updatedAt"]), ("Meera", None, None))
+        registered = (await self.listing(search="Asha"))["items"][0]
+        self.assertEqual((registered["createdBy"], registered["updatedBy"], registered["updatedAt"]),
+                         ("Self-registered", None, None))
+        id = uuid.UUID(registered["id"])
+        edited = await agents.update_agent(id, self.request, self.input(name="Asha R"))
+        self.assertEqual((edited["createdBy"], edited["updatedBy"]), ("Self-registered", "Meera"))
+        self.assertGreater(edited["updatedAt"], edited["createdAt"])
+        async with self.pool.acquire() as conn:
+            other = await add_admin(conn, "Kiran")
+        with patch.object(agents, "locked_session", AsyncMock(return_value=({"user_id": other}, {}))):
+            toggled = await agents.set_agent_status(id, self.request, agents.AgentStatusInput(status="Active"))
+        self.assertEqual((toggled["createdBy"], toggled["updatedBy"]), ("Self-registered", "Kiran"))
+        self.assertGreater(toggled["updatedAt"], edited["updatedAt"])
+
+    async def test_older_records_without_details(self):
+        await self.register()
+        await agents.create_agent(self.request, self.input(
+            name="Ravi", email="ravi@example.com", mobile="+919876543211"))
+        await self.pool.execute("UPDATE agents SET created_by=NULL")
+        registered, added = (await self.listing())["items"]
+        self.assertEqual((registered["createdBy"], added["createdBy"]), ("Self-registered", "Admin"))
+        self.assertEqual((added["updatedBy"], added["updatedAt"]), (None, None))
+        # An earlier change kept only its time; who made it stays unknown.
+        await self.pool.execute("UPDATE agents SET updated_at=created_at + interval '1 day'")
+        changed = (await self.listing())["items"][0]
+        self.assertEqual(changed["updatedBy"], None)
+        self.assertGreater(changed["updatedAt"], changed["createdAt"])
 
     async def test_personal_fields_are_not_stored_in_plain_text(self):
         await self.register()

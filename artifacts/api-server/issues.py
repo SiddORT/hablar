@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from admin_auth import locked_session, require_intent, unauthorized
+from admin_auth import actor_names, locked_session, require_intent, unauthorized
 
 router = APIRouter(prefix="/api/auth/issues", tags=["auth"])
 Status = Literal["Active", "Inactive"]
@@ -29,9 +29,11 @@ class IssueStatusInput(BaseModel):
     status: Status
 
 
-def issue(row):
+def issue(row, names):
     return {"id": str(row["id"]), "name": row["name"], "description": row["description"],
-            "status": row["status"], "createdAt": row["created_at"].isoformat()}
+            "status": row["status"], "createdAt": row["created_at"].isoformat(),
+            "createdBy": names.get(row["created_by"]), "updatedBy": names.get(row["updated_by"]),
+            "updatedAt": row["updated_at"].isoformat() if row["updated_at"] else None}
 
 
 @router.get("")
@@ -58,50 +60,59 @@ async def list_issues(
                 SELECT total, greatest(1, (total+$3-1)/$3) AS pages FROM summary
             )
             SELECT b.total,b.pages,least($2,b.pages) AS page,
-                   i.id,i.name,i.description,i.status,i.created_at
+                   i.id,i.name,i.description,i.status,i.created_at,
+                   i.created_by,i.updated_by,i.updated_at
             FROM bounds b LEFT JOIN LATERAL (
                 SELECT * FROM filtered ORDER BY created_at,id
                 LIMIT $3 OFFSET (least($2,b.pages)-1)*$3
             ) i ON true ORDER BY i.created_at,i.id
             """, status, page, pageSize, search.strip())
-    return {"items": [issue(row) for row in rows if row["id"] is not None],
+        found = [row for row in rows if row["id"] is not None]
+        names = await actor_names(conn, found)
+    return {"items": [issue(row, names) for row in found],
             "total": rows[0]["total"], "page": rows[0]["page"],
             "pageSize": pageSize, "totalPages": rows[0]["pages"]}
 
 
-async def mutate(request, query, *args):
+async def mutate(request, query, *args, record_actor=True):
+    """Unless told otherwise, the signed-in admin's id is the query's last parameter."""
     require_intent(request)
     try:
         async with request.app.state.db_pool.acquire() as conn, conn.transaction():
             current, _ = await locked_session(conn, request)
             if not current:
                 return unauthorized()
+            if record_actor:
+                args = (*args, current["user_id"])
             row = await conn.fetchrow(query, *args)
+            names = await actor_names(conn, [row]) if row else {}
     except asyncpg.UniqueViolationError:
         raise HTTPException(409, "An issue with that name already exists.") from None
     if row is None:
         raise HTTPException(404, "Issue not found. Refresh the list and try again.")
-    return issue(row)
+    return issue(row, names)
 
 
 @router.post("", status_code=201)
 async def create_issue(request: Request, payload: IssueInput):
-    return await mutate(request, "INSERT INTO issues(name,description) VALUES($1,$2) RETURNING *",
+    return await mutate(request, "INSERT INTO issues(name,description,created_by) VALUES($1,$2,$3) RETURNING *",
                         payload.name, payload.description)
 
 
 @router.put("/{id}")
 async def update_issue(id: UUID, request: Request, payload: IssueInput):
-    return await mutate(request, "UPDATE issues SET name=$2,description=$3 WHERE id=$1 RETURNING *",
+    return await mutate(request, "UPDATE issues SET name=$2,description=$3,updated_by=$4,updated_at=now() "
+                              "WHERE id=$1 RETURNING *",
                         id, payload.name, payload.description)
 
 
 @router.patch("/{id}/status")
 async def set_issue_status(id: UUID, request: Request, payload: IssueStatusInput):
-    return await mutate(request, "UPDATE issues SET status=$2 WHERE id=$1 RETURNING *", id, payload.status)
+    return await mutate(request, "UPDATE issues SET status=$2,updated_by=$3,updated_at=now() WHERE id=$1 RETURNING *", id, payload.status)
 
 
 @router.delete("/{id}", status_code=204)
 async def delete_issue(id: UUID, request: Request):
-    result = await mutate(request, "DELETE FROM issues WHERE id=$1 RETURNING *", id)
+    result = await mutate(request, "DELETE FROM issues WHERE id=$1 RETURNING *", id,
+                          record_actor=False)
     return result if isinstance(result, Response) else Response(status_code=204)

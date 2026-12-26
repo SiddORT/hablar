@@ -6,7 +6,8 @@ workspace.
 
 ## Agents
 
-Apply `0007_agents.sql` before starting the new API. Personal fields are one
+Apply `0007_agents.sql` and `0008_audit_details.sql` before starting the new
+API. Personal fields are one
 AES-256-GCM payload bound to the record, with keyed lookup hashes for email and
 mobile (both unique), using the authentication derivation; contact-data
 encryption and `SESSION_SECRET` are unchanged. Search decrypts rows before

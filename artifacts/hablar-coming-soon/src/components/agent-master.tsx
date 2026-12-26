@@ -7,6 +7,7 @@ import {
 import { Headphones, Pencil, Plus, Power, RefreshCw, Search, X } from 'lucide-react';
 import { AgentForm, formatMobile } from '@/components/agent-form';
 import { TablePager } from '@/components/table-pager';
+import { AuditCell } from '@/components/audit-cell';
 
 type Filter = 'All' | 'Active' | 'Inactive';
 const WRITE = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' as const };
@@ -244,8 +245,8 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                   <th scope="col">Name</th>
                   <th scope="col">Mobile</th>
                   <th scope="col">City</th>
-                  <th scope="col">Added by</th>
-                  <th scope="col">Added on</th>
+                  <th scope="col" className="aw-audit-h">Created details</th>
+                  <th scope="col" className="aw-audit-h">Updated details</th>
                   <th scope="col">Status</th>
                   <th scope="col" className="lm-act-h">Action</th>
                 </tr>
@@ -261,8 +262,8 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                         <td className="lm-name">{agent.name}<span className="aw-sub">{agent.email}</span></td>
                         <td>{formatMobile(agent.mobile, agent.mobileCountry)}</td>
                         <td>{agent.city}<span className="aw-sub">{agent.state}</span></td>
-                        <td data-testid={`source-agent-${agent.id}`}>{agent.source === 'self' ? 'Self-registered' : 'Admin'}</td>
-                        <td>{when(agent.createdAt)}</td>
+                        <AuditCell by={agent.createdBy} at={agent.createdAt} when={when} />
+                        <AuditCell by={agent.updatedBy} at={agent.updatedAt} when={when} />
                         <td><span className={`aw-pill ${agent.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-agent-${agent.id}`}>{agent.status}</span></td>
                         <td>
                           <div className="lm-actions">

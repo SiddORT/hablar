@@ -6,6 +6,7 @@ import {
 } from '@workspace/api-client-react';
 import { Languages, Pencil, Plus, Power, RefreshCw, Search, X } from 'lucide-react';
 import { TablePager } from '@/components/table-pager';
+import { AuditCell } from '@/components/audit-cell';
 import { DialogHeading, StatusDialog, useReturnFocus } from '@/components/admin-dialogs';
 import { notify } from '@/hooks/use-toast';
 
@@ -20,7 +21,9 @@ function statusOf(error: unknown): number | undefined {
 
 type Editing = { mode: 'add' } | { mode: 'edit'; lang: Language } | null;
 
-export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) => void }) {
+type Props = { onAuthLost: (message: string) => void; when: (value: string) => string };
+
+export function LanguageMaster({ onAuthLost, when }: Props) {
   const [filter, setFilter] = useState<Filter>('All');
   const [search, setSearch] = useState('');
   const [draftSearch, setDraftSearch] = useState('');
@@ -248,18 +251,22 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
                 <tr>
                   <th scope="col" className="lm-sr">Sr. No.</th>
                   <th scope="col">Language Name</th>
+                  <th scope="col" className="aw-audit-h">Created details</th>
+                  <th scope="col" className="aw-audit-h">Updated details</th>
                   <th scope="col">Status</th>
                   <th scope="col" className="lm-act-h">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {showSkeleton
-                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{[0, 1, 2, 3].map((j) => <td key={j}><i /></td>)}</tr>)
+                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((j) => <td key={j}><i /></td>)}</tr>)
                   : items.map((lang, i) => {
                     return (
                       <tr key={lang.id} data-testid={`row-language-${lang.id}`}>
                         <td className="lm-sr">{startRow + i + 1}</td>
                         <td className="lm-name" data-testid={`text-language-name-${lang.id}`}>{lang.name}</td>
+                        <AuditCell by={lang.createdBy} at={lang.createdAt} when={when} />
+                        <AuditCell by={lang.updatedBy} at={lang.updatedAt} when={when} />
                         <td><span className={`aw-pill ${lang.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-language-${lang.id}`}>{lang.status}</span></td>
                         <td>
                           <div className="lm-actions">

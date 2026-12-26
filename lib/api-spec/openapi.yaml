@@ -521,7 +521,7 @@ components:
         status: {type: string, enum: [Active, Inactive]}
     Agent:
       type: object
-      required: [id, name, dateOfBirth, pincode, city, state, country, addressLine1, addressLine2, email, mobileCountry, mobile, source, status, createdAt, updatedAt]
+      required: [id, name, dateOfBirth, pincode, city, state, country, addressLine1, addressLine2, email, mobileCountry, mobile, source, status, createdAt, createdBy, updatedBy, updatedAt]
       properties:
         id: {type: string, format: uuid}
         dateOfBirth: {type: string, format: date}
@@ -538,7 +538,9 @@ components:
         source: {type: string, enum: [self, admin]}
         status: {type: string, enum: [Active, Inactive]}
         createdAt: {type: string, format: date-time}
-        updatedAt: {type: string, format: date-time}
+        createdBy: {type: [string, "null"]}
+        updatedBy: {type: [string, "null"]}
+        updatedAt: {type: [string, "null"], format: date-time}
     AgentPage:
       type: object
       required: [items, total, page, pageSize, totalPages]
@@ -577,13 +579,16 @@ components:
         status: {type: string, enum: [Active, Inactive]}
     Issue:
       type: object
-      required: [id, name, description, status, createdAt]
+      required: [id, name, description, status, createdAt, createdBy, updatedBy, updatedAt]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
         description: {type: string}
         status: {type: string, enum: [Active, Inactive]}
         createdAt: {type: string, format: date-time}
+        createdBy: {type: [string, "null"]}
+        updatedBy: {type: [string, "null"]}
+        updatedAt: {type: [string, "null"], format: date-time}
     IssuePage:
       type: object
       required: [items, total, page, pageSize, totalPages]
@@ -609,12 +614,15 @@ components:
         status: {type: string, enum: [Active, Inactive]}
     Language:
       type: object
-      required: [id, name, status, createdAt]
+      required: [id, name, status, createdAt, createdBy, updatedBy, updatedAt]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
         status: {type: string, enum: [Active, Inactive]}
         createdAt: {type: string, format: date-time}
+        createdBy: {type: [string, "null"]}
+        updatedBy: {type: [string, "null"]}
+        updatedAt: {type: [string, "null"], format: date-time}
     LanguagePage:
       type: object
       required: [items, total, page, pageSize, totalPages]

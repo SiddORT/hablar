@@ -32,7 +32,9 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
         self.previous_pool = getattr(app.state, "db_pool", None)
         app.state.db_pool = self.pool
         async with self.pool.acquire() as conn:
-            for filename in ("0001_admin_auth.sql", "0002_languages.sql"):
+            # 0008 alters all three tables; each must exist here, never fall through to public.
+            for filename in ("0001_admin_auth.sql", "0002_languages.sql", "0003_issues.sql",
+                            "0004_optional_issue_description.sql", "0007_agents.sql", "0008_audit_details.sql"):
                 await conn.execute((ROOT / "lib/db/drizzle" / filename).read_text())
             self.role, self.user, self.sid = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
             self.token = secrets.token_urlsafe(32)
@@ -179,3 +181,25 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
                          (200, 2, 2, "French"))
         _, literal = await self.request(suffix="?search=%25")
         self.assertEqual(literal["total"], 0)
+
+    async def test_created_and_updated_details(self):
+        code, item = await self.request("POST", body={"name": "Tamil"})
+        self.assertEqual((code, item["createdBy"], item["updatedBy"], item["updatedAt"]),
+                         (201, "Superadmin", None, None))
+        for forged in ("createdBy", "updatedBy", "updatedAt"):
+            self.assertEqual((await self.request("POST", body={"name": "Forged", forged: "x"}))[0], 422)
+        await self.pool.execute("UPDATE users SET payload=$2 WHERE id=$1", self.user,
+                                encrypt("users", self.user, {"enabled": True, "display_name": "Meera"}))
+        _, edited = await self.request("PUT", "/" + item["id"], {"name": "Telugu"})
+        self.assertEqual((edited["createdAt"], edited["updatedBy"]), (item["createdAt"], "Meera"))
+        self.assertGreater(edited["updatedAt"], edited["createdAt"])
+        _, toggled = await self.request("PATCH", f'/{item["id"]}/status', {"status": "Inactive"})
+        self.assertEqual(toggled["updatedBy"], "Meera")
+        self.assertGreater(toggled["updatedAt"], edited["updatedAt"])
+        self.assertEqual((await self.request())[1]["items"], [toggled])
+
+    async def test_older_record_without_details(self):
+        await self.pool.execute("INSERT INTO languages(name) VALUES('Older')")
+        older = (await self.request())[1]["items"][0]
+        self.assertTrue(older["createdAt"])
+        self.assertEqual((older["createdBy"], older["updatedBy"], older["updatedAt"]), (None, None, None))

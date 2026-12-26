@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import * as AlertPrimitive from '@radix-ui/react-alert-dialog';
 import {
-  getLanguages, createLanguage, updateLanguage, deleteLanguage, setLanguageStatus, getAdminSession,
+  getLanguages, createLanguage, updateLanguage, setLanguageStatus, getAdminSession,
   type Language, type LanguagePage,
 } from '@workspace/api-client-react';
-import { Languages, Pencil, Plus, Power, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { Languages, Pencil, Plus, Power, RefreshCw, Search, X } from 'lucide-react';
 import { TablePager } from '@/components/table-pager';
+import { DialogHeading, StatusDialog, useReturnFocus } from '@/components/admin-dialogs';
+import { notify } from '@/hooks/use-toast';
 
 type Filter = 'All' | 'Active' | 'Inactive';
 const WRITE = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' as const };
@@ -27,14 +28,11 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
   const [page, setPage] = useState(1);
   const [tick, setTick] = useState(0);
   const [state, setState] = useState<{ kind: 'loading'; prev?: LanguagePage } | { kind: 'error'; message: string } | { kind: 'ok'; data: LanguagePage }>({ kind: 'loading' });
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
   const [name, setName] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [confirmDel, setConfirmDel] = useState<Language | null>(null);
-  const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
-  const pendingIds = useRef(new Set<string>());
+  const [confirming, setConfirming] = useState<Language | null>(null);
   const busy = useRef(false);
   const mounted = useRef(true);
   const authRef = useRef(onAuthLost);
@@ -98,13 +96,6 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
     return fallback;
   }
 
-  function focusAfter(el: HTMLElement | null) {
-    requestAnimationFrame(() => {
-      if (el?.isConnected) el.focus();
-      else (addBtn.current ?? headingRef.current)?.focus();
-    });
-  }
-
   function openAdd(e: React.MouseEvent<HTMLElement>) {
     returnTo.current = e.currentTarget; setName(''); setFormError(null); setEditing({ mode: 'add' });
   }
@@ -123,15 +114,19 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
       if (editing.mode === 'add') await createLanguage({ name: trimmed }, WRITE);
       else await updateLanguage(editing.lang.id, { name: trimmed }, WRITE);
       if (!mounted.current) return;
-      setNotice({ kind: 'success', text: editing.mode === 'add' ? `Added ${trimmed} as Active.` : `Renamed to ${trimmed}.` });
+      notify('success', editing.mode === 'add' ? `Added ${trimmed} as Active.` : `Renamed to ${trimmed}.`);
       setEditing(null);
       refresh();
     } catch (err) {
       const msg = await explain(err, 'The language could not be saved.');
       if (!mounted.current) return;
-      if (msg) setFormError(msg);
-      if (statusOf(err) === 404) {
-        if (msg) setNotice({ kind: 'error', text: msg });
+      const status = statusOf(err);
+      // Problems with what was typed stay beside the field; other failures are toasts.
+      if (msg) {
+        if (status === 409 || status === 400 || status === 422) setFormError(msg);
+        else notify('error', msg);
+      }
+      if (status === 404) {
         returnTo.current = addBtn.current;
         setEditing(null); refresh();
       }
@@ -141,52 +136,34 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
     }
   }
 
-  async function doDelete() {
-    if (busy.current || !confirmDel) return;
-    const lang = confirmDel;
+  function askStatus(e: React.MouseEvent<HTMLElement>, lang: Language) {
+    returnTo.current = e.currentTarget; setConfirming(lang);
+  }
+
+  async function changeStatus() {
+    if (busy.current || !confirming) return;
+    const lang = confirming;
+    const next = lang.status === 'Active' ? 'Inactive' : 'Active';
     busy.current = true; setSaving(true);
     try {
-      await deleteLanguage(lang.id, WRITE);
+      await setLanguageStatus(lang.id, { status: next }, WRITE);
       if (!mounted.current) return;
-      setNotice({ kind: 'success', text: `Deleted ${lang.name}.` });
-      returnTo.current = addBtn.current;
-      setConfirmDel(null);
-      refresh();
+      notify('success', `${lang.name} is now ${next}.`);
     } catch (err) {
-      const msg = await explain(err, 'The language could not be deleted.');
+      const msg = await explain(err, 'The status could not be changed.');
       if (!mounted.current) return;
-      setConfirmDel(null);
-      if (msg) setNotice({ kind: 'error', text: msg });
-      refresh();
+      if (msg) notify('error', msg);
     } finally {
       busy.current = false;
       if (mounted.current) setSaving(false);
     }
-  }
-
-  async function toggle(lang: Language) {
-    if (pendingIds.current.has(lang.id)) return;
-    pendingIds.current.add(lang.id);
-    setBusyIds((s) => new Set(s).add(lang.id));
-    const next = lang.status === 'Active' ? 'Inactive' : 'Active';
-    try {
-      await setLanguageStatus(lang.id, { status: next }, WRITE);
-      if (!mounted.current) return;
-      setNotice({ kind: 'success', text: `${lang.name} is now ${next}.` });
-      refresh();
-    } catch (err) {
-      const msg = await explain(err, 'The status could not be changed.');
-      if (!mounted.current) return;
-      if (msg) setNotice({ kind: 'error', text: msg });
-      refresh();
-    } finally {
-      pendingIds.current.delete(lang.id);
-      if (mounted.current) setBusyIds((s) => { const n = new Set(s); n.delete(lang.id); return n; });
-    }
+    setConfirming(null);
+    refresh();
   }
 
   const data = state.kind === 'ok' ? state.data : state.kind === 'loading' ? state.prev : undefined;
   const loading = state.kind === 'loading';
+  const focusAfter = useReturnFocus(loading, addBtn, headingRef);
   const showSkeleton = loading && !data;
   const items = data?.items ?? [];
   const curPage = data?.page ?? page;
@@ -250,15 +227,6 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
         </form>
       </div>
 
-      <div aria-live="polite" className="lm-notice-slot">
-        {notice && (
-          <p className={`form-status ${notice.kind === 'success' ? 'form-status--success' : 'form-status--error'} lm-notice`} role={notice.kind === 'error' ? 'alert' : 'status'} data-testid="text-language-notice">
-            <span>{notice.text}</span>
-            <button type="button" className="lm-x" onClick={() => setNotice(null)} aria-label="Dismiss message"><X size={15} aria-hidden="true" /></button>
-          </p>
-        )}
-      </div>
-
       <div aria-busy={loading}>
         {loading && <span className="visually-hidden" role="status">Loading languages</span>}
         {state.kind === 'error' && (
@@ -288,7 +256,6 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
                 {showSkeleton
                   ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{[0, 1, 2, 3].map((j) => <td key={j}><i /></td>)}</tr>)
                   : items.map((lang, i) => {
-                    const rowBusy = busyIds.has(lang.id);
                     return (
                       <tr key={lang.id} data-testid={`row-language-${lang.id}`}>
                         <td className="lm-sr">{startRow + i + 1}</td>
@@ -296,17 +263,13 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
                         <td><span className={`aw-pill ${lang.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-language-${lang.id}`}>{lang.status}</span></td>
                         <td>
                           <div className="lm-actions">
-                            <button type="button" className="aw-btn aw-btn--sm aw-act aw-act--edit" disabled={rowBusy || loading} onClick={(e) => openEdit(e, lang)} aria-label={`Edit ${lang.name}`} data-testid={`button-edit-language-${lang.id}`}>
+                            <button type="button" className="aw-btn aw-btn--sm aw-act aw-act--edit" disabled={loading} onClick={(e) => openEdit(e, lang)} aria-label={`Edit ${lang.name}`} data-testid={`button-edit-language-${lang.id}`}>
                               <Pencil size={14} aria-hidden="true" /> <span className="lm-lbl">Edit</span>
                             </button>
-                            <button type="button" className={`aw-btn aw-btn--sm aw-act ${lang.status === 'Active' ? 'aw-act--off' : 'aw-act--on'}`} disabled={rowBusy || loading} onClick={() => void toggle(lang)}
+                            <button type="button" className={`aw-btn aw-btn--sm aw-act ${lang.status === 'Active' ? 'aw-act--off' : 'aw-act--on'}`} disabled={loading} onClick={(e) => askStatus(e, lang)}
                               aria-label={`${lang.status === 'Active' ? 'Deactivate' : 'Activate'} ${lang.name}`} data-testid={`button-toggle-language-${lang.id}`}>
-                              <Power size={14} aria-hidden="true" className={rowBusy ? 'aw-spin' : undefined} />
-                              <span className="lm-lbl">{rowBusy ? 'Saving…' : lang.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
-                            </button>
-                            <button type="button" className="aw-btn aw-btn--sm lm-danger aw-act aw-act--delete" disabled={rowBusy || loading} onClick={(e) => { returnTo.current = e.currentTarget; setConfirmDel(lang); }}
-                              aria-label={`Delete ${lang.name}`} data-testid={`button-delete-language-${lang.id}`}>
-                              <Trash2 size={14} aria-hidden="true" /> <span className="lm-lbl">Delete</span>
+                              <Power size={14} aria-hidden="true" />
+                              <span className="lm-lbl">{lang.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
                             </button>
                           </div>
                         </td>
@@ -331,10 +294,10 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
             onCloseAutoFocus={(e) => { e.preventDefault(); focusAfter(returnTo.current); }}
             onEscapeKeyDown={(e) => { if (busy.current) e.preventDefault(); }}
             onPointerDownOutside={(e) => { if (busy.current) e.preventDefault(); }}>
-            <DialogPrimitive.Title className="lm-dialog-title">{editing?.mode === 'edit' ? 'Edit language' : 'Add language'}</DialogPrimitive.Title>
-            <DialogPrimitive.Description className="aw-muted">
+            <DialogHeading icon={editing?.mode === 'edit' ? Pencil : Plus} tone={editing?.mode === 'edit' ? 'edit' : 'add'}
+              title={editing?.mode === 'edit' ? 'Edit language' : 'Add language'}>
               {editing?.mode === 'edit' ? 'Update the display name. Status is unchanged.' : 'New languages are added as Active.'}
-            </DialogPrimitive.Description>
+            </DialogHeading>
             <form onSubmit={submit} noValidate className="lm-form">
               <label htmlFor="lm-name" className="lm-label">Language name</label>
               <input id="lm-name" className="lm-input" value={name} maxLength={100} autoComplete="off"
@@ -356,27 +319,8 @@ export function LanguageMaster({ onAuthLost }: { onAuthLost: (message: string) =
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
 
-      <AlertPrimitive.Root open={!!confirmDel} onOpenChange={(o) => { if (!o && !busy.current) setConfirmDel(null); }}>
-        <AlertPrimitive.Portal>
-          <AlertPrimitive.Overlay className="lm-overlay" />
-          <AlertPrimitive.Content className="lm-dialog lm-dialog--sm" data-testid="dialog-delete-language"
-            onCloseAutoFocus={(e) => { e.preventDefault(); focusAfter(returnTo.current); }}
-            onEscapeKeyDown={(e) => { if (busy.current) e.preventDefault(); }}>
-            <AlertPrimitive.Title className="lm-dialog-title">Delete language?</AlertPrimitive.Title>
-            <AlertPrimitive.Description className="aw-muted">
-              <strong className="lm-strong">{confirmDel?.name}</strong> will be permanently removed. This cannot be undone.
-            </AlertPrimitive.Description>
-            <div className="lm-dialog-actions">
-              <AlertPrimitive.Cancel asChild>
-                <button type="button" className="aw-btn" disabled={saving} data-testid="button-cancel-delete">Cancel</button>
-              </AlertPrimitive.Cancel>
-              <button type="button" className="aw-btn lm-btn-danger" disabled={saving} onClick={() => void doDelete()} data-testid="button-confirm-delete">
-                {saving ? 'Deleting…' : 'Delete'}
-              </button>
-            </div>
-          </AlertPrimitive.Content>
-        </AlertPrimitive.Portal>
-      </AlertPrimitive.Root>
+      <StatusDialog record={confirming} noun="language" saving={saving} onCancel={() => setConfirming(null)}
+        onConfirm={() => void changeStatus()} onCloseFocus={() => focusAfter(returnTo.current)} />
     </section>
   );
 }

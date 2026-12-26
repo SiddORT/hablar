@@ -1,6 +1,7 @@
 /* Soft dashboard theme for the Portals page and the signed-in admin panel.
-   Dialogs and drawers render on <body>, so they take the same tokens through :has(). */
-html .portal-page:not(.portal-page--admin), html .aw-shell, html body:has(.aw-shell) {
+   Dialogs and drawers render on <body>, so they take the same tokens through :has().
+   Toasts also show on the sign-in page, so they carry the tokens themselves. */
+html .portal-page:not(.portal-page--admin), html .aw-shell, html body:has(.aw-shell), html .hb-toasts {
   --theme-page: #f1f0f3;
   --theme-text: #151417;
   --theme-muted: #66636b;
@@ -67,6 +68,7 @@ html body:has(.aw-shell) { --popup-highlight: linear-gradient(90deg, #ffe6c7, #f
 /* Dialogs and the audit drawer */
 body:has(.aw-shell) .lm-dialog { background: var(--theme-surface); border-color: #fff; border-radius: 28px; }
 body:has(.aw-shell) .lm-dialog .aw-btn { border-radius: 999px; }
+body:has(.aw-shell) .lm-dialog .aw-btn:not(.aw-btn--primary):hover:not(:disabled) { border-color: var(--theme-accent); }
 body:has(.aw-shell) .aw-event { background: var(--theme-surface); box-shadow: 0 6px 18px rgb(30 24 45 / 7%); }
 body:has(.aw-shell) .aw-events-list { border-left-color: var(--theme-border); }
 
@@ -212,7 +214,6 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 .aw-shell .aw-act--edit { --tint: #d8e8ff; --act: #1d4ba0; }
 .aw-shell .aw-act--off { --tint: #ffe6c7; --act: #874700; }
 .aw-shell .aw-act--on { --tint: #d2f4ea; --act: #08664f; }
-.aw-shell .aw-act--delete { --tint: #ffd9e7; --act: #a3154f; }
 .aw-shell .aw-act--events { --tint: #eadcff; --act: #5b30ad; }
 html .aw-shell .aw-act.aw-btn:is(:hover, :focus-visible):not(:disabled) {
   background: var(--tint); border-color: color-mix(in srgb, var(--act) 28%, var(--tint)) !important; color: var(--act) !important;
@@ -220,10 +221,8 @@ html .aw-shell .aw-act.aw-btn:is(:hover, :focus-visible):not(:disabled) {
 }
 .aw-shell .aw-act--edit:hover:not(:disabled) svg { transform: rotate(-18deg) scale(1.15); }
 .aw-shell .aw-act--off:hover:not(:disabled) svg, .aw-shell .aw-act--on:hover:not(:disabled) svg { transform: rotate(90deg) scale(1.15); }
-.aw-shell .aw-act--delete:hover:not(:disabled) svg { animation: aw-shake .45s ease; }
 .aw-shell .aw-act--events:hover:not(:disabled) svg { transform: translateX(3px) scale(1.15); }
 .aw-shell .aw-act:active:not(:disabled) { transform: translateY(0) scale(.96); }
-@keyframes aw-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-16deg); } 50% { transform: rotate(14deg); } 75% { transform: rotate(-8deg); } }
 @media (prefers-reduced-motion: reduce) {
   .aw-shell .aw-act, .aw-shell .aw-act svg { transition: none; }
   html .aw-shell .aw-act.aw-btn:hover, html .aw-shell .aw-act:hover svg { transform: none; animation: none; }
@@ -307,3 +306,15 @@ html .aw-shell .aw-body.aw-body--collapsed .aw-side :is(.aw-side-item, .aw-side-
   60%, 100% { background-position: calc(100% + 60px) 0, top center, 0 0; }
 }
 @media (prefers-reduced-motion: reduce) { .aw-shell .aw-side { animation: none; } }
+
+/* Admin toasts: a stack at the bottom, clear of the menu bar on every width. */
+.hb-toasts { top: auto; bottom: 0; right: 0; flex-direction: column; gap: 10px; padding-bottom: max(16px, env(safe-area-inset-bottom)); pointer-events: none; }
+.hb-toasts .hb-toast { --tint: #eadcff; --act: #5b30ad; align-items: center; justify-content: flex-start; gap: 12px; margin: 0; padding: 12px 10px 12px 14px; border: 1px solid var(--theme-border); border-left: 5px solid var(--act); border-radius: 18px; background: var(--theme-surface); color: var(--theme-text); box-shadow: 0 16px 36px rgb(30 24 45 / 18%); }
+.hb-toasts .hb-toast--success { --tint: #d2f4ea; --act: #08664f; }
+.hb-toasts .hb-toast--error { --tint: #ffe1dd; --act: #a1261b; background: #fff6f5; }
+.hb-toast-icon { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 12px; background: var(--tint); color: var(--act); }
+.hb-toast-body { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.hb-toasts .hb-toast-close { position: static; display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; margin: 0; border-radius: 10px; color: var(--theme-muted); opacity: 1; }
+.hb-toasts .hb-toast-close:hover { background: var(--theme-surface-soft); color: var(--theme-text); }
+.hb-toasts .hb-toast-close:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .hb-toasts .hb-toast { animation: none; transition: none; } }

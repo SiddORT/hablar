@@ -5,8 +5,8 @@
  * Covers: direct signed-in load, Add modal labelling/focus/Escape, whitespace and
  * duplicate validation, trim + Active on save, refresh persistence, edit prefill and
  * rename conflict, status filter (keyboard arrows) + filtered totals, status toggles,
- * page size / page reset / page clamp, delete cancel + confirmed delete (single
- * request), aborted-write honesty + retry, 320px mobile layout, Activity Logs
+ * page size / page reset / page clamp, no Delete action, status cancel + confirmed
+ * status change (single request), toasts, aborted-write honesty + retry, 320px mobile layout, Activity Logs
  * navigation, expired-session handling (simulated 401), sign-out and direct-refresh gate.
  *
  * Runtime prerequisites
@@ -24,7 +24,7 @@
  *
  * Test data
  *  - All records are created with a unique LM_PREFIX (default: random hex). Only
- *    records whose name starts with that prefix are edited/deleted. Existing data is
+ *    records whose name starts with that prefix are edited/removed. Existing data is
  *    counted (not assumed empty) and left untouched. Cleanup runs in `finally`.
  *
  * Usage
@@ -81,8 +81,8 @@ await context.addCookies([{
   path: '/api/auth', secure: true, httpOnly: true, sameSite: 'Strict',
 }]);
 const page = await context.newPage();
-const deleteRequests = [];
-page.on('request', (r) => { if (r.method() === 'DELETE') deleteRequests.push(r.url()); });
+const statusRequests = [];
+page.on('request', (r) => { if (/\/languages\/[^/]+\/status$/.test(r.url())) statusRequests.push(r.url()); });
 
 // ---------- helpers (all read the live app; never assume empty data) ----------
 const api = (method, pathname, body) => page.evaluate(async ({ method, pathname, body }) => {
@@ -98,7 +98,11 @@ const listAll = async (status) => (await api('GET', `/api/auth/languages?page=1&
 const minePrefix = async () => (await listAll()).items.filter((i) => i.name.startsWith(PREFIX));
 const totalUi = async () => Number.parseInt(await page.getByTestId('text-language-total').textContent(), 10);
 const pageLabel = () => page.getByTestId('text-languages-page').textContent();
-const noticeText = () => page.getByTestId('text-language-notice').textContent().catch(() => '');
+const noticeText = () => page.locator('[data-testid^="toast-"]').allTextContents().then((t) => t.join(' '));
+const confirmStatus = async (id) => {
+  await page.getByTestId(`button-toggle-language-${id}`).click();
+  await page.getByTestId('button-confirm-status').click();
+};
 const checkedFilter = () => page.evaluate(() => [...document.querySelectorAll('[role=radio]')].find((r) => r.getAttribute('aria-checked') === 'true')?.getAttribute('data-testid'));
 const idOf = (name) => page.evaluate((name) => {
   const cell = [...document.querySelectorAll('[data-testid^="text-language-name-"]')].find((c) => c.textContent === name);
@@ -107,7 +111,7 @@ const idOf = (name) => page.evaluate((name) => {
 const waitForPage = (re, timeout = 6000) => page.waitForFunction(
   (src) => new RegExp(src).test(document.querySelector('[data-testid="text-languages-page"]')?.textContent || ''), re.source, { timeout });
 const waitForNotice = (re, timeout = 6000) => page.waitForFunction(
-  (src) => new RegExp(src).test(document.querySelector('[data-testid="text-language-notice"]')?.textContent || ''), re.source, { timeout });
+  (src) => [...document.querySelectorAll('[data-testid^="toast-"]')].some((t) => new RegExp(src).test(t.textContent)), re.source, { timeout });
 const sidebarOpen = () => page.locator('#aw-sidebar.is-open').count().then((c) => c > 0);
 const activeEl = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid') || document.activeElement?.tagName);
 
@@ -254,7 +258,7 @@ try {
     await page.waitForTimeout(400);
     const id = await idOf(seeded[0]);
     assert.ok(id, 'toggle target visible');
-    await page.getByTestId(`button-toggle-language-${id}`).click();
+    await confirmStatus(id);
     await waitForNotice(new RegExp(`${seeded[0]} is now Inactive\\.`));
     const inactive = await listAll('Inactive');
     assert.ok(inactive.items.some((i) => i.name === seeded[0]), 'API shows Inactive');
@@ -262,7 +266,7 @@ try {
     await page.waitForTimeout(500);
     assert.equal(await totalUi(), inactive.total, 'Inactive filter total');
     const idInactive = await idOf(seeded[0]);
-    await page.getByTestId(`button-toggle-language-${idInactive}`).click();
+    await confirmStatus(idInactive);
     await waitForNotice(new RegExp(`${seeded[0]} is now Active\\.`));
     await page.waitForTimeout(500);
     assert.equal(await totalUi(), (await listAll('Inactive')).total, 'Inactive total after reactivation');
@@ -278,29 +282,25 @@ try {
     await waitForPage(new RegExp(`Page 1 of ${Math.max(1, Math.ceil(total / 20))}`));
   });
 
-  // 8. Delete: cancel preserves, confirm removes once and focus goes to Add
-  await check('delete cancel preserves record; confirmed delete sends one DELETE and returns focus to Add', async () => {
+  // 8. No Delete; a status change waits for confirmation and returns focus to its button
+  await check('no Delete action; status cancel sends nothing; confirm sends one request and keeps focus', async () => {
     await choosePageSize('10');
     await page.getByTestId('filter-all').click();
     await page.waitForTimeout(400);
     const id = await idOf(seeded[1]);
-    const name = id && seeded[1];
-    assert.ok(id && name, 'delete target visible');
-    await page.getByTestId(`button-delete-language-${id}`).click();
-    await page.getByTestId('button-confirm-delete').waitFor();
-    await page.getByTestId('button-cancel-delete').click();
+    assert.ok(id, 'target visible');
+    assert.equal(await page.locator('[data-testid^="button-delete"]').count(), 0, 'no Delete button');
+    statusRequests.length = 0;
+    await page.getByTestId(`button-toggle-language-${id}`).click();
+    await page.getByTestId('button-cancel-status').click();
     await page.waitForTimeout(300);
-    assert.equal(await page.getByTestId(`text-language-name-${id}`).count(), 1, 'kept after cancel');
-    assert.equal(deleteRequests.length, 0, 'no DELETE on cancel');
-    await page.getByTestId(`button-delete-language-${id}`).click();
-    await page.getByTestId('button-confirm-delete').waitFor();
-    deleteRequests.length = 0;
-    await page.getByTestId('button-confirm-delete').dblclick();
-    await waitForNotice(new RegExp(`Deleted ${name}\\.`));
+    assert.equal(statusRequests.length, 0, 'no request on cancel');
+    await page.getByTestId(`button-toggle-language-${id}`).click();
+    await page.getByTestId('button-confirm-status').dblclick();
+    await waitForNotice(new RegExp(`${seeded[1]} is now Inactive\\.`));
     await page.waitForTimeout(500);
-    assert.equal(deleteRequests.length, 1, `DELETE requests: ${deleteRequests.length}`);
-    assert.equal(await page.getByTestId(`row-language-${id}`).count(), 0, 'row removed');
-    assert.equal(await activeEl(), 'button-add-language', 'focus returns to Add language');
+    assert.equal(statusRequests.length, 1, `status requests: ${statusRequests.length}`);
+    assert.equal(await activeEl(), `button-toggle-language-${id}`, 'focus returns to the row button');
   });
 
   // 9. Aborted write must not claim success; retry works after removing interception
@@ -311,9 +311,8 @@ try {
     await page.getByTestId('button-add-language').click();
     await page.getByTestId('input-language-name').fill(`${PREFIX}-Abort`);
     await page.getByTestId('button-save-language').click();
-    await page.getByTestId('text-language-form-error').waitFor({ timeout: 6000 });
-    assert.equal(await page.getByTestId('text-language-form-error').textContent(), 'The connection was interrupted. Nothing was confirmed as saved.');
-    assert.equal(/Added /.test(await noticeText()), false, 'no false success');
+    await waitForNotice(/The connection was interrupted\. Nothing was confirmed as saved\./);
+    assert.equal((await noticeText()).includes(`Added ${PREFIX}-Abort`), false, 'no false success');
     assert.equal((await minePrefix()).some((m) => m.name === `${PREFIX}-Abort`), false, 'nothing written');
     await page.unroute(ROUTE_LANGS);
     await page.getByTestId('button-save-language').click();

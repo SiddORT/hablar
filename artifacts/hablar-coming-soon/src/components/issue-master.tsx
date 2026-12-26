@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import * as AlertPrimitive from '@radix-ui/react-alert-dialog';
 import {
-  getIssues, createIssue, updateIssue, deleteIssue, setIssueStatus, getAdminSession,
+  getIssues, createIssue, updateIssue, setIssueStatus, getAdminSession,
   type Issue, type IssuePage,
 } from '@workspace/api-client-react';
-import { ClipboardList, Pencil, Plus, Power, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { ClipboardList, Pencil, Plus, Power, RefreshCw, Search, X } from 'lucide-react';
 import { TablePager } from '@/components/table-pager';
+import { DialogHeading, StatusDialog, useReturnFocus } from '@/components/admin-dialogs';
+import { notify } from '@/hooks/use-toast';
 
 type Filter = 'All' | 'Active' | 'Inactive';
 const WRITE = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' as const };
@@ -27,15 +28,12 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
   const [draft, setDraft] = useState('');
   const [tick, setTick] = useState(0);
   const [state, setState] = useState<{ kind: 'loading'; prev?: IssuePage } | { kind: 'error'; message: string } | { kind: 'ok'; data: IssuePage }>({ kind: 'loading' });
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
   const [name, setName] = useState('');
   const [desc, setDesc] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [confirmDel, setConfirmDel] = useState<Issue | null>(null);
-  const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
-  const pendingIds = useRef(new Set<string>());
+  const [confirming, setConfirming] = useState<Issue | null>(null);
   const busy = useRef(false);
   const mounted = useRef(true);
   const authRef = useRef(onAuthLost);
@@ -98,13 +96,6 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
     return fallback;
   }
 
-  function focusAfter(el: HTMLElement | null) {
-    requestAnimationFrame(() => {
-      if (el?.isConnected) el.focus();
-      else (addBtn.current ?? headingRef.current)?.focus();
-    });
-  }
-
   function openAdd(e: React.MouseEvent<HTMLElement>) {
     returnTo.current = e.currentTarget; setName(''); setDesc(''); setFormError(null); setEditing({ mode: 'add' });
   }
@@ -136,15 +127,19 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
       if (editing.mode === 'add') await createIssue({ name: n, description: d }, WRITE);
       else await updateIssue(editing.issue.id, { name: n, description: d }, WRITE);
       if (!mounted.current) return;
-      setNotice({ kind: 'success', text: editing.mode === 'add' ? `Added ${n} as Active.` : `Saved ${n}.` });
+      notify('success', editing.mode === 'add' ? `Added ${n} as Active.` : `Saved ${n}.`);
       setEditing(null);
       refresh();
     } catch (err) {
       const msg = await explain(err, 'The issue could not be saved.');
       if (!mounted.current) return;
-      if (msg) setFormError(msg);
-      if (statusOf(err) === 404) {
-        if (msg) setNotice({ kind: 'error', text: msg });
+      const status = statusOf(err);
+      // Problems with what was typed stay beside the field; other failures are toasts.
+      if (msg) {
+        if (status === 409 || status === 400 || status === 422) setFormError(msg);
+        else notify('error', msg);
+      }
+      if (status === 404) {
         returnTo.current = addBtn.current;
         setEditing(null); refresh();
       }
@@ -154,52 +149,34 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
     }
   }
 
-  async function doDelete() {
-    if (busy.current || !confirmDel) return;
-    const issue = confirmDel;
+  function askStatus(e: React.MouseEvent<HTMLElement>, issue: Issue) {
+    returnTo.current = e.currentTarget; setConfirming(issue);
+  }
+
+  async function changeStatus() {
+    if (busy.current || !confirming) return;
+    const issue = confirming;
+    const next = issue.status === 'Active' ? 'Inactive' : 'Active';
     busy.current = true; setSaving(true);
     try {
-      await deleteIssue(issue.id, WRITE);
+      await setIssueStatus(issue.id, { status: next }, WRITE);
       if (!mounted.current) return;
-      setNotice({ kind: 'success', text: `Deleted ${issue.name}.` });
-      returnTo.current = addBtn.current;
-      setConfirmDel(null);
-      refresh();
+      notify('success', `${issue.name} is now ${next}.`);
     } catch (err) {
-      const msg = await explain(err, 'The issue could not be deleted.');
+      const msg = await explain(err, 'The status could not be changed.');
       if (!mounted.current) return;
-      setConfirmDel(null);
-      if (msg) setNotice({ kind: 'error', text: msg });
-      refresh();
+      if (msg) notify('error', msg);
     } finally {
       busy.current = false;
       if (mounted.current) setSaving(false);
     }
-  }
-
-  async function toggle(issue: Issue) {
-    if (pendingIds.current.has(issue.id)) return;
-    pendingIds.current.add(issue.id);
-    setBusyIds((s) => new Set(s).add(issue.id));
-    const next = issue.status === 'Active' ? 'Inactive' : 'Active';
-    try {
-      await setIssueStatus(issue.id, { status: next }, WRITE);
-      if (!mounted.current) return;
-      setNotice({ kind: 'success', text: `${issue.name} is now ${next}.` });
-      refresh();
-    } catch (err) {
-      const msg = await explain(err, 'The status could not be changed.');
-      if (!mounted.current) return;
-      if (msg) setNotice({ kind: 'error', text: msg });
-      refresh();
-    } finally {
-      pendingIds.current.delete(issue.id);
-      if (mounted.current) setBusyIds((s) => { const n = new Set(s); n.delete(issue.id); return n; });
-    }
+    setConfirming(null);
+    refresh();
   }
 
   const data = state.kind === 'ok' ? state.data : state.kind === 'loading' ? state.prev : undefined;
   const loading = state.kind === 'loading';
+  const focusAfter = useReturnFocus(loading, addBtn, headingRef);
   const showSkeleton = loading && !data;
   const items = data?.items ?? [];
   const curPage = data?.page ?? page;
@@ -261,15 +238,6 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
         </form>
       </div>
 
-      <div aria-live="polite" className="lm-notice-slot">
-        {notice && (
-          <p className={`form-status ${notice.kind === 'success' ? 'form-status--success' : 'form-status--error'} lm-notice`} role={notice.kind === 'error' ? 'alert' : 'status'} data-testid="text-issue-notice">
-            <span>{notice.text}</span>
-            <button type="button" className="lm-x" onClick={() => setNotice(null)} aria-label="Dismiss message"><X size={15} aria-hidden="true" /></button>
-          </p>
-        )}
-      </div>
-
       <div aria-busy={loading}>
         {loading && <span className="visually-hidden" role="status">Loading issues</span>}
         {state.kind === 'error' && (
@@ -301,7 +269,6 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
                 {showSkeleton
                   ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{[0, 1, 2, 3, 4].map((j) => <td key={j}><i /></td>)}</tr>)
                   : items.map((issue, i) => {
-                    const rowBusy = busyIds.has(issue.id);
                     return (
                       <tr key={issue.id} data-testid={`row-issue-${issue.id}`}>
                         <td className="lm-sr">{startRow + i + 1}</td>
@@ -310,17 +277,13 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
                         <td><span className={`aw-pill ${issue.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-issue-${issue.id}`}>{issue.status}</span></td>
                         <td>
                           <div className="lm-actions">
-                            <button type="button" className="aw-btn aw-btn--sm aw-act aw-act--edit" disabled={rowBusy || loading} onClick={(e) => openEdit(e, issue)} aria-label={`Edit ${issue.name}`} data-testid={`button-edit-issue-${issue.id}`}>
+                            <button type="button" className="aw-btn aw-btn--sm aw-act aw-act--edit" disabled={loading} onClick={(e) => openEdit(e, issue)} aria-label={`Edit ${issue.name}`} data-testid={`button-edit-issue-${issue.id}`}>
                               <Pencil size={14} aria-hidden="true" /> <span className="lm-lbl">Edit</span>
                             </button>
-                            <button type="button" className={`aw-btn aw-btn--sm aw-act ${issue.status === 'Active' ? 'aw-act--off' : 'aw-act--on'}`} disabled={rowBusy || loading} onClick={() => void toggle(issue)}
+                            <button type="button" className={`aw-btn aw-btn--sm aw-act ${issue.status === 'Active' ? 'aw-act--off' : 'aw-act--on'}`} disabled={loading} onClick={(e) => askStatus(e, issue)}
                               aria-label={`${issue.status === 'Active' ? 'Deactivate' : 'Activate'} ${issue.name}`} data-testid={`button-toggle-issue-${issue.id}`}>
-                              <Power size={14} aria-hidden="true" className={rowBusy ? 'aw-spin' : undefined} />
-                              <span className="lm-lbl">{rowBusy ? 'Saving…' : issue.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
-                            </button>
-                            <button type="button" className="aw-btn aw-btn--sm lm-danger aw-act aw-act--delete" disabled={rowBusy || loading} onClick={(e) => { returnTo.current = e.currentTarget; setConfirmDel(issue); }}
-                              aria-label={`Delete ${issue.name}`} data-testid={`button-delete-issue-${issue.id}`}>
-                              <Trash2 size={14} aria-hidden="true" /> <span className="lm-lbl">Delete</span>
+                              <Power size={14} aria-hidden="true" />
+                              <span className="lm-lbl">{issue.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
                             </button>
                           </div>
                         </td>
@@ -345,10 +308,10 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
             onCloseAutoFocus={(e) => { e.preventDefault(); focusAfter(returnTo.current); }}
             onEscapeKeyDown={(e) => { if (busy.current) e.preventDefault(); }}
             onPointerDownOutside={(e) => { if (busy.current) e.preventDefault(); }}>
-            <DialogPrimitive.Title className="lm-dialog-title">{editing?.mode === 'edit' ? 'Edit issue' : 'Add issue'}</DialogPrimitive.Title>
-            <DialogPrimitive.Description className="aw-muted">
+            <DialogHeading icon={editing?.mode === 'edit' ? Pencil : Plus} tone={editing?.mode === 'edit' ? 'edit' : 'add'}
+              title={editing?.mode === 'edit' ? 'Edit issue' : 'Add issue'}>
               {editing?.mode === 'edit' ? 'Update the name and description. Status is unchanged.' : 'New issues are added as Active.'}
-            </DialogPrimitive.Description>
+            </DialogHeading>
             <form onSubmit={submit} noValidate className="lm-form">
               <label htmlFor="im-name" className="lm-label">Issue name</label>
               <input id="im-name" className="lm-input" value={name} maxLength={100} autoComplete="off"
@@ -377,27 +340,8 @@ export function IssueMaster({ onAuthLost }: { onAuthLost: (message: string) => v
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
 
-      <AlertPrimitive.Root open={!!confirmDel} onOpenChange={(o) => { if (!o && !busy.current) setConfirmDel(null); }}>
-        <AlertPrimitive.Portal>
-          <AlertPrimitive.Overlay className="lm-overlay" />
-          <AlertPrimitive.Content className="lm-dialog lm-dialog--sm" data-testid="dialog-delete-issue"
-            onCloseAutoFocus={(e) => { e.preventDefault(); focusAfter(returnTo.current); }}
-            onEscapeKeyDown={(e) => { if (busy.current) e.preventDefault(); }}>
-            <AlertPrimitive.Title className="lm-dialog-title">Delete issue?</AlertPrimitive.Title>
-            <AlertPrimitive.Description className="aw-muted">
-              <strong className="lm-strong">{confirmDel?.name}</strong> will be permanently removed. This cannot be undone.
-            </AlertPrimitive.Description>
-            <div className="lm-dialog-actions">
-              <AlertPrimitive.Cancel asChild>
-                <button type="button" className="aw-btn" disabled={saving} data-testid="button-cancel-delete-issue">Cancel</button>
-              </AlertPrimitive.Cancel>
-              <button type="button" className="aw-btn lm-btn-danger" disabled={saving} onClick={() => void doDelete()} data-testid="button-confirm-delete-issue">
-                {saving ? 'Deleting…' : 'Delete'}
-              </button>
-            </div>
-          </AlertPrimitive.Content>
-        </AlertPrimitive.Portal>
-      </AlertPrimitive.Root>
+      <StatusDialog record={confirming} noun="issue" saving={saving} onCancel={() => setConfirming(null)}
+        onConfirm={() => void changeStatus()} onCloseFocus={() => focusAfter(returnTo.current)} />
     </section>
   );
 }

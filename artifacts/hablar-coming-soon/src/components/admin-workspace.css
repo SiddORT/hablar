@@ -37,7 +37,6 @@
 .aw-menu-item--danger { color: var(--theme-accent); }
 .aw-menu-item:disabled { opacity: .6; cursor: progress; }
 .aw-main { width: min(1040px, calc(100% - 24px)); margin: 0 auto; padding: 18px 0 32px; outline: none; }
-.aw-error { margin-bottom: 20px; }
 .aw-logs-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
 .aw-logs-actions { display: flex; align-items: center; gap: 8px; }
 .aw-filter-toggle { position: relative; justify-content: center; width: 44px; padding: 10px; }
@@ -166,6 +165,7 @@
 .lm-seg { display: inline-flex; padding: 4px; gap: 2px; border: 1px solid var(--theme-border); border-radius: 999px; background: var(--theme-surface); }
 .lm-seg-btn { min-height: 30px; padding: 5px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--theme-muted); font-weight: 700; font-size: 12px; cursor: pointer; }
 .lm-seg-btn.is-on { background: var(--theme-accent-soft); color: var(--theme-accent); }
+/* Inline banner still used by the Agents screen. */
 .lm-notice-slot:empty { display: none; }
 .lm-notice { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; }
 .lm-x { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; flex-shrink: 0; }
@@ -175,12 +175,20 @@
 .lm-name { font-weight: 700; overflow-wrap: anywhere; }
 .lm-act-h { width: 1%; }
 .lm-actions { display: flex; gap: 6px; justify-content: flex-end; }
-.lm-danger:hover:not(:disabled) { color: #a1261b !important; border-color: #e0a59b !important; }
 .lm-stale tbody { opacity: .55; transition: opacity .15s ease; }
 .lm-overlay { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--theme-text) 42%, transparent); animation: aw-pop .16s ease-out; }
-.lm-dialog { position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 24px)); max-height: 90dvh; overflow-y: auto; display: grid; gap: 6px; padding: 20px 18px 16px; border-radius: 18px; background: var(--theme-page); color: var(--theme-text); font-size: 13px; border: 1px solid var(--theme-border); box-shadow: 0 24px 60px color-mix(in srgb, var(--theme-text) 22%, transparent); }
+.lm-dialog { position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 24px)); max-height: 90dvh; overflow-y: auto; display: grid; gap: 6px; padding: 22px 22px 20px; border-radius: 18px; background: var(--theme-page); color: var(--theme-text); font-size: 13px; border: 1px solid var(--theme-border); box-shadow: 0 24px 60px color-mix(in srgb, var(--theme-text) 22%, transparent); }
 .lm-dialog:focus { outline: none; }
-.lm-dialog-title { margin: 0; padding-right: 36px; font: 700 21px/1.2 'Montserrat', sans-serif; letter-spacing: -.02em; }
+.lm-head { display: flex; align-items: flex-start; gap: 14px; padding-right: 32px; }
+.lm-icon { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 14px; background: var(--tint); color: var(--act); }
+.lm-icon--add { --tint: #eadcff; --act: #5b30ad; }
+.lm-icon--edit { --tint: #d8e8ff; --act: #1d4ba0; }
+.lm-icon--on { --tint: #d2f4ea; --act: #08664f; }
+.lm-icon--off { --tint: #ffe6c7; --act: #874700; }
+.lm-head-text { display: grid; gap: 4px; min-width: 0; }
+.lm-dialog-title { margin: 0; font: 700 20px/1.25 'Montserrat', sans-serif; letter-spacing: -.02em; }
+.lm-dialog > .lm-dialog-title { padding-right: 36px; }
+.lm-dialog-text { font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .lm-strong { color: var(--theme-text); overflow-wrap: anywhere; }
 .lm-close { position: absolute; right: 14px; top: 14px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--theme-muted); cursor: pointer; }
 .lm-close:hover { background: var(--theme-surface-soft); }
@@ -190,9 +198,8 @@
 .lm-input:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 1px; }
 .lm-input[aria-invalid="true"] { border-color: #c0392b; }
 .lm-hint { display: flex; justify-content: space-between; font-size: 12px; color: var(--theme-muted); }
-.lm-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.lm-btn-danger { background: #b3362a; border-color: #b3362a; color: #fff; }
-.lm-btn-danger:hover:not(:disabled) { color: #fff !important; filter: brightness(1.07); }
+.lm-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.lm-dialog-actions .aw-btn { justify-content: center; min-height: 44px; min-width: 104px; padding-inline: 20px; font-size: 13px; }
 @media (max-width: 560px) {
   .aw-nav { gap: 8px; padding-inline: 12px; }
   .aw-nav-left { gap: 6px; }
@@ -203,7 +210,8 @@
   .lm-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .lm-table { min-width: 560px; }
   .lm-sr { width: 52px; }
-  .lm-dialog-actions > * { flex: 1 1 auto; justify-content: center; }
+  .lm-dialog { padding: 18px 16px 16px; }
+  .lm-dialog-actions > * { flex: 1 1 auto; }
   .aw-page-controls { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   .aw-page-summary { order: -1; width: 100%; }
 }
@@ -222,7 +230,7 @@
 .im-table .lm-sr { width: 84px; }
 .im-name-h { width: 22%; }
 .im-table th:nth-child(4) { width: 110px; }
-.im-table .lm-act-h { width: 330px; }
+.im-table .lm-act-h { width: 230px; }
 .im-desc { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; color: var(--theme-muted); }
 .im-empty { overflow-wrap: anywhere; }
 .im-dialog { width: min(560px, calc(100vw - 24px)); }
@@ -232,7 +240,7 @@
   .im-search { max-width: none; flex-basis: 100%; }
   .aw-btn, .lm-seg-btn { min-height: 44px; }
   .lm-input { font-size: 16px; }
-  .im-table { min-width: 600px; }
+  .im-table { min-width: 560px; }
   .im-table .lm-sr { width: 52px; }
-  .im-table .lm-act-h { width: 150px; }
+  .im-table .lm-act-h { width: 110px; }
 }

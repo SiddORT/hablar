@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { getSystemSettings, updateSystemSettings, type SystemSettings } from '@workspace/api-client-react';
 import { ThemedSelect } from '@/components/themed-select';
+import { notify } from '@/hooks/use-toast';
 import { formatDateTime, type DisplaySettings } from '@/lib/display-settings';
 
 const DATE_FORMATS: DisplaySettings['dateFormat'][] = ['DD MMM YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'MMM DD, YYYY'];
@@ -22,7 +23,6 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
   const [loadError, setLoadError] = useState(false);
   const [tick, setTick] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -44,22 +44,21 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
   }, [tick]);
 
   function change(patch: Partial<DisplaySettings>) {
-    setNotice(null);
     setDraft((d) => (d ? { ...d, ...patch } : d));
   }
 
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!draft || saving) return;
-    setSaving(true); setNotice(null);
+    setSaving(true);
     try {
       const data = await updateSystemSettings(draft, { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' });
       setLoaded(data);
       onSaved({ timezone: data.timezone, dateFormat: data.dateFormat, timeFormat: data.timeFormat });
-      setNotice({ ok: true, text: 'Settings saved.' });
+      notify('success', 'Settings saved.');
     } catch (err) {
       if (statusOf(err) === 401) { onAuthLost('Your session ended. Please sign in again.'); return; }
-      setNotice({ ok: false, text: 'Settings could not be saved. Please try again.' });
+      notify('error', 'Settings could not be saved. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -101,7 +100,6 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
               options={TIME_FORMATS} onChange={(timeFormat) => change({ timeFormat })} />
           </div>
           <p className="aw-muted" data-testid="text-settings-preview">Preview: {formatDateTime(Date.now(), draft)}</p>
-          {notice && <p className={`form-status ${notice.ok ? 'form-status--success' : 'form-status--error'}`} role={notice.ok ? 'status' : 'alert'}>{notice.text}</p>}
           <button type="submit" className="aw-btn aw-btn--primary" disabled={saving} data-testid="button-save-settings">{saving ? 'Saving…' : 'Save settings'}</button>
         </form>
       )}

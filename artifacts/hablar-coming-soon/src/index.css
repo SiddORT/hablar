@@ -1157,7 +1157,6 @@ html[data-theme="yellow-orange"] {
 .admin-password-toggle:disabled { opacity: .6; cursor: default; }
 .admin-form .contact-input:disabled { opacity: .7; }
 .admin-form .form-submit:disabled { opacity: .75; cursor: progress; transform: none; }
-.admin-notice { margin: 18px 0 0; padding: 12px 14px; background: var(--theme-secondary-soft); color: var(--theme-secondary); font-size: 14px; }
 .admin-back { display: inline-flex; align-items: center; gap: 7px; margin-top: 8px; min-height: 44px; color: var(--theme-accent); font-weight: 700; font-size: 14px; text-decoration: none; }
 .admin-back:focus-visible, .portal-card__action:focus-visible, .admin-logout:focus-visible, .portal-top a:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 3px; }
 .admin-card h1:focus { outline: none; }

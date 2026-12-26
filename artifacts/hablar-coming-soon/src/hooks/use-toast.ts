@@ -1,11 +1,15 @@
 import * as React from 'react';
 import type { ToastActionElement, ToastProps } from '@/components/ui/toast';
 
-const TOAST_LIMIT = 1;
-const TOAST_REMOVE_DELAY = 1000000;
+const TOAST_LIMIT = 4;
+/** Time for the closing animation before a dismissed toast leaves the DOM. */
+const TOAST_REMOVE_DELAY = 300;
+
+type NoticeKind = 'success' | 'error' | 'info';
 
 type ToasterToast = ToastProps & {
   id: string;
+  kind?: NoticeKind;
   title?: React.ReactNode;
   description?: React.ReactNode;
   action?: ToastActionElement;
@@ -164,6 +168,21 @@ function toast({ ...props }: Toast) {
   };
 }
 
+/** One admin notification. Errors interrupt screen readers and stay on screen longer. */
+function notify(kind: NoticeKind, message: string) {
+  toast({
+    kind,
+    description: message,
+    type: kind === 'error' ? 'foreground' : 'background',
+    duration: kind === 'error' ? 8000 : 5000,
+  });
+}
+
+/** Closes every open notification. */
+function dismissAll() {
+  dispatch({ type: 'DISMISS_TOAST' });
+}
+
 function useToast() {
   const [state, setState] = React.useState<State>(memoryState);
 
@@ -184,4 +203,4 @@ function useToast() {
   };
 }
 
-export { useToast, toast };
+export { useToast, toast, notify, dismissAll };

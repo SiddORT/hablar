@@ -40,7 +40,6 @@ function statusOf(error: unknown): number | undefined {
 type Props = {
   onLogout: () => void;
   loggingOut: boolean;
-  error: string | null;
   onAuthLost: (message: string) => void;
 };
 
@@ -427,7 +426,7 @@ function Sidebar({ open, onClose, path, collapsed, onCollapse }: { open: boolean
   );
 }
 
-export function AdminWorkspace({ onLogout, loggingOut, error, onAuthLost }: Props) {
+export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
   const [location] = useLocation();
   const path = location.replace(/\/$/, '');
   const isLogs = path === '/admin/activity-logs';
@@ -476,7 +475,6 @@ export function AdminWorkspace({ onLogout, loggingOut, error, onAuthLost }: Prop
         <Sidebar open={sideOpen} onClose={() => setSideOpen(false)} path={path}
           collapsed={collapsed} onCollapse={() => setCollapsed((v) => !v)} />
         <main className={`aw-main${isLogs || isLanguages || isIssues || isSettings || isAgents ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
-          {error && <p className="form-status form-status--error aw-error" role="alert">{error}</p>}
           {isLogs ? <ActivityLogs onAuthLost={onAuthLost} when={when} />
             : isSettings ? <SettingsPage onAuthLost={onAuthLost} onSaved={setDisplay} />
             : isLanguages ? <LanguageMaster onAuthLost={onAuthLost} />

@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowUpRight, Eye, EyeOff } from 'lucide-react';
 import { AdminWorkspace } from '@/components/admin-workspace';
 import { PortalShell } from '@/components/portal-shell';
 import { BrandLogo } from '@/components/brand-logo';
+import { dismissAll, notify } from '@/hooks/use-toast';
 
 const WRITE_OPTIONS = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' as const };
 const READ_OPTIONS = { credentials: 'same-origin' as const };
@@ -29,7 +30,6 @@ export default function AdminPage() {
   const queryClient = useQueryClient();
   const [phase, setPhase] = useState<Phase>('checking');
   const [session, setSession] = useState<AdminSession | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -37,21 +37,32 @@ export default function AdminPage() {
   const channelRef = useRef<BroadcastChannel | null>(null);
   const expiryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const generation = useRef(0);
+  const signedIn = useRef(false);
+
+  // Closes earlier toasts, which may name records, before saying why the panel closed.
+  const announceExit = useCallback((kind: 'success' | 'info', message: string) => {
+    signedIn.current = false;
+    dismissAll();
+    notify(kind, message);
+  }, []);
 
   const clearPrivate = useCallback((message: string | null) => {
+    // Only a panel that was open has something to report; repeat checks stay quiet.
+    if (message && signedIn.current) announceExit('info', message);
+    signedIn.current = false;
     generation.current += 1;
     clearTimeout(expiryTimer.current);
     setSession(null);
     setPhase('signed-out');
-    setNotice(message);
     queryClient.removeQueries({ queryKey: ['/api/auth/session'] });
-  }, [queryClient]);
+  }, [announceExit, queryClient]);
 
   const accept = useCallback((next: AdminSession) => {
     if (!isLive(next)) {
       clearPrivate('Your session has ended. Please sign in again.');
       return;
     }
+    signedIn.current = true;
     setSession(next);
     setPhase('signed-in');
     clearTimeout(expiryTimer.current);
@@ -68,7 +79,6 @@ export default function AdminPage() {
       const next = await getAdminSession(READ_OPTIONS);
       if (generation.current !== current) return;
       accept(next);
-      if (initial && !isLive(next)) setNotice(null);
     } catch (err) {
       if (generation.current !== current) return;
       const status = statusOf(err);
@@ -132,7 +142,6 @@ export default function AdminPage() {
       return;
     }
     setError(null);
-    setNotice(null);
     setSubmitting(true);
     generation.current += 1;
     try {
@@ -170,12 +179,12 @@ export default function AdminPage() {
       // This endpoint returns 503 only after durable revocation, for audit recovery.
       // A network failure does not prove the server received the logout.
       ended = statusOf(err) === 503;
-      if (!ended) setError('We could not confirm sign out. Check your connection and try again.');
+      if (!ended) notify('error', 'We could not confirm sign out. Check your connection and try again.');
     } finally {
       if (ended) {
         channelRef.current?.postMessage('logout');
-        clearPrivate('You have signed out. Take care.');
-        setError(null);
+        clearPrivate(null);
+        announceExit('success', 'You have signed out. Take care.');
       }
       setLoggingOut(false);
     }
@@ -186,7 +195,6 @@ export default function AdminPage() {
       <AdminWorkspace
         onLogout={() => { void logout(); }}
         loggingOut={loggingOut}
-        error={error}
         onAuthLost={clearPrivate}
       />
     );
@@ -210,7 +218,6 @@ export default function AdminPage() {
             <span className="section-kicker">Admin</span>
             <h1 id="admin-heading">Welcome back</h1>
             <p className="admin-lede">Sign in to look after the HABLAR space.</p>
-            {notice && <p className="form-status admin-notice" role="status" data-testid="text-admin-notice">{notice}</p>}
             <form className="admin-form" onSubmit={submit} noValidate>
               <label className="form-label" htmlFor="admin-email">Email address <span aria-hidden="true">*</span></label>
               <input className="contact-input" id="admin-email" name="email" type="email" autoComplete="username" inputMode="email" required maxLength={254} disabled={submitting} data-testid="input-admin-email" />

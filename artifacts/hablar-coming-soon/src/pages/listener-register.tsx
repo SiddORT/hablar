@@ -16,7 +16,7 @@ import '@/components/agent-form.css';
 
 // Mirrors MINIMUM_AGE in the API, which enforces it.
 const MINIMUM_AGE = 18;
-const AGE_RULE = `Listeners must be at least ${MINIMUM_AGE} years old.`;
+const AGE_RULE = `Callers must be at least ${MINIMUM_AGE} years old.`;
 const GENDERS = Object.values(ListenerGender).map((value) => ({ value, label: value }));
 
 type Field = 'firstName' | 'lastName' | 'email' | 'mobile' | 'gender' | 'dateOfBirth' | 'languageId' | 'consent' | 'code';
@@ -217,7 +217,7 @@ export default function ListenerRegisterPage() {
 
   const age = ageFrom(values.dateOfBirth);
   const unavailable = Array.isArray(languages) && languages.length === 0;
-  const title = stage === 'done' ? 'Registration complete' : stage === 'code' ? 'Check your email' : 'Register as a listener';
+  const title = stage === 'done' ? 'Registration complete' : stage === 'code' ? 'Check your email' : 'Register as a caller';
   const error = problem && (
     <p id="listener-form-error" className="form-status form-status--error agent-field--wide" role="alert" data-testid="text-listener-form-error">{problem.message}</p>
   );
@@ -233,7 +233,7 @@ export default function ListenerRegisterPage() {
         </div>
         <div className="agent-card">
           <div className="register-intro">
-            <span className="section-kicker">Listeners</span>
+            <span className="section-kicker">Callers</span>
             <h1 id="listener-register-heading" ref={heading} tabIndex={-1}><Rainbow>{title}</Rainbow></h1>
             {stage === 'details' && !unavailable && <p>Tell us about yourself. Every field is needed unless marked optional.</p>}
             {stage === 'code' && <p data-testid="text-listener-sent">We emailed a six-digit code to <strong>{sentTo}</strong>. It works for {minutes} minutes. Check your spam folder if you cannot see it.</p>}
@@ -252,7 +252,7 @@ export default function ListenerRegisterPage() {
               <button type="button" className="agent-back" onClick={() => { setLanguages('loading'); void loadLanguages(); }} data-testid="button-listener-retry">Try again</button>
             </div>
           ) : unavailable && stage === 'details' ? (
-            <p className="form-status form-status--error" role="status" data-testid="text-listener-unavailable">Listener registration is unavailable right now. Please check back later.</p>
+            <p className="form-status form-status--error" role="status" data-testid="text-listener-unavailable">Caller registration is unavailable right now. Please check back later.</p>
           ) : (
             <form ref={form} className="agent-form agent-form--stepped listener-form" onSubmit={submit} noValidate>
               {stage === 'details' ? (
@@ -298,7 +298,7 @@ export default function ListenerRegisterPage() {
                     <input type="checkbox" name="consent" id="listener-consent" checked={consent} required data-testid="input-listener-consent"
                       aria-invalid={problem?.field === 'consent'} aria-describedby={problem?.field === 'consent' ? 'listener-form-error' : undefined}
                       onChange={(event) => { setConsent(event.target.checked); setProblem(null); }} />
-                    <span>I have read the <a href={`${import.meta.env.BASE_URL}privacy#listener-registration`} target="_blank" rel="noreferrer">Privacy Policy</a> and consent to HABLAR processing my personal details to register me as a listener, under India&apos;s DPDP Act and the GDPR where applicable.</span>
+                    <span>I have read the <a href={`${import.meta.env.BASE_URL}privacy#caller-registration`} target="_blank" rel="noreferrer">Privacy Policy</a> and consent to HABLAR processing my personal details to register me as a caller, under India&apos;s DPDP Act and the GDPR where applicable.</span>
                   </label>
                   {error}
                   <div className="agent-actions agent-field--wide">

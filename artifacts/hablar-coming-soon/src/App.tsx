@@ -8,7 +8,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { ArrowUp, ArrowUpRight, Check, ShieldCheck } from 'lucide-react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
+import { Link, Redirect, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import NotFound from '@/pages/not-found';
 import LegalPage from '@/pages/legal';
 import PortalsPage from '@/pages/portals';
@@ -562,7 +562,8 @@ function Router() {
             <Route path="/portals" component={PortalsPage} />
             <Route path="/portal" component={PortalsPage} />
             <Route path="/portals/agent-registration" component={AgentRegisterPage} />
-            <Route path="/portals/listener-registration" component={ListenerRegisterPage} />
+            <Route path="/portals/caller-registration" component={ListenerRegisterPage} />
+            <Route path="/portals/listener-registration"><Redirect to="/portals/caller-registration" replace /></Route>
             <Route path="/portals/agent-set-password" component={AgentSetPasswordPage} />
             <Route path="/portals/agent-reset-password" component={AgentResetPasswordPage} />
             <Route path="/portals/agent-login" component={AgentLoginPage} />

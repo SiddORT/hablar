@@ -180,7 +180,7 @@ export function LanguageMaster({ onAuthLost, when }: Props) {
         <div>
           <span className="section-kicker">Masters</span>
           <h1 id="lm-heading" ref={headingRef} tabIndex={-1}><Rainbow>Language Master</Rainbow></h1>
-          <p className="aw-muted">Languages listeners can offer. New entries start Active.</p>
+          <p className="aw-muted">Languages callers can choose. New entries start Active.</p>
         </div>
         <div className="aw-logs-actions">
           <button type="button" className="aw-btn" onClick={refresh} disabled={loading} data-testid="button-refresh-languages">

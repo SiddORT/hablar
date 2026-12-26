@@ -45,7 +45,7 @@ export function ListenerList({ onAuthLost, when, day }: Props) {
         const status = (err as { status?: number }).status;
         setData(undefined); setLoading(false);
         if (status === 401 || status === 403) { authRef.current('You were signed out. Please sign in again.'); return; }
-        setError(err instanceof TypeError ? 'The connection was interrupted.' : 'We could not load listeners.');
+        setError(err instanceof TypeError ? 'The connection was interrupted.' : 'We could not load callers.');
       });
     return () => ctrl.abort();
   }, [page, pageSize, search, tick]);
@@ -62,7 +62,7 @@ export function ListenerList({ onAuthLost, when, day }: Props) {
       <div className="aw-logs-head">
         <div>
           <span className="section-kicker">Registrations</span>
-          <h1 id="li-heading" tabIndex={-1}><Rainbow>Listeners</Rainbow></h1>
+          <h1 id="li-heading" tabIndex={-1}><Rainbow>Callers</Rainbow></h1>
           <p className="aw-muted">People who registered and verified their email, newest first.</p>
         </div>
         <div className="aw-logs-actions">
@@ -73,19 +73,19 @@ export function ListenerList({ onAuthLost, when, day }: Props) {
       </div>
 
       <div className="lm-toolbar">
-        {data && <span className="aw-muted" data-testid="text-listener-total">{data.total} listener{data.total === 1 ? '' : 's'}</span>}
-        <form className="im-search" role="search" aria-label="Search listeners" onSubmit={(event) => {
+        {data && <span className="aw-muted" data-testid="text-listener-total">{data.total} caller{data.total === 1 ? '' : 's'}</span>}
+        <form className="im-search" role="search" aria-label="Search callers" onSubmit={(event) => {
           event.preventDefault();
           const value = draftSearch.trim();
           setDraftSearch(value); setPage(1);
           if (value === search) refresh(); else setSearch(value);
         }}>
-          <label htmlFor="li-search" className="visually-hidden">Search listeners</label>
+          <label htmlFor="li-search" className="visually-hidden">Search callers</label>
           <span className="im-search-field">
             <Search size={15} aria-hidden="true" />
             <input id="li-search" ref={searchRef} type="search" className="lm-input" value={draftSearch} maxLength={200}
               placeholder="Search name, email, phone or language" onChange={(event) => setDraftSearch(event.target.value)} data-testid="input-search-listeners" />
-            {draftSearch && <button type="button" className="im-search-clear" aria-label="Clear listener search" data-testid="button-clear-search-listeners"
+            {draftSearch && <button type="button" className="im-search-clear" aria-label="Clear caller search" data-testid="button-clear-search-listeners"
               onClick={() => { setSearch(''); setDraftSearch(''); setPage(1); searchRef.current?.focus(); }}>
               <X size={15} aria-hidden="true" />
             </button>}
@@ -94,7 +94,7 @@ export function ListenerList({ onAuthLost, when, day }: Props) {
       </div>
 
       <div aria-busy={loading}>
-        {loading && <span className="visually-hidden" role="status">Loading listeners</span>}
+        {loading && <span className="visually-hidden" role="status">Loading callers</span>}
         {error && (
           <div className="aw-state" role="alert">
             <p>{error}</p>
@@ -104,11 +104,11 @@ export function ListenerList({ onAuthLost, when, day }: Props) {
         {!loading && data && items.length === 0 && (
           <div className="aw-state" data-testid="text-listeners-empty">
             <Ear size={28} aria-hidden="true" />
-            <p>{search ? 'No listeners match your search.' : 'No listeners yet.'}</p>
+            <p>{search ? 'No callers match your search.' : 'No callers yet.'}</p>
           </div>
         )}
         {((loading && !data) || items.length > 0) && (
-          <div className={`aw-table-wrap${loading ? ' lm-stale' : ''}`} role="region" aria-label="Listeners table" tabIndex={0}>
+          <div className={`aw-table-wrap${loading ? ' lm-stale' : ''}`} role="region" aria-label="Callers table" tabIndex={0}>
             <table className="aw-table lm-table">
               <thead>
                 <tr>
@@ -145,7 +145,7 @@ export function ListenerList({ onAuthLost, when, day }: Props) {
         )}
       </div>
 
-      <TablePager id="listeners" label="Listener pages" page={curPage} pageSize={pageSize}
+      <TablePager id="listeners" label="Caller pages" page={curPage} pageSize={pageSize}
         onPageSize={(size) => { setPageSize(size); setPage(1); }}
         onPrevious={() => setPage(curPage - 1)} onNext={() => setPage(curPage + 1)}
         previousDisabled={curPage <= 1 || loading} nextDisabled={curPage >= totalPages || loading} />

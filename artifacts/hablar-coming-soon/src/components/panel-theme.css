@@ -30,7 +30,6 @@ html body:has(.aw-shell) { --popup-highlight: linear-gradient(90deg, #ffe6c7, #f
 .portal-page:not(.portal-page--admin) .portal-card__action { background: var(--theme-accent); color: #fff; box-shadow: 0 8px 18px rgb(20 16 30 / 22%); }
 .portal-page:not(.portal-page--admin) .portal-card__icon { background: var(--theme-surface-soft); color: var(--theme-text); }
 .portal-page:not(.portal-page--admin) .portal-card--open .portal-card__icon { background: var(--theme-surface); }
-.portal-page:not(.portal-page--admin) .portal-soon { border: 1px solid var(--theme-border); }
 
 /* Admin panel: top bar and sidebar */
 .aw-shell .section-kicker { color: var(--theme-muted); }

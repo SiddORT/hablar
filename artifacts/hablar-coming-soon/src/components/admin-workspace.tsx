@@ -35,7 +35,7 @@ const TEMPLATE_ACTIONS: Record<string, string> = {
 const TEMPLATE_NAMES: Record<string, string> = {
   waitlist_confirmation: 'Waitlist confirmation', admin_signup_notice: 'Admin new-signup notice',
   agent_registration: 'New agent registration notice', agent_invitation: 'Agent invitation',
-  listener_verification: 'Listener verification code',
+  listener_verification: 'Caller verification code',
 };
 
 function exportDateRange(event: AdminLog['events'][number]) {
@@ -468,8 +468,8 @@ function Sidebar({ open, onClose, path, collapsed, onCollapse }: { open: boolean
           <li>
             <Link href="/admin/listeners" onClick={onClose}
               className={`aw-side-item${path === '/admin/listeners' ? ' is-active' : ''}`}
-              aria-current={path === '/admin/listeners' ? 'page' : undefined} title="Listeners" data-testid="link-nav-listeners">
-              <Ear size={17} aria-hidden="true" /> <span className="aw-side-text">Listeners</span>
+              aria-current={path === '/admin/listeners' ? 'page' : undefined} title="Callers" data-testid="link-nav-listeners">
+              <Ear size={17} aria-hidden="true" /> <span className="aw-side-text">Callers</span>
             </Link>
           </li>
           <li>

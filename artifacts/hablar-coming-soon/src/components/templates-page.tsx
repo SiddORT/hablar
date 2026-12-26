@@ -19,11 +19,8 @@ type Props = { onAuthLost: (message: string) => void };
 
 const WRITE = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' } as const;
 const CHANNEL_NAMES: Record<TemplateChannel, string> = { email: 'Email', sms: 'SMS' };
-const AUDIENCES = ['all', 'Admin', 'Agents', 'Listeners', 'Callers'].map((value) => ({ value, label: value === 'all' ? 'All audiences' : value }));
+const AUDIENCES = ['all', 'Admin', 'Agents', 'Callers'].map((value) => ({ value, label: value === 'all' ? 'All audiences' : value }));
 const TABS: TemplateChannel[] = ['email', 'sms'];
-const EMPTY: Record<string, string> = {
-  Callers: 'There are no caller templates, because the app has no caller events yet.',
-};
 
 const keyOf = (item: { event: string; channel: string }) => `${item.event}.${item.channel}`;
 const draftOf = ({ subject, html, text }: MessageTemplate): Draft => ({ subject, html, text });
@@ -504,7 +501,7 @@ export function TemplatesPage({ onAuthLost }: Props) {
               </div>
               {visible.length === 0 ? (
                 <div className="aw-state" role="status" data-testid="text-templates-empty">
-                  <p>{EMPTY[audience] ?? 'No templates match these filters.'}</p>
+                  <p>No templates match these filters.</p>
                 </div>
               ) : <ul className="aw-template-list" aria-label="Templates">{visible.map(card)}</ul>}
             </Tabs.Content>

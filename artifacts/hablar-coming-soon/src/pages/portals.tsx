@@ -1,5 +1,5 @@
 import { Link } from 'wouter';
-import { ArrowUpRight, Ear, Headphones, MessageCircle, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, Headphones, MessageCircle, ShieldCheck } from 'lucide-react';
 import { PortalShell } from '@/components/portal-shell';
 import { Rainbow } from '@/components/rainbow-text';
 
@@ -31,19 +31,13 @@ export default function PortalsPage() {
             Register as an agent <ArrowUpRight size={17} aria-hidden="true" />
           </Link>
         </li>
-        <li className="portal-card" data-testid="card-portal-listener">
-          <span className="portal-card__icon" aria-hidden="true"><Ear size={22} /></span>
-          <h2><Rainbow>Listener</Rainbow></h2>
-          <p>Register with your email to join HABLAR as a listener.</p>
-          <Link href="/portals/listener-registration" className="button-primary portal-card__action" data-testid="link-portal-listener">
-            Register as a listener <ArrowUpRight size={17} aria-hidden="true" />
-          </Link>
-        </li>
         <li className="portal-card" data-testid="card-portal-caller">
           <span className="portal-card__icon" aria-hidden="true"><MessageCircle size={22} /></span>
           <h2><Rainbow>Caller</Rainbow></h2>
-          <p>Your own quiet corner to reach someone who will listen.</p>
-          <span className="portal-soon" data-testid="status-portal-caller">Coming soon</span>
+          <p>Register with your email to join HABLAR as a caller.</p>
+          <Link href="/portals/caller-registration" className="button-primary portal-card__action" data-testid="link-portal-caller">
+            Register as a caller <ArrowUpRight size={17} aria-hidden="true" />
+          </Link>
         </li>
       </ul>
     </PortalShell>

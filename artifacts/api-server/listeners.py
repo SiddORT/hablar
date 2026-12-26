@@ -1,6 +1,6 @@
-"""Listener registration with an emailed one-time code, and the superadmin's list.
+"""Caller registration (stored as "listeners") with an emailed one-time code, and the superadmin's list.
 
-Nothing about a person is saved as a listener until they enter the code. Until
+Nothing about a person is saved as a caller until they enter the code. Until
 then only keyed digests of the address and the code are kept, and the browser
 sends the details again with the code, where they are validated again.
 """
@@ -38,7 +38,7 @@ SEND_WINDOW = timedelta(hours=1)
 MAX_SENDS_PER_WINDOW = 5
 MAX_ATTEMPTS = 5
 
-UNDER_AGE = f"Listeners must be at least {MINIMUM_AGE} years old."
+UNDER_AGE = f"Callers must be at least {MINIMUM_AGE} years old."
 MISSING_CONSENT = "Please consent to the processing of your personal details to register."
 UNKNOWN_LANGUAGE = "That language is not available. Choose another from the list."
 CANNOT_SEND = ("We cannot email verification codes right now, so no code was sent. "
@@ -49,7 +49,7 @@ WRONG_CODE = "That code is not correct. Check the email and try again."
 EXPIRED_CODE = "That code has expired or was already used. Request a new one."
 LOCKED_CODE = "Too many wrong attempts. Request a new code."
 # Shown only to someone who has just proved they own the email address they entered.
-DUPLICATE_EMAIL = "This email address is already registered as a listener."
+DUPLICATE_EMAIL = "This email address is already registered as a caller."
 DUPLICATE_MOBILE = ("This mobile number is already registered. Use another number or leave it blank, "
                     "then request a new code.")
 
@@ -170,7 +170,7 @@ async def send_code(request: Request, payload: ListenerInput):
     template, blocked = await load_delivery(pool, "listener_verification")
     config, missing = await load_email_configuration(pool)
     if blocked or config is None or missing:
-        logger.warning("A listener code could not be sent: %s.", blocked or "email is not set up")
+        logger.warning("A caller code could not be sent: %s.", blocked or "email is not set up")
         raise HTTPException(503, CANNOT_SEND)
     address = email_hash(payload.email)
     await reserve_send(pool, address)
@@ -183,7 +183,7 @@ async def send_code(request: Request, payload: ListenerInput):
         await send_email(config, message)
     except Exception:
         # Exception text can include addresses, so it is neither logged nor returned.
-        logger.warning("A listener verification email could not be sent.")
+        logger.warning("A caller verification email could not be sent.")
         async with pool.acquire() as conn:
             # Nothing arrived, so a retry need not wait. It still counts towards the hourly limit.
             await conn.execute(
@@ -248,7 +248,7 @@ async def register_listener(request: Request, payload: ListenerRegistrationInput
     # Raised after the transaction, so a counted attempt or a used code stays recorded.
     if refusal:
         raise HTTPException(*refusal)
-    return {"message": "Thank you. Your email is verified and your listener registration is saved."}
+    return {"message": "Thank you. Your email is verified and your caller registration is saved."}
 
 
 def listener(row, data, languages):

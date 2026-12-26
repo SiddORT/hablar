@@ -183,9 +183,9 @@ EVENTS = {
         "required": ("invitation_link",),
     },
     "listener_verification": {
-        "name": "Listener verification code",
-        "audience": "Listeners",
-        "recipient": "The person registering as a listener",
+        "name": "Caller verification code",
+        "audience": "Callers",
+        "recipient": "The person registering as a caller",
         "placeholders": {
             "verification_code": "The six-digit code to enter",
             "expiry_minutes": "How many minutes the code works for",
@@ -319,7 +319,7 @@ DEFAULT_TEMPLATES = {
     ("listener_verification", "email"): Template(
         subject=LISTENER_VERIFICATION_SUBJECT,
         text=("Your HABLAR verification code is {{verification_code}}\n\n"
-              "Enter it on the listener registration page within {{expiry_minutes}} minutes. "
+              "Enter it on the caller registration page within {{expiry_minutes}} minutes. "
               f"If you did not ask for this code, you can ignore this email.\n\n{SIGN_OFF}"),
         html=f"""\
 <!doctype html>
@@ -335,7 +335,7 @@ DEFAULT_TEMPLATES = {
           <tr><td height="4" bgcolor="{EMAIL_BLUE}" style="height:4px;background:{EMAIL_BLUE};font-size:0;line-height:4px;">&nbsp;</td></tr>
           <tr><td style="padding:24px 32px 28px;color:{EMAIL_TEXT};">
             <h1 style="margin:0 0 18px;font-size:25px;line-height:1.3;color:{EMAIL_TEXT};">Your verification code</h1>
-            <p style="margin:0 0 18px;font-size:16px;line-height:1.7;">Enter this code on the listener registration page.</p>
+            <p style="margin:0 0 18px;font-size:16px;line-height:1.7;">Enter this code on the caller registration page.</p>
             <p style="margin:0 0 18px;padding:14px 16px;background:{EMAIL_PAGE_BG};border-left:4px solid {EMAIL_BLUE};font-size:30px;font-weight:bold;letter-spacing:6px;">{{{{verification_code}}}}</p>
             <p style="margin:0;font-size:13px;line-height:1.6;color:{EMAIL_MUTED};">The code works for {{{{expiry_minutes}}}} minutes. If you did not ask for it, you can ignore this email.</p>
             <p style="margin:26px 0 0;font-size:15px;line-height:1.6;font-weight:bold;color:{EMAIL_GREEN};">{SIGN_OFF}</p>

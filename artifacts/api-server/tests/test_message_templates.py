@@ -95,7 +95,7 @@ class TemplateApiTests(unittest.IsolatedAsyncioTestCase):
         status, listed = await call("GET", BASE)
         self.assertEqual((status, len(listed["items"])), (200, 9))
         self.assertTrue(all(i["active"] and not i["customized"] for i in listed["items"]))
-        self.assertEqual({i["audience"] for i in listed["items"]}, {"Admin", "Agents", "Listeners", None})
+        self.assertEqual({i["audience"] for i in listed["items"]}, {"Admin", "Agents", "Callers", None})
         self.assertEqual((await call("GET", f"{BASE}/nothing/email"))[0], 404)
 
         status, preview = await call("POST", CONFIRMATION + "/preview", EDIT)

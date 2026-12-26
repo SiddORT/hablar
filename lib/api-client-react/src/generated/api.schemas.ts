@@ -13,6 +13,7 @@ export const TemplateEvent = {
   admin_signup_notice: 'admin_signup_notice',
   agent_registration: 'agent_registration',
   agent_invitation: 'agent_invitation',
+  listener_verification: 'listener_verification',
 } as const;
 
 export type TemplateChannel = typeof TemplateChannel[keyof typeof TemplateChannel];
@@ -324,6 +325,113 @@ export interface AgentPage {
 
 export interface AgentRegistration {
   message: string;
+}
+
+export type ListenerLanguageListItemsItem = {
+  id: string;
+  name: string;
+};
+
+export interface ListenerLanguageList {
+  items: ListenerLanguageListItemsItem[];
+}
+
+export type ListenerGender = typeof ListenerGender[keyof typeof ListenerGender];
+
+
+export const ListenerGender = {
+  Female: 'Female',
+  Male: 'Male',
+  'Non-binary': 'Non-binary',
+  Prefer_not_to_say: 'Prefer not to say',
+} as const;
+
+export interface ListenerInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  firstName: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  lastName: string;
+  /** @maxLength 254 */
+  email: string;
+  /** @pattern ^[a-z]{2}$ */
+  mobileCountry?: string;
+  /**
+     * Optional. Blank, or the number with its country code.
+     * @maxLength 16
+     */
+  mobile?: string;
+  gender: ListenerGender;
+  dateOfBirth: string;
+  languageId: string;
+  consent: true;
+}
+
+export interface ListenerRegistrationInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  firstName: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  lastName: string;
+  /** @maxLength 254 */
+  email: string;
+  /** @pattern ^[a-z]{2}$ */
+  mobileCountry?: string;
+  /**
+     * Optional. Blank, or the number with its country code.
+     * @maxLength 16
+     */
+  mobile?: string;
+  gender: ListenerGender;
+  dateOfBirth: string;
+  languageId: string;
+  consent: true;
+  /** @pattern ^[0-9]{6}$ */
+  code: string;
+}
+
+export interface ListenerCodeSent {
+  message: string;
+  resendAfterSeconds: number;
+  expiresInMinutes: number;
+}
+
+export interface ListenerRegistration {
+  message: string;
+}
+
+export interface Listener {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  /** @nullable */
+  mobileCountry: string | null;
+  /** @nullable */
+  mobile: string | null;
+  gender: ListenerGender;
+  dateOfBirth: string;
+  age: number;
+  language: string;
+  createdAt: string;
+}
+
+export interface ListenerPage {
+  items: Listener[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 export interface PincodePlace {
@@ -941,6 +1049,23 @@ export const GetAgentsStatus = {
   Active: 'Active',
   Inactive: 'Inactive',
 } as const;
+
+export type GetListenersParams = {
+/**
+ * @minimum 1
+ * @maximum 1000000
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+/**
+ * @maxLength 200
+ */
+search?: string;
+};
 
 export type GetIssuesParams = {
 /**

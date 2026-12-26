@@ -8,6 +8,11 @@ html .agent-form .agent-input:read-only { background: var(--theme-surface-soft);
 html .agent-form .agent-input:focus-visible, html .agent-form .phone-country-select:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 1px; }
 html .agent-form .agent-input[aria-invalid="true"], html .agent-form .location-select[aria-invalid="true"] { border-color: #c0392b; }
 html .agent-form textarea.agent-input { height: auto; min-height: 120px; line-height: 1.5; resize: vertical; }
+html .agent-form .themed-select { width: 100%; min-width: 0; height: 44px; padding: 8px 12px; border: 1px solid var(--theme-border); border-radius: 12px; background: var(--theme-surface); color: var(--theme-text); font: inherit; font-size: 14px; }
+html .agent-form .themed-select:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 1px; }
+html .agent-form .themed-select[aria-invalid="true"] { border-color: #c0392b; }
+html .agent-form .listener-code { text-align: center; font-size: 24px; font-weight: 800; letter-spacing: .4em; }
+.agent-form--stepped > .listener-field--half { grid-column: span 6; }
 .agent-count { margin: 0; font-size: 12px; text-align: right; color: var(--theme-muted); }
 .agent-phone { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
 .agent-hint { margin: -4px 0 0; font-size: 12px; color: var(--theme-muted); }

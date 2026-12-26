@@ -20,9 +20,9 @@ from admin_auth import client_details, locked_session, require_intent, unauthori
 from auth_store import audit, now, stamp
 from communication_settings import load_email_configuration
 from display_settings import load_display_settings
-from email_delivery import (CHANNELS, DEFAULT_TEMPLATES, EMAIL_LOGO_CID, EMAIL_LOGO_PATH, EVENTS,
-                            Template, check_template, invitation_link, public_app_url,
-                            render_template, send_email, templated_message, valid_email)
+from email_delivery import (DEFAULT_TEMPLATES, EMAIL_LOGO_CID, EMAIL_LOGO_PATH, EVENTS,
+                            Template, check_template, event_channels, invitation_link,
+                            public_app_url, render_template, send_email, templated_message, valid_email)
 
 router = APIRouter(prefix="/api/auth/templates", tags=["auth"])
 logger = logging.getLogger("hablar.templates")
@@ -92,7 +92,7 @@ def _saved(row) -> Template | None:
 
 
 def _known(event: str, channel: str):
-    if event not in EVENTS or channel not in CHANNELS:
+    if event not in EVENTS or channel not in event_channels(event):
         raise HTTPException(404, "Template not found.")
 
 
@@ -126,7 +126,7 @@ def _detail(event, channel, row):
 async def _sample_values(pool, event):
     sample = (await load_display_settings(pool)).format(datetime.now(timezone.utc))
     # The sample invitation link never matches a real one.
-    fixed = {"agent_name": "Asha",
+    fixed = {"agent_name": "Asha", "verification_code": "123456", "expiry_minutes": "10",
              "invitation_link": invitation_link(public_app_url() or "https://example.com", "sample")}
     return {name: fixed.get(name, sample) for name in EVENTS[event]["placeholders"]}
 
@@ -152,7 +152,7 @@ async def list_templates(request: Request):
         rows = {(row["event"], row["channel"]): row
                 for row in await conn.fetch("SELECT * FROM message_templates")}
     return {"items": [_summary(event, channel, rows.get((event, channel)))
-                      for event in EVENTS for channel in CHANNELS]}
+                      for event in EVENTS for channel in event_channels(event)]}
 
 
 @router.get("/{event}/{channel}")

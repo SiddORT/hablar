@@ -36,6 +36,14 @@ from = "/terms/"
 to = "/terms/index.html"
 
 [[services.production.rewrites]]
+from = "/portals/listener-registration"
+to = "/portals/index.html"
+
+[[services.production.rewrites]]
+from = "/portals/listener-registration/"
+to = "/portals/index.html"
+
+[[services.production.rewrites]]
 from = "/*"
 to = "/index.html"
 

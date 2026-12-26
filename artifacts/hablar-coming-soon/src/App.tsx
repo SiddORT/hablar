@@ -15,6 +15,7 @@ import PortalsPage from '@/pages/portals';
 import { AgentHomePage, AgentLoginPage, AgentResetPasswordPage, AgentSetPasswordPage } from '@/pages/agent-portal';
 import AdminPage from '@/pages/admin';
 import AgentRegisterPage from '@/pages/agent-register';
+import ListenerRegisterPage from '@/pages/listener-register';
 import { usePageSeo } from '@/lib/use-page-seo';
 import { ListeningMoment, OurServices, AboutHablar, PurposeMission } from '@/components/landing-story';
 import { ThemeProvider, ThemeSelector } from '@/components/theme-selector';
@@ -561,6 +562,7 @@ function Router() {
             <Route path="/portals" component={PortalsPage} />
             <Route path="/portal" component={PortalsPage} />
             <Route path="/portals/agent-registration" component={AgentRegisterPage} />
+            <Route path="/portals/listener-registration" component={ListenerRegisterPage} />
             <Route path="/portals/agent-set-password" component={AgentSetPasswordPage} />
             <Route path="/portals/agent-reset-password" component={AgentResetPasswordPage} />
             <Route path="/portals/agent-login" component={AgentLoginPage} />

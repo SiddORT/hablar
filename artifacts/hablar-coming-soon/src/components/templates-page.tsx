@@ -19,7 +19,7 @@ type Props = { onAuthLost: (message: string) => void };
 
 const WRITE = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' } as const;
 const CHANNEL_NAMES: Record<TemplateChannel, string> = { email: 'Email', sms: 'SMS' };
-const AUDIENCES = ['all', 'Admin', 'Agents', 'Callers'].map((value) => ({ value, label: value === 'all' ? 'All audiences' : value }));
+const AUDIENCES = ['all', 'Admin', 'Agents', 'Listeners', 'Callers'].map((value) => ({ value, label: value === 'all' ? 'All audiences' : value }));
 const TABS: TemplateChannel[] = ['email', 'sms'];
 const EMPTY: Record<string, string> = {
   Callers: 'There are no caller templates, because the app has no caller events yet.',

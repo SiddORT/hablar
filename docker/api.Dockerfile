@@ -17,7 +17,7 @@ COPY artifacts/api-server/fastapi_app.py ./
 COPY artifacts/api-server/email_delivery.py ./
 COPY artifacts/api-server/agent_auth.py artifacts/api-server/admin_auth.py artifacts/api-server/auth_crypto.py artifacts/api-server/auth_store.py ./
 COPY artifacts/api-server/languages.py artifacts/api-server/issues.py artifacts/api-server/system_settings.py artifacts/api-server/display_settings.py artifacts/api-server/communication_settings.py artifacts/api-server/message_templates.py artifacts/api-server/signup_credit.py ./
-COPY artifacts/api-server/agents.py artifacts/api-server/pincodes.py ./
+COPY artifacts/api-server/agents.py artifacts/api-server/listeners.py artifacts/api-server/pincodes.py ./
 COPY artifacts/api-server/waitlist_export.py artifacts/api-server/download_log.py ./
 COPY --chmod=0755 artifacts/api-server/assets/ ./assets/
 RUN chmod 0644 /app/assets/hablar-email-logo.png

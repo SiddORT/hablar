@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { getAdminLogs, getSystemSettings, type AdminLog } from '@workspace/api-client-react';
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Contact, Database, Download, Filter, Headphones, History, Languages, ListTree, LogOut, Menu, RefreshCw, Search, Settings, UserRound, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Contact, Database, Download, Ear, Filter, Headphones, History, Languages, ListTree, LogOut, Menu, RefreshCw, Search, Settings, UserRound, X } from 'lucide-react';
 import { LanguageMaster } from '@/components/language-master';
 import { IssueMaster } from '@/components/issue-master';
 import { AgentMaster } from '@/components/agent-master';
+import { ListenerList } from '@/components/listener-list';
 import { WaitlistContacts } from '@/components/waitlist-contacts';
 import { DownloadLogs } from '@/components/download-logs';
 import { BrandLogo } from '@/components/brand-logo';
 import { TablePager } from '@/components/table-pager';
 import { SettingsPage } from '@/components/settings-page';
-import { DEFAULT_DISPLAY, formatDateTime, type DisplaySettings } from '@/lib/display-settings';
+import { DEFAULT_DISPLAY, formatDate, formatDateTime, type DisplaySettings } from '@/lib/display-settings';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import './admin-workspace.css';
 import './panel-theme.css';
@@ -34,6 +35,7 @@ const TEMPLATE_ACTIONS: Record<string, string> = {
 const TEMPLATE_NAMES: Record<string, string> = {
   waitlist_confirmation: 'Waitlist confirmation', admin_signup_notice: 'Admin new-signup notice',
   agent_registration: 'New agent registration notice', agent_invitation: 'Agent invitation',
+  listener_verification: 'Listener verification code',
 };
 
 function exportDateRange(event: AdminLog['events'][number]) {
@@ -464,6 +466,13 @@ function Sidebar({ open, onClose, path, collapsed, onCollapse }: { open: boolean
             </Link>
           </li>
           <li>
+            <Link href="/admin/listeners" onClick={onClose}
+              className={`aw-side-item${path === '/admin/listeners' ? ' is-active' : ''}`}
+              aria-current={path === '/admin/listeners' ? 'page' : undefined} title="Listeners" data-testid="link-nav-listeners">
+              <Ear size={17} aria-hidden="true" /> <span className="aw-side-text">Listeners</span>
+            </Link>
+          </li>
+          <li>
             <Link href="/admin/waitlist" onClick={onClose}
               className={`aw-side-item${path === '/admin/waitlist' ? ' is-active' : ''}`}
               aria-current={path === '/admin/waitlist' ? 'page' : undefined} title="Waitlist" data-testid="link-nav-waitlist">
@@ -492,6 +501,7 @@ export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
   const isSettings = path === '/admin/settings' || path.startsWith('/admin/settings/');
   const isAgents = path === '/admin/agents';
   const isWaitlist = path === '/admin/waitlist';
+  const isListeners = path === '/admin/listeners';
   const isDownloads = path === '/admin/download-logs';
   const [display, setDisplay] = useState<DisplaySettings>(DEFAULT_DISPLAY);
   useEffect(() => {
@@ -502,6 +512,7 @@ export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
     return () => ctrl.abort();
   }, []);
   const when = useCallback((value: string | null | undefined) => formatDateTime(value, display), [display]);
+  const day = useCallback((value: string) => formatDate(value, display), [display]);
   const [sideOpen, setSideOpen] = useState(false);
   useEffect(() => { setSideOpen(false); }, [path]);
   const [collapsed, setCollapsed] = useState(() => {
@@ -533,12 +544,13 @@ export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
       <div className={`aw-body${collapsed ? ' aw-body--collapsed' : ''}`}>
         <Sidebar open={sideOpen} onClose={() => setSideOpen(false)} path={path}
           collapsed={collapsed} onCollapse={() => setCollapsed((v) => !v)} />
-        <main className={`aw-main${isLogs || isLanguages || isIssues || isSettings || isAgents || isWaitlist || isDownloads ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
+        <main className={`aw-main${isLogs || isLanguages || isIssues || isSettings || isAgents || isListeners || isWaitlist || isDownloads ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
           {isLogs ? <ActivityLogs onAuthLost={onAuthLost} when={when} />
             : isSettings ? <SettingsPage onAuthLost={onAuthLost} onSaved={setDisplay} when={when} />
             : isLanguages ? <LanguageMaster onAuthLost={onAuthLost} when={when} />
             : isIssues ? <IssueMaster onAuthLost={onAuthLost} when={when} />
             : isAgents ? <AgentMaster onAuthLost={onAuthLost} when={when} />
+            : isListeners ? <ListenerList onAuthLost={onAuthLost} when={when} day={day} />
             : isWaitlist ? <WaitlistContacts onAuthLost={onAuthLost} when={when} />
             : isDownloads ? <DownloadLogs onAuthLost={onAuthLost} when={when} />
             : <h1 className="visually-hidden" id="admin-heading">HABLAR admin</h1>}

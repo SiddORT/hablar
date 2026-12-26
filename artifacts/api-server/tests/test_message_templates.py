@@ -29,7 +29,7 @@ AGENT = {"name": "Asha", "dateOfBirth": "1990-05-20", "pincode": "560001",
 class RenderingTests(unittest.TestCase):
     def test_every_event_has_valid_defaults_on_both_channels(self):
         for event in EVENTS:
-            for channel in ("email", "sms"):
+            for channel in email_delivery.event_channels(event):
                 self.assertIsNone(check_template(event, channel, DEFAULT_TEMPLATES[event, channel]))
 
     def test_values_are_escaped_in_html_only_and_filled_once(self):
@@ -93,9 +93,9 @@ class TemplateApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_list_save_preview_restore_and_audit(self):
         status, listed = await call("GET", BASE)
-        self.assertEqual((status, len(listed["items"])), (200, 8))
+        self.assertEqual((status, len(listed["items"])), (200, 9))
         self.assertTrue(all(i["active"] and not i["customized"] for i in listed["items"]))
-        self.assertEqual({i["audience"] for i in listed["items"]}, {"Admin", "Agents", None})
+        self.assertEqual({i["audience"] for i in listed["items"]}, {"Admin", "Agents", "Listeners", None})
         self.assertEqual((await call("GET", f"{BASE}/nothing/email"))[0], 404)
 
         status, preview = await call("POST", CONFIRMATION + "/preview", EDIT)

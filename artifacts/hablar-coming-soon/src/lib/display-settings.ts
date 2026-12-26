@@ -6,6 +6,24 @@ export const DEFAULT_DISPLAY: DisplaySettings = { timezone: 'Asia/Kolkata', date
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+function dayText(year: string, month: number, day: string, settings: DisplaySettings): string {
+  const mm = String(month).padStart(2, '0');
+  const mmm = MONTHS[month - 1];
+  return {
+    'DD MMM YYYY': `${day} ${mmm} ${year}`,
+    'DD/MM/YYYY': `${day}/${mm}/${year}`,
+    'MM/DD/YYYY': `${mm}/${day}/${year}`,
+    'YYYY-MM-DD': `${year}-${mm}-${day}`,
+    'MMM DD, YYYY': `${mmm} ${day}, ${year}`,
+  }[settings.dateFormat];
+}
+
+/** Formats a calendar date (YYYY-MM-DD), such as a birth date, without any timezone shift. */
+export function formatDate(value: string, settings: DisplaySettings): string {
+  const [year, month, day] = value.split('-');
+  return day ? dayText(year, Number(month), day, settings) : value;
+}
+
 /** Formats an instant using the system-wide timezone, date format and time format. */
 export function formatDateTime(value: string | number | null | undefined, settings: DisplaySettings): string {
   if (value === null || value === undefined || value === '') return '—';
@@ -23,16 +41,7 @@ export function formatDateTime(value: string | number | null | undefined, settin
   }
   const part: Record<string, string> = {};
   for (const { type, value: text } of formatter.formatToParts(date)) part[type] = text;
-  const month = Number(part.month);
-  const mm = String(month).padStart(2, '0');
-  const mmm = MONTHS[month - 1];
-  const day = {
-    'DD MMM YYYY': `${part.day} ${mmm} ${part.year}`,
-    'DD/MM/YYYY': `${part.day}/${mm}/${part.year}`,
-    'MM/DD/YYYY': `${mm}/${part.day}/${part.year}`,
-    'YYYY-MM-DD': `${part.year}-${mm}-${part.day}`,
-    'MMM DD, YYYY': `${mmm} ${part.day}, ${part.year}`,
-  }[settings.dateFormat];
+  const day = dayText(part.year, Number(part.month), part.day, settings);
   const hour = Number(part.hour) % 24;
   const time = settings.timeFormat === '24h'
     ? `${String(hour).padStart(2, '0')}:${part.minute}:${part.second}`

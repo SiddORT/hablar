@@ -35,6 +35,12 @@ FIELDS = {
         "address_line2": "addressLine2", "email": "email", "mobile_country": "mobileCountry",
         "mobile": "mobile", "about": "about",
     },
+    "listeners": {
+        "first_name": "firstName", "last_name": "lastName", "email": "email",
+        "mobile_country": "mobileCountry", "mobile": "mobile", "gender": "gender",
+        "date_of_birth": "dateOfBirth", "language_id": "languageId",
+        "language_name": "languageName",
+    },
     "agent_credentials": {
         "password_algorithm": "verifier.algorithm", "password_salt": "verifier.salt",
         "password_digest": "verifier.digest",

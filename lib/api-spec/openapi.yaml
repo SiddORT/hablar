@@ -231,6 +231,75 @@ paths:
         "413": {description: Request too large}
         "422": {description: "Missing consent, invalid details or unknown pincode"}
         "429": {description: Too many requests}
+  /listeners/languages:
+    get:
+      operationId: getListenerLanguages
+      tags: [listeners]
+      summary: Active languages a listener can choose
+      responses:
+        "200":
+          description: Active languages; empty when registration is unavailable
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ListenerLanguageList"}
+        "429": {description: Too many requests}
+  /listeners/verification:
+    post:
+      operationId: sendListenerCode
+      tags: [listeners]
+      summary: Validate the details and email a one-time code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ListenerInput"}
+      responses:
+        "202":
+          description: Code emailed. The same answer is given for registered and new addresses.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ListenerCodeSent"}
+        "413": {description: Request too large}
+        "422": {description: "Missing consent, under 18, unavailable language or invalid details"}
+        "429": {description: Resend wait or request limit reached}
+        "503": {description: The code could not be emailed}
+  /listeners:
+    post:
+      operationId: registerListener
+      tags: [listeners]
+      summary: Verify the emailed code and save the listener
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ListenerRegistrationInput"}
+      responses:
+        "201":
+          description: Verified listener saved
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ListenerRegistration"}
+        "409": {description: "Email or mobile number already registered (only after a correct code)"}
+        "413": {description: Request too large}
+        "422": {description: "Wrong, expired or locked code, or invalid details"}
+        "429": {description: Too many requests}
+  /auth/listeners:
+    get:
+      operationId: getListeners
+      tags: [auth]
+      summary: List listeners for a superadmin, newest first
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+        - {in: query, name: search, schema: {type: string, maxLength: 200}}
+      responses:
+        "200":
+          description: Matching listeners, with page clamped to available pages
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ListenerPage"}
+        "401": {description: No active superadmin session}
+        "422": {description: Invalid pagination}
   /pincodes/{pincode}:
     get:
       operationId: getPincode
@@ -1113,7 +1182,7 @@ components:
   schemas:
     TemplateEvent:
       type: string
-      enum: [waitlist_confirmation, admin_signup_notice, agent_registration, agent_invitation]
+      enum: [waitlist_confirmation, admin_signup_notice, agent_registration, agent_invitation, listener_verification]
     TemplateChannel:
       type: string
       enum: [email, sms]
@@ -1318,6 +1387,88 @@ components:
       required: [message]
       properties:
         message: {type: string}
+    ListenerLanguageList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: {type: string, format: uuid}
+              name: {type: string}
+    ListenerGender:
+      type: string
+      enum: [Female, Male, Non-binary, Prefer not to say]
+    ListenerInput:
+      type: object
+      additionalProperties: false
+      required: [firstName, lastName, email, gender, dateOfBirth, languageId, consent]
+      properties:
+        firstName: {type: string, minLength: 1, maxLength: 100}
+        lastName: {type: string, minLength: 1, maxLength: 100}
+        email: {type: string, format: email, maxLength: 254}
+        mobileCountry: {type: string, pattern: "^[a-z]{2}$", default: in}
+        mobile: {type: string, maxLength: 16, default: "", description: "Optional. Blank, or the number with its country code."}
+        gender: {$ref: "#/components/schemas/ListenerGender"}
+        dateOfBirth: {type: string, format: date}
+        languageId: {type: string, format: uuid}
+        consent: {type: boolean, const: true}
+    ListenerRegistrationInput:
+      type: object
+      additionalProperties: false
+      required: [firstName, lastName, email, gender, dateOfBirth, languageId, consent, code]
+      properties:
+        firstName: {type: string, minLength: 1, maxLength: 100}
+        lastName: {type: string, minLength: 1, maxLength: 100}
+        email: {type: string, format: email, maxLength: 254}
+        mobileCountry: {type: string, pattern: "^[a-z]{2}$", default: in}
+        mobile: {type: string, maxLength: 16, default: "", description: "Optional. Blank, or the number with its country code."}
+        gender: {$ref: "#/components/schemas/ListenerGender"}
+        dateOfBirth: {type: string, format: date}
+        languageId: {type: string, format: uuid}
+        consent: {type: boolean, const: true}
+        code: {type: string, pattern: "^[0-9]{6}$"}
+    ListenerCodeSent:
+      type: object
+      required: [message, resendAfterSeconds, expiresInMinutes]
+      properties:
+        message: {type: string}
+        resendAfterSeconds: {type: integer}
+        expiresInMinutes: {type: integer}
+    ListenerRegistration:
+      type: object
+      required: [message]
+      properties:
+        message: {type: string}
+    Listener:
+      type: object
+      required: [id, firstName, lastName, email, mobileCountry, mobile, gender, dateOfBirth, age, language, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        firstName: {type: string}
+        lastName: {type: string}
+        email: {type: string}
+        mobileCountry: {type: [string, "null"]}
+        mobile: {type: [string, "null"]}
+        gender: {$ref: "#/components/schemas/ListenerGender"}
+        dateOfBirth: {type: string, format: date}
+        age: {type: integer}
+        language: {type: string}
+        createdAt: {type: string, format: date-time}
+    ListenerPage:
+      type: object
+      required: [items, total, page, pageSize, totalPages]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/Listener"}
+        total: {type: integer}
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalPages: {type: integer}
     PincodePlace:
       type: object
       required: [city, state, country]

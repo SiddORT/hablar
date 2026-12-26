@@ -17,7 +17,7 @@ const POSTAL_LIMIT = 20;
 type Lookup = 'idle' | 'loading' | 'found' | 'notfound' | 'unavailable';
 type Invalid = { field: string; message: string };
 
-const dialCode = (iso2: string) => phoneCountries.find((country) => country.iso2 === iso2)?.dialCode ?? '91';
+export const dialCode = (iso2: string) => phoneCountries.find((country) => country.iso2 === iso2)?.dialCode ?? '91';
 
 /** The mobile number without its country code. */
 export function nationalNumber(mobile: string, iso2: string) {
@@ -30,12 +30,12 @@ export function formatMobile(mobile: string, iso2: string) {
   return national === mobile ? mobile : `+${dialCode(iso2)} ${national}`;
 }
 
-function today() {
+export function today() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-function ageFrom(dateOfBirth: string): number | null {
+export function ageFrom(dateOfBirth: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth) || dateOfBirth < '1900-01-01' || dateOfBirth >= today()) return null;
   const now = today();
   const years = Number(now.slice(0, 4)) - Number(dateOfBirth.slice(0, 4));

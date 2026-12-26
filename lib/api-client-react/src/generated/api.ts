@@ -48,6 +48,7 @@ import type {
   GetAgentsParams,
   GetIssuesParams,
   GetLanguagesParams,
+  GetListenersParams,
   GetSignupCreditParams,
   HealthStatus,
   Issue,
@@ -58,6 +59,12 @@ import type {
   LanguageInput,
   LanguagePage,
   LanguageStatusInput,
+  ListenerCodeSent,
+  ListenerInput,
+  ListenerLanguageList,
+  ListenerPage,
+  ListenerRegistration,
+  ListenerRegistrationInput,
   MessageTemplate,
   MessageTemplateActive,
   MessageTemplateContent,
@@ -1071,6 +1078,343 @@ export const useRegisterAgent = <TError = ErrorType<void>,
       > => {
       return useMutation(getRegisterAgentMutationOptions(options));
     }
+
+export const getGetListenerLanguagesUrl = () => {
+
+
+
+
+  return `/api/listeners/languages`
+}
+
+/**
+ * @summary Active languages a listener can choose
+ */
+export const getListenerLanguages = async ( options?: Parameters<typeof customFetch>[1]): Promise<ListenerLanguageList> => {
+
+  return customFetch<ListenerLanguageList>(getGetListenerLanguagesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetListenerLanguagesQueryKey = () => {
+    return [
+    `/api/listeners/languages`
+    ] as const;
+    }
+
+
+export const getGetListenerLanguagesQueryOptions = <TData = Awaited<ReturnType<typeof getListenerLanguages>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getListenerLanguages>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetListenerLanguagesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getListenerLanguages>>> = ({ signal }) => getListenerLanguages({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getListenerLanguages>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetListenerLanguagesQueryResult = NonNullable<Awaited<ReturnType<typeof getListenerLanguages>>>
+export type GetListenerLanguagesQueryError = ErrorType<void>
+
+
+/**
+ * @summary Active languages a listener can choose
+ */
+
+export function useGetListenerLanguages<TData = Awaited<ReturnType<typeof getListenerLanguages>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getListenerLanguages>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetListenerLanguagesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSendListenerCodeUrl = () => {
+
+
+
+
+  return `/api/listeners/verification`
+}
+
+/**
+ * @summary Validate the details and email a one-time code
+ */
+export const sendListenerCode = async (listenerInput: ListenerInput, options?: Parameters<typeof customFetch>[1]): Promise<ListenerCodeSent> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ListenerCodeSent>(getSendListenerCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(listenerInput)
+  }
+);}
+
+
+
+
+
+export const getSendListenerCodeMutationKey = () => ['sendListenerCode'] as const;
+
+export const getSendListenerCodeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendListenerCode>>, TError,SendListenerCodeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendListenerCode>>, TError,SendListenerCodeMutationVariables, TContext> => {
+
+const mutationKey = getSendListenerCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendListenerCode>>, SendListenerCodeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  sendListenerCode(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendListenerCodeMutationResult = NonNullable<Awaited<ReturnType<typeof sendListenerCode>>>
+    export type SendListenerCodeMutationBody = BodyType<ListenerInput>
+    export type SendListenerCodeMutationError = ErrorType<void>
+    export type SendListenerCodeMutationVariables = {data: BodyType<ListenerInput>}
+
+    /**
+ * @summary Validate the details and email a one-time code
+ */
+export const useSendListenerCode = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendListenerCode>>, TError,SendListenerCodeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendListenerCode>>,
+        TError,
+        SendListenerCodeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendListenerCodeMutationOptions(options));
+    }
+
+export const getRegisterListenerUrl = () => {
+
+
+
+
+  return `/api/listeners`
+}
+
+/**
+ * @summary Verify the emailed code and save the listener
+ */
+export const registerListener = async (listenerRegistrationInput: ListenerRegistrationInput, options?: Parameters<typeof customFetch>[1]): Promise<ListenerRegistration> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ListenerRegistration>(getRegisterListenerUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(listenerRegistrationInput)
+  }
+);}
+
+
+
+
+
+export const getRegisterListenerMutationKey = () => ['registerListener'] as const;
+
+export const getRegisterListenerMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerListener>>, TError,RegisterListenerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registerListener>>, TError,RegisterListenerMutationVariables, TContext> => {
+
+const mutationKey = getRegisterListenerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerListener>>, RegisterListenerMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  registerListener(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegisterListenerMutationResult = NonNullable<Awaited<ReturnType<typeof registerListener>>>
+    export type RegisterListenerMutationBody = BodyType<ListenerRegistrationInput>
+    export type RegisterListenerMutationError = ErrorType<void>
+    export type RegisterListenerMutationVariables = {data: BodyType<ListenerRegistrationInput>}
+
+    /**
+ * @summary Verify the emailed code and save the listener
+ */
+export const useRegisterListener = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerListener>>, TError,RegisterListenerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof registerListener>>,
+        TError,
+        RegisterListenerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRegisterListenerMutationOptions(options));
+    }
+
+export const getGetListenersUrl = (params?: GetListenersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/listeners?${stringifiedParams}` : `/api/auth/listeners`
+}
+
+/**
+ * @summary List listeners for a superadmin, newest first
+ */
+export const getListeners = async (params?: GetListenersParams, options?: Parameters<typeof customFetch>[1]): Promise<ListenerPage> => {
+
+  return customFetch<ListenerPage>(getGetListenersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetListenersQueryKey = (params?: GetListenersParams,) => {
+    return [
+    `/api/auth/listeners`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetListenersQueryOptions = <TData = Awaited<ReturnType<typeof getListeners>>, TError = ErrorType<void>>(params?: GetListenersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getListeners>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetListenersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getListeners>>> = ({ signal }) => getListeners(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getListeners>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetListenersQueryResult = NonNullable<Awaited<ReturnType<typeof getListeners>>>
+export type GetListenersQueryError = ErrorType<void>
+
+
+/**
+ * @summary List listeners for a superadmin, newest first
+ */
+
+export function useGetListeners<TData = Awaited<ReturnType<typeof getListeners>>, TError = ErrorType<void>>(
+ params?: GetListenersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getListeners>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetListenersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetPincodeUrl = (pincode: string,) => {
 

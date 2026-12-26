@@ -32,6 +32,7 @@ from admin_auth import (client_details, locked_session, require_intent,
 from agent_auth import router as agent_auth_router
 from agents import public_router as agent_public_router, router as agents_router
 from languages import router as languages_router
+from listeners import public_router as listener_public_router, router as listeners_router
 from issues import router as issues_router
 from system_settings import router as settings_router
 from signup_credit import router as signup_credit_router
@@ -57,7 +58,7 @@ from email_delivery import (
 
 
 CONSENT_VERSION = "waitlist-launch-email-v2"
-PRIVACY_NOTICE_VERSION = "draft-v3-2026-12-26"
+PRIVACY_NOTICE_VERSION = "draft-v4-2026-12-26"
 TERMS_VERSION = "draft-2026-10-27"
 ENCRYPTION_KEY_VERSION = 1
 PHONE_PATTERN = re.compile(r"^\+[1-9][0-9]{7,14}$")
@@ -396,6 +397,8 @@ app.include_router(templates_router)
 app.include_router(agents_router)
 app.include_router(agent_public_router)
 app.include_router(agent_auth_router)
+app.include_router(listeners_router)
+app.include_router(listener_public_router)
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 
@@ -408,7 +411,7 @@ async def reject_oversized_requests(request: Request, call_next):
              else MAX_BODY_BYTES)
     if content_length and content_length.isdigit() and int(content_length) > limit:
         return JSONResponse(status_code=413, content={"detail": "Request is too large."})
-    if request.url.path.startswith(("/api/auth/", "/api/agents/", "/api/agent/")):
+    if request.url.path.startswith(("/api/auth/", "/api/agents/", "/api/agent/", "/api/listeners")):
         body = bytearray()
         async for chunk in request.stream():
             body.extend(chunk)
@@ -431,6 +434,10 @@ async def validation_error_handler(
         status_code=422,
         content={"detail": "Enter a whole number of HABLAR coins from 0 to 1,000,000."
                  if _request.url.path.startswith("/api/auth/settings/signup-credit")
+                 else "Check your details and try again."
+                 if _request.url.path.startswith("/api/listeners")
+                 else "Choose a valid page and page size."
+                 if _request.url.path.startswith("/api/auth/listeners")
                  else "Check the email settings: name, host, port (1–65535), security, username, password, sender name and email addresses."
                  if _request.url.path.startswith("/api/auth/settings/email")
                  else "Check the SMS settings: name, provider name, an https:// API URL, API key and sender ID."

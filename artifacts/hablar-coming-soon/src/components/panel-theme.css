@@ -52,7 +52,14 @@ html .portal-page:not(.portal-page--admin), html .aw-shell, html body:has(.aw-sh
 .aw-shell .im-search-clear:hover { background: var(--theme-surface-soft); }
 .aw-shell .aw-filters, .aw-shell .aw-table-wrap, .aw-shell .aw-session { border-color: #fff; border-radius: 24px; box-shadow: var(--panel-shadow); }
 .aw-shell .aw-state { border: 0; background: var(--theme-surface); box-shadow: var(--panel-shadow); }
-.aw-shell .aw-table th { background: var(--theme-surface-warm); }
+/* Tables: soft tints of the logo's orange, pink, purple, blue and teal. All opaque, so the pinned column hides what scrolls under it. */
+/* "fixed" runs one gradient across every header cell, including the pinned one. */
+.aw-shell .aw-table th, .aw-shell .aw-table th:last-child { background: linear-gradient(90deg, #ffe6c7, #ffd9e7 28%, #eadcff 52%, #d8e8ff 76%, #d2f4ea) fixed; color: var(--theme-text); border-bottom-color: #d9cdf0; }
+.aw-shell .aw-table tbody tr:not(.aw-skel-row):hover td { background: #f6f1ff; }
+.aw-shell .aw-table tbody tr:not(.aw-skel-row):hover td:first-child { box-shadow: inset 3px 0 #e0246c; }
+.aw-shell .aw-table .aw-pill { background: #ffefd8; border-color: #ffd59a; color: #874700; }
+.aw-shell .aw-table .aw-pill--live { background: #dcf6ee; border-color: #9fe2d0; color: #08664f; }
+.aw-shell .aw-skel-row i { background: linear-gradient(90deg, #ffdfbd, #fbd0e3, #e0d2fb, #cfe2ff, #c7efe3); }
 
 /* Dialogs and the audit drawer */
 body:has(.aw-shell) .lm-dialog { background: var(--theme-surface); border-color: #fff; border-radius: 28px; }
@@ -142,7 +149,12 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 .aw-shell .aw-side { top: 114px; height: calc(100dvh - 126px); margin: 12px 0 0 12px; padding: 10px; border: 1px solid #fff; border-radius: 28px; background: var(--theme-surface); box-shadow: var(--panel-shadow); }
 .aw-shell .aw-side-collapse { display: grid; place-items: center; width: 40px; height: 40px; margin: 0 0 10px auto; border: 0; border-radius: 50%; background: var(--theme-surface-soft); color: var(--theme-text); cursor: pointer; }
 .aw-shell .aw-side-collapse:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
-.aw-shell .aw-side-item:hover:not(.is-active), .aw-shell .aw-side-link:hover:not(.is-active) { background: var(--theme-surface-soft); }
+.aw-shell .aw-side-item:hover:not(.is-active), .aw-shell .aw-side-link:hover:not(.is-active) { background: linear-gradient(120deg, #ffe6c7, #ffd9e7 25%, #eadcff 45%, #d8e8ff 65%, #d2f4ea) 0 0 / 160% 100%; color: var(--theme-text); animation: aw-side-wash .35s ease-out; }
+@keyframes aw-side-wash { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .aw-shell .aw-side-item, .aw-shell .aw-side-link { transition: none; }
+  .aw-shell .aw-side-item:hover:not(.is-active), .aw-shell .aw-side-link:hover:not(.is-active) { animation: none; }
+}
 .aw-shell .aw-side-link { min-height: 38px; }
 
 @media (min-width: 901px) {

@@ -6,7 +6,7 @@
 html .agent-form .agent-input, html .agent-form .phone-country-select { width: 100%; min-width: 0; height: 44px; padding: 8px 12px; border: 1px solid var(--theme-border); border-radius: 12px; background: var(--theme-surface); color: var(--theme-text); font: inherit; font-size: 14px; }
 html .agent-form .agent-input:read-only { background: var(--theme-surface-soft); color: var(--theme-muted); }
 html .agent-form .agent-input:focus-visible, html .agent-form .phone-country-select:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 1px; }
-html .agent-form .agent-input[aria-invalid="true"] { border-color: #c0392b; }
+html .agent-form .agent-input[aria-invalid="true"], html .agent-form .location-select[aria-invalid="true"] { border-color: #c0392b; }
 html .agent-form textarea.agent-input { height: auto; min-height: 120px; line-height: 1.5; resize: vertical; }
 .agent-count { margin: 0; font-size: 12px; text-align: right; color: var(--theme-muted); }
 .agent-phone { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
@@ -147,10 +147,8 @@ html .agent-auth-card .admin-form .contact-input:focus-visible { background: #ff
   .agent-form.agent-form--stepped { gap: 8px; }
   .agent-form--stepped > .agent-field--dob { grid-column: span 8; }
   .agent-form--stepped > .agent-field--age { grid-column: span 4; }
+  .agent-form--stepped > .agent-field--country { grid-column: span 7; }
   .agent-form--stepped > .agent-field--pincode { grid-column: span 5; }
-  .agent-form--stepped > .agent-field--city { grid-column: span 7; }
-  .agent-form--stepped > .agent-field--state { grid-column: span 8; }
-  .agent-form--stepped > .agent-field--country { grid-column: span 4; }
   .agent-form--stepped .agent-field label { letter-spacing: 0; }
   .agent-form--stepped .agent-phone { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   html .agent-form.agent-form--stepped .agent-input, html .agent-form.agent-form--stepped .phone-country-select { height: 42px; }

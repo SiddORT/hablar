@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { getPincode, type Agent, type AgentInput } from '@workspace/api-client-react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { CountryPicker, phoneCountries } from '@/components/country-picker';
+import { LocationPicker } from '@/components/location-picker';
+import { listedName, useLocations } from '@/lib/locations';
 import './agent-form.css';
 import { Rainbow } from '@/components/rainbow-text';
 
@@ -9,6 +11,8 @@ import { Rainbow } from '@/components/rainbow-text';
 const MINIMUM_AGE = 18;
 const AGE_RULE = `Agents must be at least ${MINIMUM_AGE} years old.`;
 const ABOUT_LIMIT = 1000;
+const INDIA = 'India';
+const POSTAL_LIMIT = 20;
 
 type Lookup = 'idle' | 'loading' | 'found' | 'notfound' | 'unavailable';
 type Invalid = { field: string; message: string };
@@ -58,6 +62,7 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   const [values, setValues] = useState(() => ({
     name: agent?.name ?? '',
     dateOfBirth: agent?.dateOfBirth ?? '',
+    country: agent?.country || INDIA,
     pincode: agent?.pincode ?? '',
     city: agent?.city ?? '',
     state: agent?.state ?? '',
@@ -81,6 +86,10 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   const busy = useRef(false);
   const request = useRef<AbortController | null>(null);
   const form = useRef<HTMLFormElement>(null);
+  const places = useLocations(values.country);
+  const indian = values.country === INDIA;
+  const stateNames = Object.keys(places.states);
+  const cityNames = places.states[values.state] ?? [];
 
   useEffect(() => () => request.current?.abort(), []);
 
@@ -131,12 +140,11 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
     setInvalid(null);
   }
 
-  function changePincode(raw: string) {
-    const pincode = raw.replace(/\D/g, '').slice(0, 6);
-    if (pincode === values.pincode) return;
+  /** Sets an Indian pincode and fills the state and city it belongs to. */
+  function applyPincode(pincode: string) {
     request.current?.abort();
     setInvalid(null);
-    const stored = agent && agent.pincode === pincode ? agent : null;
+    const stored = agent && agent.country === INDIA && agent.pincode === pincode ? agent : null;
     setValues((current) => ({ ...current, pincode, city: stored?.city ?? '', state: stored?.state ?? '' }));
     if (stored) { setLookup('found'); return; }
     if (pincode.length < 6) { setLookup('idle'); return; }
@@ -156,6 +164,40 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
       });
   }
 
+  function changePincode(raw: string) {
+    if (!indian) return set('pincode', raw.slice(0, POSTAL_LIMIT));
+    const pincode = raw.replace(/\D/g, '').slice(0, 6);
+    if (pincode !== values.pincode) applyPincode(pincode);
+  }
+
+  function changeCountry(country: string) {
+    if (country === values.country) return;
+    request.current?.abort();
+    setLookup('idle');
+    set('country', country);
+    setValues((current) => ({ ...current, state: '', city: '' }));
+    // A postal code from another country's format is not a pincode.
+    if (country === INDIA) applyPincode(/^\d{1,6}$/.test(values.pincode) ? values.pincode : '');
+  }
+
+  function changeState(state: string) {
+    if (state === values.state) return;
+    set('state', state);
+    setValues((current) => ({ ...current, city: '' }));
+  }
+
+  // India Post's names are shown with the list's spelling where it has one, so its cities are offered.
+  useEffect(() => {
+    if (!indian || lookup !== 'found' || places.statesStatus !== 'ready') return;
+    setValues((current) => {
+      // A saved agent keeps exactly what was stored.
+      if (agent && current.state === agent.state && current.city === agent.city) return current;
+      const state = listedName(current.state, Object.keys(places.states));
+      const city = listedName(current.city, places.states[state] ?? []);
+      return state === current.state && city === current.city ? current : { ...current, state, city };
+    });
+  }, [indian, lookup, places.statesStatus]);
+
   const text = (value: string) => value.trim();
   const problem = (field: string, message: string): Invalid => ({ field, message });
 
@@ -174,10 +216,17 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   }
 
   function addressProblem() {
-    if (values.pincode.length !== 6 || lookup === 'notfound') return problem('pincode', 'Enter a valid six-digit Indian pincode.');
-    if (lookup === 'loading') return problem('pincode', 'Still checking the pincode. Please try again in a moment.');
-    if (!text(values.city)) return problem('city', 'Enter the city.');
-    if (!text(values.state)) return problem('state', 'Enter the state.');
+    if (indian) {
+      if (values.pincode.length !== 6 || lookup === 'notfound') return problem('pincode', 'Enter a valid six-digit Indian pincode.');
+      if (lookup === 'loading') return problem('pincode', 'Still checking the pincode. Please try again in a moment.');
+      if (!text(values.state)) return problem('state', 'Choose the state.');
+      if (!text(values.city)) return problem('city', 'Choose or type the city.');
+    } else {
+      if (places.statesStatus === 'loading') return problem('country', 'Still loading the list of states. Please try again in a moment.');
+      // Only what the list offers is required, so a country without states or cities is not blocked.
+      if (stateNames.length && !values.state) return problem('state', 'Choose the state.');
+      if (cityNames.length && !values.city) return problem('city', 'Choose or type the city.');
+    }
     if (!text(values.addressLine1)) return problem('addressLine1', 'Enter address line 1.');
     return null;
   }
@@ -198,7 +247,7 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
     ? problem('consent', 'Please tick the box to give your consent before submitting.') : null;
 
   const input = (): AgentInput => ({
-    name: text(values.name), dateOfBirth: values.dateOfBirth, pincode: values.pincode,
+    name: text(values.name), dateOfBirth: values.dateOfBirth, country: values.country, pincode: text(values.pincode),
     city: text(values.city), state: text(values.state),
     addressLine1: text(values.addressLine1), addressLine2: text(values.addressLine2),
     email: text(values.email), mobileCountry: values.mobileCountry, mobile: mobileNumber(),
@@ -253,11 +302,17 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   }
 
   const age = ageFrom(values.dateOfBirth);
-  const manual = lookup === 'unavailable';
+  const picker = (name: 'country' | 'state' | 'city') => ({
+    name, value: values[name], modal: inDialog, invalid: invalid?.field === name,
+    describedBy: invalid?.field === name ? 'agent-form-error' : undefined,
+    loading: (name === 'country' ? places.countriesStatus : places.statesStatus) === 'loading',
+    onOpen: places.retry,
+  });
+  const notFound = indian && lookup === 'notfound';
   const field = (name: keyof typeof values) => ({
     id: `agent-${name}`, name, className: 'agent-input', value: values[name],
     'data-testid': `input-agent-${name}`,
-    'aria-invalid': invalid?.field === name || (name === 'pincode' && lookup === 'notfound'),
+    'aria-invalid': invalid?.field === name || (name === 'pincode' && notFound),
     'aria-describedby': invalid?.field === name ? 'agent-form-error' : undefined,
   });
   const typed = (name: keyof typeof values) => ({ ...field(name), onChange: (e: { target: { value: string } }) => set(name, e.target.value) });
@@ -283,27 +338,37 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
 
   const addressFields = (
     <>
-      <div className="agent-field agent-field--pincode">
-        <label htmlFor="agent-pincode">Pincode</label>
-        <input {...field('pincode')} onChange={(e) => changePincode(e.target.value)} inputMode="numeric" autoComplete={inDialog ? 'off' : 'postal-code'} required />
+      <div className="agent-field agent-field--country">
+        <label htmlFor="agent-country">Country</label>
+        <LocationPicker {...picker('country')} label="Country" options={places.countries} onChange={changeCountry}
+          placeholder="Choose a country" emptyText="No countries found." />
       </div>
-      <div className="agent-field agent-field--city">
-        <label htmlFor="agent-city">City</label>
-        <input {...typed('city')} readOnly={!manual} maxLength={100} required />
+      <div className="agent-field agent-field--pincode">
+        <label htmlFor="agent-pincode">{indian ? 'Pincode' : <>Postal code <span>(optional)</span></>}</label>
+        <input {...field('pincode')} onChange={(e) => changePincode(e.target.value)} inputMode={indian ? 'numeric' : 'text'}
+          maxLength={indian ? undefined : POSTAL_LIMIT} autoComplete={inDialog ? 'off' : 'postal-code'} required={indian} />
       </div>
       <div className="agent-field agent-field--state">
         <label htmlFor="agent-state">State</label>
-        <input {...typed('state')} readOnly={!manual} maxLength={100} required />
+        {/* Typing a state is allowed only if the list itself could not be loaded. */}
+        <LocationPicker {...picker('state')} label="State" options={stateNames} onChange={changeState}
+          allowCustom={places.statesStatus === 'error'} disabled={indian && lookup === 'loading'}
+          placeholder={places.statesStatus === 'ready' && !stateNames.length ? 'No states listed' : 'Choose a state'}
+          emptyText={stateNames.length ? 'No states found.' : places.statesStatus === 'error' ? 'The list could not be loaded. Type the state.' : 'No states are listed for this country.'} />
       </div>
-      <div className="agent-field agent-field--country">
-        <label htmlFor="agent-country">Country</label>
-        <input id="agent-country" className="agent-input" value={lookup === 'found' || manual ? 'India' : ''} readOnly data-testid="input-agent-country" />
+      <div className="agent-field agent-field--city">
+        <label htmlFor="agent-city">City</label>
+        <LocationPicker {...picker('city')} label="City" options={cityNames} onChange={(city) => set('city', city)}
+          allowCustom disabled={(indian && lookup === 'loading') || (stateNames.length > 0 && !values.state)}
+          placeholder={stateNames.length && !values.state ? 'Choose a state first' : 'Choose a city'}
+          emptyText="Type the name of your city." />
       </div>
-      <p className={`agent-hint agent-field--wide${lookup === 'notfound' ? ' is-error' : ''}`} aria-live="polite" data-testid="text-agent-pincode">
-        {lookup === 'loading' ? 'Checking the pincode…'
-          : lookup === 'notfound' ? 'We could not find that pincode. Check the six digits and try again.'
-            : manual ? 'Pincode lookup is unavailable right now. Please type the city and state.'
-              : 'City, state and country are filled from the pincode.'}
+      <p className={`agent-hint agent-field--wide${notFound ? ' is-error' : ''}`} aria-live="polite" data-testid="text-agent-pincode">
+        {!indian ? 'Choose your state and city. You can type a city that is not listed.'
+          : lookup === 'loading' ? 'Checking the pincode…'
+            : notFound ? 'We could not find that pincode. Check the six digits and try again.'
+              : lookup === 'unavailable' ? 'Pincode lookup is unavailable right now. Please choose the state and city.'
+                : 'State and city are filled from the pincode.'}
       </p>
       <div className="agent-field agent-field--wide">
         <label htmlFor="agent-addressLine1">Address line 1</label>

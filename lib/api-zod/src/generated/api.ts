@@ -64,7 +64,11 @@ export const CreateAgentHeader = zod.object({
 
 export const createAgentBodyNameMax = 100;
 
-export const createAgentBodyPincodeRegExp = new RegExp('^[1-9][0-9]{5}$');
+export const createAgentBodyCountryDefault = `India`;
+export const createAgentBodyCountryMax = 100;
+
+export const createAgentBodyPincodeMax = 20;
+
 export const createAgentBodyCityMax = 100;
 
 export const createAgentBodyStateMax = 100;
@@ -86,9 +90,10 @@ export const createAgentBodyAboutMax = 1000;
 export const CreateAgentBody = zod.object({
   "name": zod.string().min(1).max(createAgentBodyNameMax),
   "dateOfBirth": zod.coerce.date(),
-  "pincode": zod.string().regex(createAgentBodyPincodeRegExp),
-  "city": zod.string().max(createAgentBodyCityMax).optional().describe('Used only when the pincode lookup is unavailable'),
-  "state": zod.string().max(createAgentBodyStateMax).optional().describe('Used only when the pincode lookup is unavailable'),
+  "country": zod.string().min(1).max(createAgentBodyCountryMax).default(createAgentBodyCountryDefault),
+  "pincode": zod.string().max(createAgentBodyPincodeMax).describe('In India, a six-digit pincode is required. Elsewhere, an optional postal code; send an empty string if there is none.'),
+  "city": zod.string().max(createAgentBodyCityMax).optional().describe('In India, a blank value is filled from the pincode.'),
+  "state": zod.string().max(createAgentBodyStateMax).optional().describe('In India, a blank value is filled from the pincode.'),
   "addressLine1": zod.string().min(1).max(createAgentBodyAddressLine1Max),
   "addressLine2": zod.string().max(createAgentBodyAddressLine2Max).default(createAgentBodyAddressLine2Default),
   "email": zod.string().email().max(createAgentBodyEmailMax),
@@ -131,7 +136,11 @@ export const UpdateAgentHeader = zod.object({
 
 export const updateAgentBodyNameMax = 100;
 
-export const updateAgentBodyPincodeRegExp = new RegExp('^[1-9][0-9]{5}$');
+export const updateAgentBodyCountryDefault = `India`;
+export const updateAgentBodyCountryMax = 100;
+
+export const updateAgentBodyPincodeMax = 20;
+
 export const updateAgentBodyCityMax = 100;
 
 export const updateAgentBodyStateMax = 100;
@@ -153,9 +162,10 @@ export const updateAgentBodyAboutMax = 1000;
 export const UpdateAgentBody = zod.object({
   "name": zod.string().min(1).max(updateAgentBodyNameMax),
   "dateOfBirth": zod.coerce.date(),
-  "pincode": zod.string().regex(updateAgentBodyPincodeRegExp),
-  "city": zod.string().max(updateAgentBodyCityMax).optional().describe('Used only when the pincode lookup is unavailable'),
-  "state": zod.string().max(updateAgentBodyStateMax).optional().describe('Used only when the pincode lookup is unavailable'),
+  "country": zod.string().min(1).max(updateAgentBodyCountryMax).default(updateAgentBodyCountryDefault),
+  "pincode": zod.string().max(updateAgentBodyPincodeMax).describe('In India, a six-digit pincode is required. Elsewhere, an optional postal code; send an empty string if there is none.'),
+  "city": zod.string().max(updateAgentBodyCityMax).optional().describe('In India, a blank value is filled from the pincode.'),
+  "state": zod.string().max(updateAgentBodyStateMax).optional().describe('In India, a blank value is filled from the pincode.'),
   "addressLine1": zod.string().min(1).max(updateAgentBodyAddressLine1Max),
   "addressLine2": zod.string().max(updateAgentBodyAddressLine2Max).default(updateAgentBodyAddressLine2Default),
   "email": zod.string().email().max(updateAgentBodyEmailMax),
@@ -340,7 +350,11 @@ export const AgentLogoutResponse = zod.void()
  */
 export const registerAgentBodyNameMax = 100;
 
-export const registerAgentBodyPincodeRegExp = new RegExp('^[1-9][0-9]{5}$');
+export const registerAgentBodyCountryDefault = `India`;
+export const registerAgentBodyCountryMax = 100;
+
+export const registerAgentBodyPincodeMax = 20;
+
 export const registerAgentBodyCityMax = 100;
 
 export const registerAgentBodyStateMax = 100;
@@ -362,9 +376,10 @@ export const registerAgentBodyAboutMax = 1000;
 export const RegisterAgentBody = zod.object({
   "name": zod.string().min(1).max(registerAgentBodyNameMax),
   "dateOfBirth": zod.coerce.date(),
-  "pincode": zod.string().regex(registerAgentBodyPincodeRegExp),
-  "city": zod.string().max(registerAgentBodyCityMax).optional().describe('Used only when the pincode lookup is unavailable'),
-  "state": zod.string().max(registerAgentBodyStateMax).optional().describe('Used only when the pincode lookup is unavailable'),
+  "country": zod.string().min(1).max(registerAgentBodyCountryMax).default(registerAgentBodyCountryDefault),
+  "pincode": zod.string().max(registerAgentBodyPincodeMax).describe('In India, a six-digit pincode is required. Elsewhere, an optional postal code; send an empty string if there is none.'),
+  "city": zod.string().max(registerAgentBodyCityMax).optional().describe('In India, a blank value is filled from the pincode.'),
+  "state": zod.string().max(registerAgentBodyStateMax).optional().describe('In India, a blank value is filled from the pincode.'),
   "addressLine1": zod.string().min(1).max(registerAgentBodyAddressLine1Max),
   "addressLine2": zod.string().max(registerAgentBodyAddressLine2Max).default(registerAgentBodyAddressLine2Default),
   "email": zod.string().email().max(registerAgentBodyEmailMax),

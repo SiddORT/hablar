@@ -26,3 +26,9 @@
 .country-option { min-height: 44px; padding: 10px 12px; border-radius: var(--popup-option-radius); cursor: pointer; }
 .country-option[data-selected="true"] { background: var(--popup-highlight); color: var(--popup-highlight-text); }
 .country-option-name { flex: 1; }
+
+/* Country, state and city dropdowns. */
+.location-select .is-placeholder { color: var(--theme-muted); }
+.location-select:disabled { opacity: .6; cursor: not-allowed; }
+.location-more { margin: 0; padding: 8px 12px; font-size: 12px; color: var(--theme-muted); }
+.country-option .country-option-name { min-width: 0; overflow-wrap: anywhere; }

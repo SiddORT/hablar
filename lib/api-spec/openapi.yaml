@@ -1197,9 +1197,10 @@ components:
       properties:
         name: {type: string, minLength: 1, maxLength: 100}
         dateOfBirth: {type: string, format: date}
-        pincode: {type: string, pattern: "^[1-9][0-9]{5}$"}
-        city: {type: string, maxLength: 100, description: Used only when the pincode lookup is unavailable}
-        state: {type: string, maxLength: 100, description: Used only when the pincode lookup is unavailable}
+        country: {type: string, minLength: 1, maxLength: 100, default: India}
+        pincode: {type: string, maxLength: 20, description: "In India, a six-digit pincode is required. Elsewhere, an optional postal code; send an empty string if there is none."}
+        city: {type: string, maxLength: 100, description: "In India, a blank value is filled from the pincode."}
+        state: {type: string, maxLength: 100, description: "In India, a blank value is filled from the pincode."}
         addressLine1: {type: string, minLength: 1, maxLength: 200}
         addressLine2: {type: string, maxLength: 200, default: ""}
         email: {type: string, format: email, maxLength: 254}
@@ -1213,9 +1214,10 @@ components:
       properties:
         name: {type: string, minLength: 1, maxLength: 100}
         dateOfBirth: {type: string, format: date}
-        pincode: {type: string, pattern: "^[1-9][0-9]{5}$"}
-        city: {type: string, maxLength: 100, description: Used only when the pincode lookup is unavailable}
-        state: {type: string, maxLength: 100, description: Used only when the pincode lookup is unavailable}
+        country: {type: string, minLength: 1, maxLength: 100, default: India}
+        pincode: {type: string, maxLength: 20, description: "In India, a six-digit pincode is required. Elsewhere, an optional postal code; send an empty string if there is none."}
+        city: {type: string, maxLength: 100, description: "In India, a blank value is filled from the pincode."}
+        state: {type: string, maxLength: 100, description: "In India, a blank value is filled from the pincode."}
         addressLine1: {type: string, minLength: 1, maxLength: 200}
         addressLine2: {type: string, maxLength: 200, default: ""}
         email: {type: string, format: email, maxLength: 254}

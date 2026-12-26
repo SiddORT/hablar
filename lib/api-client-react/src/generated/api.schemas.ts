@@ -93,15 +93,23 @@ export interface AgentInput {
      */
   name: string;
   dateOfBirth: string;
-  /** @pattern ^[1-9][0-9]{5}$ */
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  country?: string;
+  /**
+     * In India, a six-digit pincode is required. Elsewhere, an optional postal code; send an empty string if there is none.
+     * @maxLength 20
+     */
   pincode: string;
   /**
-     * Used only when the pincode lookup is unavailable
+     * In India, a blank value is filled from the pincode.
      * @maxLength 100
      */
   city?: string;
   /**
-     * Used only when the pincode lookup is unavailable
+     * In India, a blank value is filled from the pincode.
      * @maxLength 100
      */
   state?: string;
@@ -135,15 +143,23 @@ export interface AgentRegistrationInput {
      */
   name: string;
   dateOfBirth: string;
-  /** @pattern ^[1-9][0-9]{5}$ */
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  country?: string;
+  /**
+     * In India, a six-digit pincode is required. Elsewhere, an optional postal code; send an empty string if there is none.
+     * @maxLength 20
+     */
   pincode: string;
   /**
-     * Used only when the pincode lookup is unavailable
+     * In India, a blank value is filled from the pincode.
      * @maxLength 100
      */
   city?: string;
   /**
-     * Used only when the pincode lookup is unavailable
+     * In India, a blank value is filled from the pincode.
      * @maxLength 100
      */
   state?: string;

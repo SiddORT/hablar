@@ -55,6 +55,17 @@ class AgentValidationTests(unittest.TestCase):
             with self.assertRaises(ValidationError, msg=change):
                 agents.AgentInput(**details(**change))
 
+    def test_pincode_rules_apply_to_india_only(self):
+        # Older clients send no country.
+        self.assertEqual(agents.AgentInput(**details()).country, "India")
+        for change in ({"country": "india", "pincode": ""}, {"country": "India", "pincode": "SW1A 1AA"},
+                       {"country": " "}, {"country": "United Kingdom", "pincode": "1" * 21}):
+            with self.assertRaises(ValidationError, msg=change):
+                agents.AgentInput(**details(**change))
+        for pincode in ("", "SW1A 1AA", "100-0001", "012345"):
+            value = agents.AgentInput(**details(country="United Kingdom", pincode=pincode))
+            self.assertEqual(value.pincode, pincode)
+
     def test_consent_belongs_to_public_registration_only(self):
         self.assertFalse(agents.AgentRegistrationInput(**details()).consent)
         for value in ("true", 1, None):
@@ -221,7 +232,7 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.consent_records(), [registered, by_admin])
 
     async def test_sources_duplicates_edit_status_search_and_pages(self):
-        await self.register(city="Ignored", state="Ignored")
+        await self.register()
         second = await agents.create_agent(self.request, self.input(
             name="Ravi", email="ravi@example.com", mobile="+919876543211"))
         # Only the self-registration queues a notice; admin-added agents do not.
@@ -329,6 +340,30 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
             await self.register(city="Typed City", state="Typed State")
         item = (await self.listing())["items"][0]
         self.assertEqual((item["city"], item["state"], item["country"]), ("Typed City", "Typed State", "India"))
+
+    async def test_chosen_indian_state_and_typed_city_are_kept(self):
+        await self.register(city="Typed Locality", state="Karnataka")
+        item = (await self.listing())["items"][0]
+        self.assertEqual((item["city"], item["state"], item["country"], item["pincode"]),
+                         ("Typed Locality", "Karnataka", "India", "560001"))
+
+    async def test_address_outside_india_and_editing(self):
+        never = AsyncMock(side_effect=AssertionError("No pincode lookup outside India."))
+        with patch.object(agents, "lookup_pincode", never):
+            await self.register(country="United Kingdom", pincode="SW1A 1AA", state="England", city="Typed Village")
+            item = (await self.listing(search="typed village"))["items"][0]
+            self.assertEqual([item[field] for field in ("country", "state", "city", "pincode")],
+                             ["United Kingdom", "England", "Typed Village", "SW1A 1AA"])
+            # A country with no states or cities, and no postal code.
+            edited = await agents.update_agent(uuid.UUID(item["id"]), self.request, self.input(
+                country="Vatican City State (Holy See)", pincode="", state="", city=""))
+            self.assertEqual([edited[field] for field in ("country", "state", "city", "pincode")],
+                             ["Vatican City State (Holy See)", "", "", ""])
+            listed = (await self.listing())["items"][0]
+            self.assertEqual((listed["city"], listed["pincode"]), ("", ""))
+        # Moving an existing agent to India applies the pincode rules again.
+        moved = await agents.update_agent(uuid.UUID(item["id"]), self.request, self.input())
+        self.assertEqual((moved["country"], moved["state"], moved["city"]), ("India", "Karnataka", "Bengaluru"))
 
     async def test_unauthorized(self):
         with patch.object(agents, "locked_session", AsyncMock(return_value=(None, None))):

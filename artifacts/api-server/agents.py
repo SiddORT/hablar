@@ -13,7 +13,7 @@ from uuid import UUID
 
 import asyncpg
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_validator, model_validator
 from slowapi import Limiter
 
 from admin_auth import actor_names, client_details, locked_session, require_intent, unauthorized
@@ -49,8 +49,10 @@ class AgentInput(BaseModel):
 
     name: str = Field(min_length=1, max_length=100)
     dateOfBirth: date
-    pincode: str = Field(max_length=6)
-    # Replaced by the pincode lookup; only kept as typed when the lookup is unavailable.
+    country: str = Field(default="India", min_length=1, max_length=100)
+    # A six-digit pincode in India; an optional postal code anywhere else.
+    pincode: str = Field(default="", max_length=20)
+    # In India, a blank city or state is filled from the pincode.
     city: str = Field(default="", max_length=100)
     state: str = Field(default="", max_length=100)
     addressLine1: str = Field(min_length=1, max_length=200)
@@ -61,7 +63,7 @@ class AgentInput(BaseModel):
     # Public registration also requires it; the superadmin may leave it blank.
     about: str = Field(default="", max_length=1000)
 
-    @field_validator("name", "pincode", "city", "state", "addressLine1", "addressLine2",
+    @field_validator("name", "country", "pincode", "city", "state", "addressLine1", "addressLine2",
                      "about", mode="before")
     @classmethod
     def trimmed(cls, value):
@@ -79,12 +81,17 @@ class AgentInput(BaseModel):
             raise ValueError("Enter a real date of birth.")
         return value
 
-    @field_validator("pincode")
+    @field_validator("country")
     @classmethod
-    def indian_pincode(cls, value):
-        if not PINCODE_PATTERN.fullmatch(value):
+    def one_spelling_of_india(cls, value):
+        # Any capitalisation gets the pincode rules.
+        return "India" if value.casefold() == "india" else value
+
+    @model_validator(mode="after")
+    def indian_pincode(self):
+        if self.country == "India" and not PINCODE_PATTERN.fullmatch(self.pincode):
             raise ValueError("Enter a six-digit Indian pincode.")
-        return value
+        return self
 
     @field_validator("mobile")
     @classmethod
@@ -110,21 +117,23 @@ def age_on(born: date, today: date) -> int:
 
 
 async def resolved(payload: AgentInput) -> dict:
-    """The fields to store, with city, state and country taken from the pincode."""
+    """The fields to store. An Indian pincode is checked and fills a blank city or state."""
     # Birthdays are counted by the date in India, whatever the server's time zone.
     if age_on(payload.dateOfBirth, datetime.now(INDIA).date()) < MINIMUM_AGE:
         raise HTTPException(422, UNDER_AGE)
     data = payload.model_dump(mode="json", exclude={"consent"})
+    if payload.country != "India":
+        return data
     try:
         place = await lookup_pincode(payload.pincode)
     except LookupUnavailable:
         if not payload.city or not payload.state:
             raise HTTPException(422, "Pincode lookup is unavailable. Enter your city and state.") from None
-        place = {"country": "India"}
-    else:
-        if place is None:
-            raise HTTPException(422, UNKNOWN_PINCODE)
-    return {**data, **place}
+        return data
+    if place is None:
+        raise HTTPException(422, UNKNOWN_PINCODE)
+    # What the applicant chose or typed wins over the lookup.
+    return {**data, "city": payload.city or place["city"], "state": payload.state or place["state"]}
 
 
 def agent(row, names, invited={}):

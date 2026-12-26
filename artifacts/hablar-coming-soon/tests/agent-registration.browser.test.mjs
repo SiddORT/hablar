@@ -31,6 +31,37 @@ async function tabToTestId(page, testId) {
   assert.fail(`Could not reach ${testId} with Tab`);
 }
 
+/** What a field holds: typed fields have a value, the dropdowns show theirs. */
+async function shown(page, field) {
+  const control = page.getByTestId(`input-agent-${field}`);
+  return ['country', 'state', 'city'].includes(field) ? (await control.innerText()).trim() : control.inputValue();
+}
+
+const waitForCity = (page, city) => page.waitForFunction((expected) =>
+  document.querySelector('[data-testid="input-agent-city"]')?.textContent === expected, city);
+
+/** Opens a dropdown, searches and picks the first match with the keyboard. */
+async function pick(page, field, search) {
+  await page.getByTestId(`input-agent-${field}`).press('Enter');
+  const box = page.getByTestId(`input-agent-${field}-search`);
+  await box.fill(search);
+  await page.locator('[cmdk-item][data-selected="true"]', { hasText: search }).waitFor();
+  await box.press('Enter');
+  await box.waitFor({ state: 'hidden' });
+}
+
+async function fillAboutYou(page) {
+  const values = {
+    name: 'Alex Morgan', dateOfBirth: '1990-04-15', email: 'alex.morgan@example.com',
+    mobile: '9876543210', about: 'I want to help people feel heard.',
+  };
+  for (const [field, value] of Object.entries(values)) await page.getByTestId(`input-agent-${field}`).fill(value);
+  await page.getByTestId('button-agent-next').click();
+  await page.getByTestId('text-agent-step').getByText('Step 2 of 2').waitFor();
+}
+
+const json = (body, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
 before(async () => {
   const port = await findFreePort();
   appUrl = `http://127.0.0.1:${port}`;
@@ -80,7 +111,7 @@ test('public agent registration retains entries when moving back and forward', a
   await step.getByText('Step 2 of 2').waitFor();
 
   await page.getByTestId('input-agent-pincode').fill('123456');
-  await page.waitForFunction(() => document.querySelector('[data-testid="input-agent-city"]')?.value === 'Bengaluru');
+  await waitForCity(page, 'Bengaluru');
 
   const secondStepValues = {
     pincode: '123456',
@@ -95,13 +126,13 @@ test('public agent registration retains entries when moving back and forward', a
   await page.getByTestId('button-agent-back').click();
   await step.getByText('Step 1 of 2').waitFor();
   for (const [field, value] of Object.entries(firstStepValues)) {
-    assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain after going back`);
+    assert.equal(await shown(page, field), value, `${field} should remain after going back`);
   }
 
   await page.getByTestId('button-agent-next').click();
   await step.getByText('Step 2 of 2').waitFor();
   for (const [field, value] of Object.entries(secondStepValues)) {
-    assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain after going forward`);
+    assert.equal(await shown(page, field), value, `${field} should remain after going forward`);
   }
 });
 
@@ -142,9 +173,7 @@ test('repeated Enter while agent registration is pending sends one request', asy
   await page.getByTestId('button-agent-next').click();
 
   await page.getByTestId('input-agent-pincode').fill('110001');
-  await page.waitForFunction(() =>
-    document.querySelector('[data-testid="input-agent-city"]')?.value === 'New Delhi',
-  );
+  await waitForCity(page, 'New Delhi');
   await page.getByTestId('input-agent-addressLine1').fill('1 Example Street');
   await page.getByTestId('input-agent-consent').check();
 
@@ -198,9 +227,7 @@ test('duplicate agent registration shows the API error and preserves applicant d
   }
   await page.getByTestId('button-agent-next').click();
   await page.getByTestId('input-agent-pincode').fill('110001');
-  await page.waitForFunction(() =>
-    document.querySelector('[data-testid="input-agent-city"]')?.value === 'New Delhi',
-  );
+  await waitForCity(page, 'New Delhi');
   const secondStepValues = {
     pincode: '110001',
     city: 'New Delhi',
@@ -224,20 +251,20 @@ test('duplicate agent registration shows the API error and preserves applicant d
   assert.equal(await page.getByTestId('text-agent-confirmation').count(), 0);
   assert.equal(await page.getByRole('heading', { name: 'Register as an agent' }).count(), 1);
   for (const [field, value] of Object.entries(secondStepValues)) {
-    assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain after the duplicate response`);
+    assert.equal(await shown(page, field), value, `${field} should remain after the duplicate response`);
   }
 
   await page.getByTestId('button-agent-back').click();
   await page.getByTestId('text-agent-step').getByText('Step 1 of 2').waitFor();
   for (const [field, value] of Object.entries(firstStepValues)) {
-    assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain reviewable after the duplicate response`);
+    assert.equal(await shown(page, field), value, `${field} should remain reviewable after the duplicate response`);
   }
   assert.equal(await page.getByTestId('text-agent-form-error').innerText(), duplicateMessage);
 
   await page.getByTestId('button-agent-next').click();
   await page.getByTestId('text-agent-step').getByText('Step 2 of 2').waitFor();
   for (const [field, value] of Object.entries(secondStepValues)) {
-    assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain after returning to the address step`);
+    assert.equal(await shown(page, field), value, `${field} should remain after returning to the address step`);
   }
   assert.equal(await page.getByTestId('input-agent-consent').isChecked(), true);
 });
@@ -291,9 +318,7 @@ test('failed registration can be deliberately retried without losing details or 
   }
   await page.getByTestId('button-agent-next').click();
   await page.getByTestId('input-agent-pincode').fill('110001');
-  await page.waitForFunction(() =>
-    document.querySelector('[data-testid="input-agent-city"]')?.value === 'New Delhi',
-  );
+  await waitForCity(page, 'New Delhi');
   const secondStepValues = {
     pincode: '110001',
     city: 'New Delhi',
@@ -319,7 +344,7 @@ test('failed registration can be deliberately retried without losing details or 
   });
   assert.match(await page.getByTestId('text-agent-form-error').innerText(), /could not be saved/i);
   for (const [field, value] of Object.entries(secondStepValues)) {
-    assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain after failure`);
+    assert.equal(await shown(page, field), value, `${field} should remain after failure`);
   }
   assert.equal(await page.getByTestId('input-agent-consent').isChecked(), true, 'consent should remain checked after failure');
   assert.equal(registrationRequests.length, 1, 'failure must not trigger an automatic retry');
@@ -327,12 +352,12 @@ test('failed registration can be deliberately retried without losing details or 
   await page.getByTestId('button-agent-back').click();
   await page.getByTestId('text-agent-step').getByText('Step 1 of 2').waitFor();
   for (const [field, value] of Object.entries(firstStepValues)) {
-    assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain after failure`);
+    assert.equal(await shown(page, field), value, `${field} should remain after failure`);
   }
   await page.getByTestId('button-agent-next').click();
   await page.getByTestId('text-agent-step').getByText('Step 2 of 2').waitFor();
   for (const [field, value] of Object.entries(secondStepValues)) {
-    assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain after revisiting the address`);
+    assert.equal(await shown(page, field), value, `${field} should remain after revisiting the address`);
   }
   assert.equal(await page.getByTestId('input-agent-consent').isChecked(), true, 'consent should remain checked after revisiting the address');
 
@@ -396,7 +421,7 @@ test('keyboard users can complete public agent registration and recover from val
   assert.equal((await step.innerText()).trim(), 'Step 2 of 2 · Address');
 
   await page.getByTestId('input-agent-pincode').fill('123456');
-  await page.waitForFunction(() => document.querySelector('[data-testid="input-agent-city"]')?.value === 'Bengaluru');
+  await waitForCity(page, 'Bengaluru');
   await page.getByTestId('input-agent-addressLine1').fill('42 Listener Lane');
   await page.getByTestId('input-agent-addressLine2').fill('Apartment 7');
 
@@ -515,9 +540,7 @@ test('registration card fits desktop, laptop, tablet, and phone layouts in every
       await assertCardLayout('step 2');
 
       await page.getByTestId('input-agent-pincode').fill('110001');
-      await page.waitForFunction(() =>
-        document.querySelector('[data-testid="input-agent-city"]')?.value === 'New Delhi',
-      );
+      await waitForCity(page, 'New Delhi');
       await page.getByTestId('input-agent-addressLine1').fill('1 Example Street');
       await page.getByTestId('input-agent-consent').check();
       await page.getByTestId('button-register-agent').click();
@@ -530,4 +553,179 @@ test('registration card fits desktop, laptop, tablet, and phone layouts in every
       assert.equal(registrationAttempt, 2, 'the confirmation follows a retry after the error');
     });
   }
+});
+
+/** Opens the address step with the API mocked, recording lookups and registrations. */
+async function openAddressStep(t, { place, viewport } = {}) {
+  const page = await browser.newPage({ viewport });
+  t.after(() => page.close());
+  const lookups = [];
+  const submitted = [];
+  await page.route('**/api/pincodes/*', (route) => {
+    lookups.push(route.request().url().split('/').at(-1));
+    return route.fulfill(json(place ?? { city: 'Bengaluru', state: 'Karnataka', country: 'India' }));
+  });
+  await page.route('**/api/agents/register', (route) => {
+    submitted.push(route.request().postDataJSON());
+    return route.fulfill(json({ message: 'Received.' }, 201));
+  });
+  await page.goto(`${appUrl}/portals/agent-registration`, { waitUntil: 'networkidle' });
+  await fillAboutYou(page);
+  return { page, lookups, submitted };
+}
+
+async function submitAddress(page) {
+  await page.getByTestId('input-agent-addressLine1').fill('1 Example Street');
+  await page.getByTestId('input-agent-consent').check();
+  await page.getByTestId('button-register-agent').click();
+}
+
+test('an Indian pincode selects state and city, even with India Post names not in the list', async (t) => {
+  const { page, lookups, submitted } = await openAddressStep(t, {
+    place: { city: 'Bangalore North', state: 'Pondicherry', country: 'India' },
+  });
+  assert.equal(await shown(page, 'country'), 'India');
+  // Reopening a long list and pressing Enter keeps the current choice.
+  await page.getByTestId('input-agent-country').press('Enter');
+  await page.locator('[cmdk-item][data-selected="true"]', { hasText: 'India' }).waitFor();
+  await page.keyboard.press('Enter');
+  await page.locator('.country-popover').waitFor({ state: 'hidden' });
+  assert.equal(await shown(page, 'country'), 'India');
+  await page.getByTestId('input-agent-pincode').fill('605001');
+  await waitForCity(page, 'Bangalore North');
+  // The state takes the list's spelling, so its cities are offered.
+  await page.waitForFunction(() => document.querySelector('[data-testid="input-agent-state"]')?.textContent === 'Puducherry');
+  await submitAddress(page);
+  await page.getByTestId('text-agent-confirmation').waitFor();
+  assert.deepEqual(lookups, ['605001']);
+  const [body] = submitted;
+  assert.deepEqual([body.country, body.pincode, body.state, body.city], ['India', '605001', 'Puducherry', 'Bangalore North']);
+});
+
+test('an address outside India uses the dropdowns, a typed city and no lookup', async (t) => {
+  const { page, lookups, submitted } = await openAddressStep(t);
+  await page.getByTestId('input-agent-pincode').fill('560001');
+  await waitForCity(page, 'Bengaluru');
+
+  await pick(page, 'country', 'United Kingdom');
+  assert.equal(await shown(page, 'state'), 'Choose a state');
+  assert.equal(await shown(page, 'city'), 'Choose a state first');
+  assert.equal(await page.getByTestId('input-agent-city').isDisabled(), true);
+  assert.equal(await page.locator('label[for="agent-pincode"]').innerText().then((text) => /postal code/i.test(text)), true);
+  await page.getByTestId('input-agent-pincode').fill('SW1A 1AA');
+
+  await page.getByTestId('input-agent-addressLine1').fill('1 Example Street');
+  await page.getByTestId('input-agent-consent').check();
+  await page.getByTestId('button-register-agent').click();
+  assert.equal(await page.getByTestId('text-agent-form-error').innerText(), 'Choose the state.');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'input-agent-state');
+
+  await pick(page, 'state', 'England');
+  await pick(page, 'city', 'Little Nowhere');
+  assert.equal(await shown(page, 'city'), 'Little Nowhere');
+  // A new state clears the city.
+  await pick(page, 'state', 'Scotland');
+  assert.equal(await shown(page, 'city'), 'Choose a city');
+  await pick(page, 'city', 'Little Nowhere');
+
+  // Both steps keep the values.
+  await page.getByTestId('button-agent-back').click();
+  await page.getByTestId('button-agent-next').click();
+  await page.getByTestId('text-agent-step').getByText('Step 2 of 2').waitFor();
+  assert.deepEqual(await Promise.all(['country', 'state', 'city', 'pincode'].map((field) => shown(page, field))),
+    ['United Kingdom', 'Scotland', 'Little Nowhere', 'SW1A 1AA']);
+
+  await page.getByTestId('button-register-agent').click();
+  await page.getByTestId('text-agent-confirmation').waitFor();
+  assert.deepEqual(lookups, ['560001']);
+  const [body] = submitted;
+  assert.deepEqual([body.country, body.state, body.city, body.pincode], ['United Kingdom', 'Scotland', 'Little Nowhere', 'SW1A 1AA']);
+});
+
+test('a country without states or cities and no postal code can be submitted on a phone', async (t) => {
+  const { page, lookups, submitted } = await openAddressStep(t, { viewport: { width: 320, height: 640 } });
+  await pick(page, 'country', 'Vatican');
+  await page.waitForFunction(() => document.querySelector('[data-testid="input-agent-state"]')?.textContent === 'No states listed');
+  await page.getByTestId('input-agent-country').click();
+  const box = await page.locator('.country-popover').boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 320, 'the list stays on screen');
+  await page.keyboard.press('Escape');
+  await page.locator('.country-popover').waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'input-agent-country');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 321), 'no sideways scrolling');
+  await submitAddress(page);
+  await page.getByTestId('text-agent-confirmation').waitFor();
+  assert.deepEqual(lookups, []);
+  const [body] = submitted;
+  assert.deepEqual([body.state, body.city, body.pincode], ['', '', '']);
+});
+
+test('the admin edits existing agents with their saved location intact', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  const expiry = new Date(Date.now() + 3_600_000).toISOString();
+  const base = {
+    dateOfBirth: '1990-04-15', addressLine1: '1 Main Road', addressLine2: '', mobileCountry: 'in',
+    about: '', source: 'admin', status: 'Active', createdAt: expiry, createdBy: 'Admin', updatedBy: null,
+    updatedAt: null, lastInvitedAt: null,
+  };
+  // A district spelling that the list does not have.
+  const indian = { ...base, id: 'a1', name: 'Asha', email: 'asha@example.com', mobile: '+919876543210',
+    country: 'India', state: 'Karnataka', city: 'Bangalore', pincode: '560001' };
+  const abroad = { ...base, id: 'a2', name: 'Bea', email: 'bea@example.com', mobile: '+919876543211',
+    country: 'United Kingdom', state: 'England', city: 'Little Nowhere', pincode: '' };
+  const saved = [];
+  const lookups = [];
+  await page.route('**/api/**', (route) => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    if (pathname === '/api/auth/session') {
+      return route.fulfill(json({ authenticated: true, role: 'superadmin', idleExpiresAt: expiry, absoluteExpiresAt: expiry }));
+    }
+    if (pathname.startsWith('/api/pincodes/')) {
+      lookups.push(pathname);
+      return route.fulfill(json({ city: 'Mysuru', state: 'Karnataka', country: 'India' }));
+    }
+    if (pathname === '/api/auth/agents') {
+      return route.fulfill(json({ items: [indian, abroad], total: 2, page: 1, pageSize: 10, totalPages: 1 }));
+    }
+    if (request.method() === 'PUT') {
+      saved.push(request.postDataJSON());
+      return route.fulfill(json(pathname.endsWith('a1') ? indian : abroad));
+    }
+    return route.fulfill(json({}, 404));
+  });
+  await page.goto(`${appUrl}/admin/agents`, { waitUntil: 'networkidle' });
+  const location = () => Promise.all(['country', 'state', 'city', 'pincode'].map((field) => shown(page, field)));
+  const save = async () => {
+    await page.getByTestId('button-save-agent').click();
+    await page.getByTestId('dialog-agent').waitFor({ state: 'hidden' });
+  };
+
+  for (const agent of [indian, abroad]) {
+    await page.getByTestId(`button-edit-agent-${agent.id}`).click();
+    await page.getByTestId('input-agent-state').waitFor();
+    await page.waitForLoadState('networkidle');
+    assert.deepEqual(await location(), [agent.country, agent.state, agent.city, agent.pincode]);
+    await save();
+    const body = saved.at(-1);
+    assert.deepEqual([body.country, body.state, body.city, body.pincode], [agent.country, agent.state, agent.city, agent.pincode]);
+  }
+  assert.deepEqual(lookups, []);
+
+  await page.getByTestId('button-edit-agent-a2').click();
+  // The list opens above the dialog, scrolls, and Escape closes only the list.
+  await page.getByTestId('input-agent-country').click();
+  const list = page.locator('.country-options');
+  await list.hover();
+  await page.mouse.wheel(0, 400);
+  await page.waitForFunction(() => document.querySelector('.country-options').scrollTop > 0);
+  await page.keyboard.press('Escape');
+  await list.waitFor({ state: 'hidden' });
+  assert.equal(await page.getByTestId('dialog-agent').isVisible(), true);
+  await pick(page, 'country', 'India');
+  await page.getByTestId('input-agent-pincode').fill('570001');
+  await waitForCity(page, 'Mysuru');
+  await save();
+  assert.deepEqual([saved.at(-1).country, saved.at(-1).state, saved.at(-1).city], ['India', 'Karnataka', 'Mysuru']);
 });

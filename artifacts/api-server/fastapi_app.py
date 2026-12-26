@@ -57,7 +57,7 @@ from email_delivery import (
 
 
 CONSENT_VERSION = "waitlist-launch-email-v2"
-PRIVACY_NOTICE_VERSION = "draft-v2-2026-12-26"
+PRIVACY_NOTICE_VERSION = "draft-v3-2026-12-26"
 TERMS_VERSION = "draft-2026-10-27"
 ENCRYPTION_KEY_VERSION = 1
 PHONE_PATTERN = re.compile(r"^\+[1-9][0-9]{7,14}$")

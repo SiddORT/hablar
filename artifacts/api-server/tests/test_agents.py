@@ -3,6 +3,7 @@ import json
 import os
 import unittest
 import uuid
+from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -38,6 +39,24 @@ class AgentValidationTests(unittest.TestCase):
                        {"addressLine1": ""}, {"status": "Active"}, {"source": "admin"}):
             with self.assertRaises(ValidationError, msg=change):
                 agents.AgentInput(**details(**change))
+
+
+class MinimumAgeTests(unittest.IsolatedAsyncioTestCase):
+    def test_age_changes_on_the_birthday(self):
+        born = date(2008, 12, 26)
+        self.assertEqual(agents.age_on(born, date(2026, 12, 25)), 17)
+        self.assertEqual(agents.age_on(born, date(2026, 12, 26)), 18)
+        leap = date(2008, 2, 29)
+        self.assertEqual(agents.age_on(leap, date(2026, 2, 28)), 17)
+        self.assertEqual(agents.age_on(leap, date(2026, 3, 1)), 18)
+
+    async def test_under_age_is_rejected_before_saving(self):
+        born = date.today().replace(month=1, day=1, year=date.today().year - 10)
+        payload = agents.AgentInput(**details(dateOfBirth=born.isoformat()))
+        with self.assertRaises(HTTPException) as rejected:
+            await agents.resolved(payload)
+        self.assertEqual((rejected.exception.status_code, rejected.exception.detail),
+                         (422, agents.UNDER_AGE))
 
 
 class PincodeTests(unittest.TestCase):

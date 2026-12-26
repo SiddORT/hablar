@@ -3,6 +3,10 @@ import { getPincode, type Agent, type AgentInput } from '@workspace/api-client-r
 import { CountryPicker, phoneCountries } from '@/components/country-picker';
 import './agent-form.css';
 
+// Mirrors MINIMUM_AGE in the API, which enforces it.
+const MINIMUM_AGE = 18;
+const AGE_RULE = `Agents must be at least ${MINIMUM_AGE} years old.`;
+
 type Lookup = 'idle' | 'loading' | 'found' | 'notfound' | 'unavailable';
 type Invalid = { field: string; message: string };
 
@@ -97,7 +101,9 @@ export function AgentForm({ agent, onSubmit, actions, inDialog }: Props) {
     const text = (value: string) => value.trim();
     const problem = (field: string, message: string) => ({ problem: { field, message } });
     if (!text(values.name)) return problem('name', 'Enter the full name.');
-    if (ageFrom(values.dateOfBirth) === null) return problem('dateOfBirth', 'Enter a valid date of birth.');
+    const years = ageFrom(values.dateOfBirth);
+    if (years === null) return problem('dateOfBirth', 'Enter a valid date of birth.');
+    if (years < MINIMUM_AGE) return problem('dateOfBirth', AGE_RULE);
     if (values.pincode.length !== 6 || lookup === 'notfound') return problem('pincode', 'Enter a valid six-digit Indian pincode.');
     if (lookup === 'loading') return problem('pincode', 'Still checking the pincode. Please try again in a moment.');
     if (!text(values.city)) return problem('city', 'Enter the city.');
@@ -155,12 +161,14 @@ export function AgentForm({ agent, onSubmit, actions, inDialog }: Props) {
       </div>
       <div className="agent-field">
         <label htmlFor="agent-dateOfBirth">Date of birth</label>
-        <input {...typed('dateOfBirth')} type="date" min="1900-01-01" max={today()} autoComplete={inDialog ? 'off' : 'bday'} required />
+        <input {...typed('dateOfBirth')} type="date" min="1900-01-01" max={today()} autoComplete={inDialog ? 'off' : 'bday'} required
+          aria-describedby={invalid?.field === 'dateOfBirth' ? 'agent-age-rule agent-form-error' : 'agent-age-rule'} />
       </div>
       <div className="agent-field">
         <label htmlFor="agent-age">Age</label>
         <input id="agent-age" className="agent-input" value={age ?? ''} readOnly data-testid="input-agent-age" />
       </div>
+      <p id="agent-age-rule" className="agent-hint agent-field--wide" data-testid="text-agent-age-rule">{AGE_RULE}</p>
       <div className="agent-field">
         <label htmlFor="agent-pincode">Pincode</label>
         <input {...field('pincode')} onChange={(e) => changePincode(e.target.value)} inputMode="numeric" autoComplete={inDialog ? 'off' : 'postal-code'} required />

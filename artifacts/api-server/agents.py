@@ -5,7 +5,7 @@ additionally have keyed lookup hashes so duplicates can be rejected.
 """
 import re
 import uuid
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 from uuid import UUID
 
@@ -26,6 +26,9 @@ Status = Literal["Active", "Inactive"]
 DUPLICATE = "An agent with this email or mobile number is already registered."
 UNKNOWN_PINCODE = "We could not find that pincode. Check the six digits and try again."
 MOBILE_PATTERN = re.compile(r"^\+[1-9][0-9]{7,14}$")
+MINIMUM_AGE = 18
+UNDER_AGE = f"Agents must be at least {MINIMUM_AGE} years old."
+INDIA = timezone(timedelta(hours=5, minutes=30))
 
 
 class AgentInput(BaseModel):
@@ -80,8 +83,15 @@ class AgentStatusInput(BaseModel):
     status: Status
 
 
+def age_on(born: date, today: date) -> int:
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+
+
 async def resolved(payload: AgentInput) -> dict:
     """The stored payload, with city, state and country taken from the pincode."""
+    # Birthdays are counted by the date in India, whatever the server's time zone.
+    if age_on(payload.dateOfBirth, datetime.now(INDIA).date()) < MINIMUM_AGE:
+        raise HTTPException(422, UNDER_AGE)
     data = payload.model_dump(mode="json")
     try:
         place = await lookup_pincode(payload.pincode)

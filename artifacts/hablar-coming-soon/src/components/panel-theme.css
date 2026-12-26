@@ -205,14 +205,14 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 /* Row actions: each gets its own colour, with a small lift and icon motion on hover. */
 .aw-shell .aw-act { transition: background-color .2s ease, color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
 .aw-shell .aw-act svg { transition: transform .25s ease; }
-.aw-shell .aw-act--edit { --act: #2457c5; }
-.aw-shell .aw-act--off { --act: #a85a00; }
-.aw-shell .aw-act--on { --act: #087a58; }
-.aw-shell .aw-act--delete { --act: #c0262d; }
-.aw-shell .aw-act--events { --act: #6b3fc4; }
+.aw-shell .aw-act--edit { --tint: #d8e8ff; --act: #1d4ba0; }
+.aw-shell .aw-act--off { --tint: #ffe6c7; --act: #874700; }
+.aw-shell .aw-act--on { --tint: #d2f4ea; --act: #08664f; }
+.aw-shell .aw-act--delete { --tint: #ffd9e7; --act: #a3154f; }
+.aw-shell .aw-act--events { --tint: #eadcff; --act: #5b30ad; }
 html .aw-shell .aw-act.aw-btn:is(:hover, :focus-visible):not(:disabled) {
-  background: var(--act); border-color: var(--act); color: #fff !important;
-  transform: translateY(-2px); box-shadow: 0 8px 16px color-mix(in srgb, var(--act) 32%, transparent);
+  background: var(--tint); border-color: color-mix(in srgb, var(--act) 28%, var(--tint)) !important; color: var(--act) !important;
+  transform: translateY(-2px); box-shadow: 0 8px 16px color-mix(in srgb, var(--act) 18%, transparent);
 }
 .aw-shell .aw-act--edit:hover:not(:disabled) svg { transform: rotate(-18deg) scale(1.15); }
 .aw-shell .aw-act--off:hover:not(:disabled) svg, .aw-shell .aw-act--on:hover:not(:disabled) svg { transform: rotate(90deg) scale(1.15); }
@@ -223,4 +223,40 @@ html .aw-shell .aw-act.aw-btn:is(:hover, :focus-visible):not(:disabled) {
 @media (prefers-reduced-motion: reduce) {
   .aw-shell .aw-act, .aw-shell .aw-act svg { transition: none; }
   html .aw-shell .aw-act.aw-btn:hover, html .aw-shell .aw-act:hover svg { transform: none; animation: none; }
+}
+
+/* Audit event cards in the drawer: the same hover colour and lift as the row actions. */
+body:has(.aw-shell) .aw-event { transition: background-color .2s ease, color .2s ease, box-shadow .2s ease, transform .2s ease; }
+body:has(.aw-shell) .aw-event :is(time, dt, dd) { transition: color .2s ease; }
+body:has(.aw-shell) .aw-event--in { --tint: #d2f4ea; --act: #08664f; }
+body:has(.aw-shell) .aw-event--out { --tint: #ffe6c7; --act: #874700; }
+body:has(.aw-shell) .aw-event--other { --tint: #eadcff; --act: #5b30ad; }
+html body:has(.aw-shell) .aw-event:hover { background: var(--tint); transform: translateY(-2px); box-shadow: 0 10px 22px color-mix(in srgb, var(--act) 18%, transparent); }
+html body:has(.aw-shell) .aw-event:hover :is(strong, time, dt) { color: var(--act); }
+@media (prefers-reduced-motion: reduce) {
+  body:has(.aw-shell) .aw-event, body:has(.aw-shell) .aw-event :is(time, dt, dd) { transition: none; }
+  html body:has(.aw-shell) .aw-event:hover { transform: none; }
+}
+
+/* Table-heading gradient on the menu bar and sidebar, with a white "float" hover. */
+.aw-shell .aw-nav { background: linear-gradient(90deg, #ffe6c7, #ffd9e7 28%, #eadcff 52%, #d8e8ff 76%, #d2f4ea); }
+.aw-shell .aw-side { background: linear-gradient(180deg, #ffe6c7, #ffd9e7 28%, #eadcff 52%, #d8e8ff 76%, #d2f4ea); }
+.aw-shell .aw-profile-trigger, .aw-shell .aw-side-collapse { background: #fff; }
+.aw-shell .aw-profile-trigger { transition: transform .2s ease, box-shadow .2s ease; }
+.aw-shell .aw-profile-trigger:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgb(30 24 45 / 14%); }
+.aw-shell .aw-side-collapse { transition: transform .2s ease, box-shadow .2s ease; }
+.aw-shell .aw-side-collapse:hover { transform: scale(1.1); box-shadow: 0 6px 14px rgb(30 24 45 / 14%); }
+.aw-shell .aw-side-item, .aw-shell .aw-side-link { transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease; }
+.aw-shell .aw-side-item svg, .aw-shell .aw-side-link svg { transition: transform .25s ease, color .2s ease; }
+html .aw-shell .aw-side-item:hover:not(.is-active), html .aw-shell .aw-side-link:hover:not(.is-active) {
+  background: #fff; animation: none; transform: translateX(4px); box-shadow: 0 8px 18px rgb(91 48 173 / 16%);
+}
+.aw-shell :is(.aw-side-item, .aw-side-link):hover:not(.is-active) svg:first-child { color: #c2185b; transform: scale(1.2) rotate(-8deg); }
+@media (min-width: 901px) {
+  .aw-shell .aw-body--collapsed .aw-side-item:not(.is-active), .aw-shell .aw-body--collapsed .aw-side-link:not(.is-active) { background: rgb(255 255 255 / 70%); }
+  html .aw-shell .aw-body--collapsed :is(.aw-side-item, .aw-side-link):hover:not(.is-active) { background: #fff; transform: translateY(-2px) scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aw-shell :is(.aw-profile-trigger, .aw-side-collapse, .aw-side-item, .aw-side-link), .aw-shell :is(.aw-side-item, .aw-side-link) svg { transition: none; }
+  .aw-shell .aw-profile-trigger:hover, .aw-shell .aw-side-collapse:hover, html .aw-shell :is(.aw-side-item, .aw-side-link):hover, .aw-shell :is(.aw-side-item, .aw-side-link):hover svg:first-child { transform: none; }
 }

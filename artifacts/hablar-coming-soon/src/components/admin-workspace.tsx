@@ -143,7 +143,7 @@ function EventsDrawer({ log, onClose, returnFocus, when }: { log: AdminLog | nul
               ) : (
                 <ol className="aw-events-list">
                   {log.events.map((ev) => (
-                    <li key={ev.id} className="aw-event" data-testid={`row-event-${ev.id}`}>
+                    <li key={ev.id} className={`aw-event aw-event--${ev.event === 'login' ? 'in' : ev.event === 'logout' ? 'out' : 'other'}`} data-testid={`row-event-${ev.id}`}>
                       <div className="aw-event-top">
                         <strong>{label(ev.event, EVENTS)}</strong>
                         <time dateTime={ev.timestamp}>{when(ev.timestamp)}</time>

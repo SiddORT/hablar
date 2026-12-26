@@ -85,6 +85,9 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const busy = useRef(false);
   const request = useRef<AbortController | null>(null);
+  /** The state and city as the last lookup returned them. */
+  const lookedUp = useRef<{ state: string; city: string } | null>(null);
+  const pincodeHint = useRef<HTMLParagraphElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const places = useLocations(values.country);
   const indian = values.country === INDIA;
@@ -143,19 +146,32 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   /** Sets an Indian pincode and fills the state and city it belongs to. */
   function applyPincode(pincode: string) {
     request.current?.abort();
+    lookedUp.current = null;
     setInvalid(null);
     const stored = agent && agent.country === INDIA && agent.pincode === pincode ? agent : null;
     setValues((current) => ({ ...current, pincode, city: stored?.city ?? '', state: stored?.state ?? '' }));
     if (stored) { setLookup('found'); return; }
     if (pincode.length < 6) { setLookup('idle'); return; }
     if (pincode.startsWith('0')) { setLookup('notfound'); return; }
+    lookUp(pincode);
+  }
+
+  /** Looks a pincode up, filling only what is still empty so a retry never replaces a choice made by hand. */
+  function lookUp(pincode: string) {
+    request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     setLookup('loading');
     getPincode(pincode, { signal: controller.signal })
       .then((place) => {
         if (controller.signal.aborted) return;
-        setValues((current) => ({ ...current, city: place.city, state: place.state }));
+        lookedUp.current = place;
+        setValues((current) => {
+          const state = current.state || place.state;
+          // A city is only filled in under the state it belongs to.
+          const sameState = listedName(place.state, [state]) === state;
+          return { ...current, state, city: current.city || (sameState ? place.city : '') };
+        });
         setLookup('found');
       })
       .catch((error) => {
@@ -192,11 +208,23 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
     setValues((current) => {
       // A saved agent keeps exactly what was stored.
       if (agent && current.state === agent.state && current.city === agent.city) return current;
-      const state = listedName(current.state, Object.keys(places.states));
-      const city = listedName(current.city, places.states[state] ?? []);
+      // Only what the lookup filled in is respelt; a choice made by hand stays as made.
+      const found = lookedUp.current;
+      const state = current.state === found?.state ? listedName(current.state, Object.keys(places.states)) : current.state;
+      const city = current.city === found?.city ? listedName(current.city, places.states[state] ?? []) : current.city;
       return state === current.state && city === current.city ? current : { ...current, state, city };
     });
   }, [indian, lookup, places.statesStatus]);
+
+  const listFailed = places.statesStatus === 'error';
+  const lookupFailed = indian && lookup === 'unavailable';
+
+  function retryPlaces() {
+    // The button goes away while retrying, so keep focus beside it.
+    pincodeHint.current?.focus();
+    places.retry();
+    if (lookupFailed) lookUp(values.pincode);
+  }
 
   const text = (value: string) => value.trim();
   const problem = (field: string, message: string): Invalid => ({ field, message });
@@ -363,12 +391,16 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
           placeholder={stateNames.length && !values.state ? 'Choose a state first' : 'Choose a city'}
           emptyText="Type the name of your city." />
       </div>
-      <p className={`agent-hint agent-field--wide${notFound ? ' is-error' : ''}`} aria-live="polite" data-testid="text-agent-pincode">
-        {!indian ? 'Choose your state and city. You can type a city that is not listed.'
+      <p ref={pincodeHint} tabIndex={-1} className={`agent-hint agent-field--wide${notFound ? ' is-error' : ''}`} aria-live="polite" data-testid="text-agent-pincode">
+        {!indian ? (listFailed ? 'The state list could not be loaded. Type your state and city.' : 'Choose your state and city. You can type a city that is not listed.')
           : lookup === 'loading' ? 'Checking the pincode…'
             : notFound ? 'We could not find that pincode. Check the six digits and try again.'
-              : lookup === 'unavailable' ? 'Pincode lookup is unavailable right now. Please choose the state and city.'
-                : 'State and city are filled from the pincode.'}
+              : lookupFailed ? `Pincode lookup is unavailable right now. Please ${listFailed ? 'type' : 'choose'} the state and city.`
+                : listFailed ? (lookup === 'found' ? 'The state list could not be loaded.' : 'The state list could not be loaded. Type the state and city.')
+                  : 'State and city are filled from the pincode.'}
+        {(listFailed || lookupFailed) && (
+          <> <button type="button" className="agent-retry" onClick={retryPlaces} data-testid="button-agent-retry">Try again</button></>
+        )}
       </p>
       <div className="agent-field agent-field--wide">
         <label htmlFor="agent-addressLine1">Address line 1</label>

@@ -1,11 +1,19 @@
 import { useEffect, useState } from 'react';
+import countriesUrl from '@/data/locations/countries.json?url&no-inline';
 
 /** Country, state and city names shipped with the app, each file fetched only when it is needed. */
 type States = Record<string, string[]>;
 type Countries = [name: string, iso2: string][];
 
-const countryList = () => import('@/data/locations/countries.json').then((file) => file.default as unknown as Countries);
-const stateFiles = import.meta.glob<States>('../data/locations/states/*.json', { import: 'default' });
+// Fetched by address rather than import(): a browser can keep a failed import failing until the page is reloaded.
+const stateFiles = import.meta.glob<string>('../data/locations/states/*.json', { query: '?url&no-inline', import: 'default', eager: true });
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json() as Promise<T>;
+}
+const countryList = () => fetchJson<Countries>(countriesUrl);
 
 export type Loaded<T> = { status: 'loading' | 'ready' | 'error'; data: T };
 
@@ -38,7 +46,8 @@ export function useLocations(country: string) {
     () => {
       if (countries.status === 'error') return Promise.reject(new Error('countries'));
       if (countries.status === 'loading') return new Promise<States>(() => {});
-      return stateFiles[`../data/locations/states/${iso2}.json`]?.() ?? Promise.resolve({});
+      const url = stateFiles[`../data/locations/states/${iso2}.json`];
+      return url ? fetchJson<States>(url) : Promise.resolve({});
     },
     {},
   );

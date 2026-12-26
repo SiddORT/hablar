@@ -17,6 +17,8 @@ html .agent-form .listener-code { text-align: center; font-size: 24px; font-weig
 .agent-phone { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; }
 .agent-hint { margin: -4px 0 0; font-size: 12px; color: var(--theme-muted); }
 .agent-hint.is-error { color: #a1261b; font-weight: 700; }
+.agent-retry { padding: 4px 0; border: 0; background: none; color: var(--theme-text); font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
+.agent-retry:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
 .agent-form .form-status { margin: 0; }
 .agent-form .agent-consent { margin: 4px 0 0; cursor: pointer; }
 .agent-consent input { flex: none; width: 18px; height: 18px; }

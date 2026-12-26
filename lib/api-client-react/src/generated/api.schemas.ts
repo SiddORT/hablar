@@ -248,6 +248,8 @@ export interface Agent {
      * @nullable
      */
   passwordSetAt: string | null;
+  /** Whether an unused agent invitation link has expired */
+  invitationExpired: boolean;
 }
 
 export interface AgentInvitationResult {

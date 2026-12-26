@@ -306,6 +306,13 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                           {([['Added', agent.createdAt], ['Invited', agent.lastInvitedAt], ['Password set', agent.passwordSetAt]] as const).map(([label, at]) => (
                             <div key={label}><span className="ag-since-label">{label}:</span> {at ? when(at) : '—'}</div>
                           ))}
+                          {agent.invitationExpired && (
+                            <span className="aw-pill ag-invitation-expired" role="status"
+                              title="The unused invitation link has expired."
+                              data-testid={`status-invitation-expired-${agent.id}`}>
+                              Invitation expired
+                            </span>
+                          )}
                         </td>
                         <td><span className={`aw-pill ${agent.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-agent-${agent.id}`}>{agent.status}</span></td>
                         <td>

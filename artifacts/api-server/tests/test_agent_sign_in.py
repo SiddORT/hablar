@@ -212,6 +212,33 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.set_password(second), 400)
         self.assertEqual(await self.pool.fetchval("SELECT count(*) FROM agent_credentials"), 0)
 
+    async def test_admin_marks_only_expired_unused_invitation_links(self):
+        self.assertFalse((await self.listed())["invitationExpired"])
+
+        await self.link()
+        self.assertFalse((await self.listed())["invitationExpired"])
+        async with self.pool.acquire() as conn:
+            row = await conn.fetchrow("SELECT * FROM agent_invitations WHERE id=$1", self.id)
+            data = decrypt("agent_invitations", row)
+            # Simulate an existing invitation row from before link purposes were stored.
+            data.pop("linkType", None)
+            await update_record(conn, "agent_invitations", self.id,
+                                {**data, "expiresAt": stamp(now())})
+        self.assertTrue((await self.listed())["invitationExpired"])
+
+        invitation = await self.link()
+        self.assertFalse((await self.listed())["invitationExpired"])
+        self.assertEqual(await self.set_password(invitation), 204)
+        self.assertFalse((await self.listed())["invitationExpired"])
+
+        await self.reset_link()
+        async with self.pool.acquire() as conn:
+            row = await conn.fetchrow("SELECT * FROM agent_invitations WHERE id=$1", self.id)
+            data = decrypt("agent_invitations", row)
+            await update_record(conn, "agent_invitations", self.id,
+                                {**data, "expiresAt": stamp(now())})
+        self.assertFalse((await self.listed())["invitationExpired"])
+
     async def test_resend_resets_password_and_ends_sessions(self):
         session = await self.signed_in()
         token = await self.link()

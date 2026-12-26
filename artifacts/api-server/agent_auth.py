@@ -109,7 +109,7 @@ async def create_invitation(conn, agent_id):
     row = await conn.fetchrow("SELECT * FROM agent_invitations WHERE id=$1 FOR UPDATE", agent_id)
     sent_at = decrypt("agent_invitations", row)["sentAt"] if row else None
     expires_at = now() + duration("AGENT_INVITE_SECONDS", INVITE_SECONDS)
-    content = {"sentAt": sent_at, "expiresAt": stamp(expires_at)}
+    content = {"sentAt": sent_at, "expiresAt": stamp(expires_at), "linkType": "invitation"}
     token_hash = lookup("agent-invite", token)
     if row:
         await update_record(conn, "agent_invitations", agent_id, content, token_hash=token_hash)
@@ -143,7 +143,7 @@ async def create_password_reset(conn, agent_id):
     row = await conn.fetchrow("SELECT * FROM agent_invitations WHERE id=$1 FOR UPDATE", agent_id)
     sent_at = decrypt("agent_invitations", row)["sentAt"] if row else None
     expires_at = now() + timedelta(seconds=PASSWORD_RESET_SECONDS)
-    content = {"sentAt": sent_at, "expiresAt": stamp(expires_at)}
+    content = {"sentAt": sent_at, "expiresAt": stamp(expires_at), "linkType": "password_reset"}
     token_hash = lookup("agent-reset", token)
     if row:
         await update_record(conn, "agent_invitations", agent_id, content, token_hash=token_hash)
@@ -156,6 +156,26 @@ async def create_password_reset(conn, agent_id):
 async def last_invited(conn, agent_ids):
     rows = await conn.fetch("SELECT * FROM agent_invitations WHERE id = ANY($1::uuid[])", list(agent_ids))
     return {row["id"]: decrypt("agent_invitations", row)["sentAt"] for row in rows}
+
+
+async def expired_unused_invitations(conn, agent_ids):
+    """Agents with a still-recorded invitation token whose deadline has passed."""
+    rows = await conn.fetch(
+        "SELECT i.*, c.id AS credential_id FROM agent_invitations i "
+        "LEFT JOIN agent_credentials c ON c.id=i.id WHERE i.id = ANY($1::uuid[])",
+        list(agent_ids))
+    expired_ids = set()
+    for row in rows:
+        content = decrypt("agent_invitations", row)
+        link_type = content.get("linkType")
+        # Before link purposes were recorded, only agents without credentials could
+        # have a link in this slot: password resets require an existing credential.
+        if link_type is None and row["credential_id"] is None:
+            link_type = "invitation"
+        if (link_type == "invitation" and row["token_hash"] is not None
+                and content.get("expiresAt") and now() >= instant(content["expiresAt"])):
+            expired_ids.add(row["id"])
+    return expired_ids
 
 
 async def usable_invitation(conn, token_hash):

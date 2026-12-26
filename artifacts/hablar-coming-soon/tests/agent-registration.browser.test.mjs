@@ -747,8 +747,9 @@ test('the admin agent row menu runs each action, shows progress and keeps focus'
     id: 'a1', name: 'Asha', email: 'asha@example.com', mobile: '+919876543210', mobileCountry: 'in', dateOfBirth: '1990-04-15',
     addressLine1: '1 Main Road', addressLine2: '', country: 'India', state: 'Karnataka', city: 'Bengaluru', pincode: '560001',
     about: '', source: 'admin', status: 'Active', createdAt: expiry, createdBy: 'Admin', updatedBy: null, updatedAt: null, lastInvitedAt: null, passwordSetAt: null,
+    invitationExpired: true,
   };
-  const inactive = { ...active, id: 'a2', name: 'Bea', email: 'bea@example.com', status: 'Inactive' };
+  const inactive = { ...active, id: 'a2', name: 'Bea', email: 'bea@example.com', status: 'Inactive', invitationExpired: false };
   const actions = [];
   await page.route('**/api/**', async (route) => {
     const request = route.request();
@@ -765,6 +766,9 @@ test('the admin agent row menu runs each action, shows progress and keeps focus'
     return route.fulfill(json(pathname.endsWith('invitation') ? { sent: true, message: 'Invitation sent.' } : active));
   });
   await page.goto(`${appUrl}/admin/agents`, { waitUntil: 'networkidle' });
+  await page.getByTestId('status-invitation-expired-a1').waitFor();
+  assert.equal(await page.getByTestId('status-invitation-expired-a1').innerText(), 'INVITATION EXPIRED');
+  assert.equal(await page.getByTestId('status-invitation-expired-a2').count(), 0);
 
   const trigger = page.getByTestId('button-actions-agent-a1');
   const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid'));

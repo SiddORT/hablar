@@ -159,3 +159,78 @@ test('repeated Enter while agent registration is pending sends one request', asy
   assert.equal(await page.getByTestId('button-register-agent').count(), 0, 'success replaces the pending form');
   assert.equal(registrationRequests.length, 1);
 });
+
+test('duplicate agent registration shows the API error and preserves applicant details', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+
+  const duplicateMessage = 'An agent with this email or mobile number is already registered.';
+  await page.route('**/api/pincodes/110001', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ city: 'New Delhi', state: 'Delhi' }),
+  }));
+  await page.route('**/api/agents/register', (route) => route.fulfill({
+    status: 409,
+    contentType: 'application/json',
+    body: JSON.stringify({ detail: duplicateMessage }),
+  }));
+
+  await page.goto(`${appUrl}/portals/agent-registration`, { waitUntil: 'networkidle' });
+  const firstStepValues = {
+    name: 'Browser Test Agent',
+    dateOfBirth: '1990-01-01',
+    email: 'agent@example.com',
+    mobile: '9876543210',
+    about: 'I want to support people who need someone to listen.',
+  };
+  for (const [field, value] of Object.entries(firstStepValues)) {
+    await page.getByTestId(`input-agent-${field}`).fill(value);
+  }
+  await page.getByTestId('button-agent-next').click();
+
+  await page.getByTestId('input-agent-pincode').fill('110001');
+  await page.waitForFunction(() =>
+    document.querySelector('[data-testid="input-agent-city"]')?.value === 'New Delhi',
+  );
+  const secondStepValues = {
+    pincode: '110001',
+    city: 'New Delhi',
+    state: 'Delhi',
+    addressLine1: '1 Example Street',
+    addressLine2: 'Apartment 7',
+  };
+  await page.getByTestId('input-agent-addressLine1').fill(secondStepValues.addressLine1);
+  await page.getByTestId('input-agent-addressLine2').fill(secondStepValues.addressLine2);
+  await page.getByTestId('input-agent-consent').check();
+
+  const responsePromise = page.waitForResponse((response) =>
+    response.url().endsWith('/api/agents/register') && response.request().method() === 'POST',
+  );
+  await page.getByTestId('button-register-agent').click();
+  const response = await responsePromise;
+
+  assert.equal(response.status(), 409);
+  assert.deepEqual(await response.json(), { detail: duplicateMessage });
+  assert.equal(await page.getByTestId('text-agent-form-error').innerText(), duplicateMessage);
+  assert.equal(await page.getByTestId('text-agent-confirmation').count(), 0);
+  assert.equal(await page.getByRole('heading', { name: 'Register as an agent' }).count(), 1);
+
+  for (const [field, value] of Object.entries(secondStepValues)) {
+    assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain after the duplicate response`);
+  }
+
+  await page.getByTestId('button-agent-back').click();
+  await page.getByTestId('text-agent-step').getByText('Step 1 of 2').waitFor();
+  for (const [field, value] of Object.entries(firstStepValues)) {
+    assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain reviewable after the duplicate response`);
+  }
+  assert.equal(await page.getByTestId('text-agent-form-error').innerText(), duplicateMessage);
+
+  await page.getByTestId('button-agent-next').click();
+  await page.getByTestId('text-agent-step').getByText('Step 2 of 2').waitFor();
+  for (const [field, value] of Object.entries(secondStepValues)) {
+    assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain after returning to the address step`);
+  }
+  assert.equal(await page.getByTestId('input-agent-consent').isChecked(), true);
+});

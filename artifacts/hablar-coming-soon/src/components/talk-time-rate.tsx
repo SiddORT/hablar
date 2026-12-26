@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getTalkTimeRate, updateTalkTimeRate, type TalkTimeRate } from '@workspace/api-client-react';
-import { TablePager } from '@/components/table-pager';
+import { ChangeHistoryDrawer } from '@/components/change-history-drawer';
 import { Rainbow } from '@/components/rainbow-text';
 import { notify } from '@/hooks/use-toast';
 
@@ -73,9 +73,9 @@ export function TalkTimeRateSettings({ onAuthLost, when }: Props) {
       const saved = await updateTalkTimeRate({ minutes: Number(text) }, { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' });
       setDraft(String(saved.minutes));
       // The save is confirmed, so show it even if reloading the history fails.
-      setData((current) => current && { ...current, minutes: saved.minutes });
+      setData((current) => current && { ...current, minutes: saved.minutes, items: saved.changed ? [] : current.items });
       notify('success', saved.changed ? 'Talk time rate saved.' : 'No change. That is already the talk time rate.');
-      // Show the newest entry, and the value as the server now holds it.
+      // Show the newest entry, and the value as the server now holds it. Older rows are dropped until then.
       setRequest((r) => ({ ...r, page: 1 }));
     } catch (err) {
       if (statusOf(err) === 401) { authRef.current('Your session ended. Please sign in again.'); return; }
@@ -117,47 +117,9 @@ export function TalkTimeRateSettings({ onAuthLost, when }: Props) {
         <button type="submit" className="aw-btn aw-btn--primary" disabled={saving} data-testid="button-save-talk-time-rate">{saving ? 'Saving…' : 'Save talk time rate'}</button>
       </form>
 
-      <section className="aw-settings aw-settings-general-card aw-credit-history" aria-labelledby="talk-time-rate-history-heading">
-        <h3 id="talk-time-rate-history-heading"><Rainbow>Change history</Rainbow></h3>
-        {loadError ? (
-          <div className="aw-state" role="alert">
-            <p>We could not load the change history.</p>
-            <button type="button" className="aw-btn" onClick={() => setRequest((r) => ({ ...r }))}>Try again</button>
-          </div>
-        ) : data.total === 0 ? (
-          <p className="aw-muted" data-testid="text-talk-time-rate-empty">No changes yet.</p>
-        ) : (
-          <>
-            <div className="aw-table-wrap" role="region" aria-label="Talk time rate history table" tabIndex={0} aria-busy={loading}>
-              <table className="aw-table aw-contacts">
-                <thead>
-                  <tr>
-                    <th scope="col">Previous value</th>
-                    <th scope="col">New value</th>
-                    <th scope="col">Changed by</th>
-                    <th scope="col">Date and time</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.items.map((change) => (
-                    <tr key={change.id} data-testid={`row-talk-time-rate-${change.id}`}>
-                      <td>{inMinutes(change.previousValue)}</td>
-                      <td>{inMinutes(change.newValue)}</td>
-                      <td>{change.changedBy ?? <span className="aw-muted">Not recorded</span>}</td>
-                      <td>{when(change.changedAt)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <TablePager id="talk-time-rate" label="Talk time rate history pages" page={data.page} pageSize={request.pageSize} disabled={loading}
-              onPageSize={(pageSize) => setRequest({ page: 1, pageSize })}
-              onPrevious={() => setRequest((r) => ({ ...r, page: data.page - 1 }))}
-              onNext={() => setRequest((r) => ({ ...r, page: data.page + 1 }))}
-              previousDisabled={loading || data.page <= 1} nextDisabled={loading || data.page >= data.totalPages} />
-          </>
-        )}
-      </section>
+      <ChangeHistoryDrawer id="talk-time-rate" setting="Talk time per coin" label="Talk time rate history"
+        data={data} loading={loading} loadError={loadError} request={request} onRequest={setRequest}
+        formatValue={inMinutes} when={when} />
     </div>
   );
 }

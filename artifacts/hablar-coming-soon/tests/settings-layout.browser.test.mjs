@@ -399,6 +399,78 @@ test('email and SMS setups require confirmation before deletion', async (t) => {
   ]);
 });
 
+async function openHistory(page, id) {
+  await page.getByTestId(`button-${id}-history`).click();
+  await page.getByRole('dialog', { name: 'Change history' }).waitFor();
+}
+
+async function closeHistory(page, id, how) {
+  const drawer = page.getByTestId(`drawer-${id}-history`);
+  if (how === 'Escape') await page.keyboard.press('Escape');
+  else if (how === 'outside') await page.mouse.click(10, 300);
+  else await drawer.getByRole('button', { name: 'Close' }).click();
+  await drawer.waitFor({ state: 'detached' });
+  await page.waitForFunction((testId) => document.activeElement?.getAttribute('data-testid') === testId, `button-${id}-history`);
+}
+
+// Expects an open drawer. Waits out the slide-in, then checks the table scrolls inside it and the dropdown works.
+async function checkPhoneHistory(page, id) {
+  const drawer = page.getByTestId(`drawer-${id}-history`);
+  await drawer.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+  const box = await drawer.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const table = el.querySelector('.aw-table-wrap');
+    return { left: r.left, right: r.right, width: innerWidth, overflow: el.scrollWidth - el.clientWidth, tableScrolls: table.scrollWidth > table.clientWidth };
+  });
+  assert.ok(box.left >= 0 && box.right <= box.width && box.overflow <= 0 && box.tableScrolls, `drawer fits a phone: ${JSON.stringify(box)}`);
+  await page.getByTestId(`select-${id}-page-size`).click();
+  await page.getByRole('option', { name: '20', exact: true }).click();
+  await page.waitForFunction((testId) => document.querySelector(`[data-testid="${testId}"]`)?.getAttribute('data-value') === '20', `select-${id}-page-size`);
+  assert.equal(await drawer.count(), 1, 'choosing rows per page keeps the drawer open');
+}
+
+test('change history drawers page, retry, keep typing, and close', async (t) => {
+  for (const [id, field, unit, previous] of [['signup-credit', 'coins', '', '1'], ['talk-time-rate', 'minutes', ' minutes', 'Not set']]) {
+    const { page } = await openSettings();
+    t.after(() => page.close());
+    const requested = [];
+    let fail = false;
+    let release;
+    let held = null;
+    await page.route(`**/api/auth/settings/${id}**`, async (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const number = Number(query.get('page') ?? 1);
+      requested.push([number, Number(query.get('pageSize'))]);
+      if (held) await held;
+      if (fail) { await route.fulfill({ status: 500, json: {} }); return; }
+      const item = { id: number, previousValue: id === 'talk-time-rate' ? null : 1, newValue: 7, changedBy: null, changedAt: '2026-12-26T10:30:00+00:00' };
+      await route.fulfill({ json: { [field]: 7, items: [item], total: 25, page: number, pageSize: 10, totalPages: 3 } });
+    });
+    await page.getByTestId(`link-settings-${id}`).click();
+    const input = page.getByTestId(`input-${id}`);
+    await input.fill('999');
+    await openHistory(page, id);
+    assert.match(await page.getByTestId(`row-${id}-1`).textContent(), new RegExp(`^${previous}7${unit}Not recorded`));
+
+    held = new Promise((resolve) => { release = resolve; });
+    await page.getByTestId(`button-next-${id}`).click();
+    await page.locator('.aw-history-drawer [aria-busy="true"]').waitFor();
+    held = null;
+    release();
+    await page.getByTestId(`row-${id}-2`).waitFor();
+
+    fail = true;
+    await page.getByTestId(`button-next-${id}`).click();
+    await page.getByRole('alert').getByText('We could not load the change history.').waitFor();
+    fail = false;
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await page.getByTestId(`row-${id}-3`).waitFor();
+    assert.deepEqual(requested.at(-1), [3, 10]);
+    await closeHistory(page, id, 'outside');
+    assert.equal(await input.inputValue(), '999', 'history loading leaves typing alone');
+  }
+});
+
 test('signup credit validates, saves, lists history, and fits a phone', async (t) => {
   const { page } = await openSettings();
   t.after(() => page.close());
@@ -426,7 +498,12 @@ test('signup credit validates, saves, lists history, and fits a phone', async (t
 
   await page.getByTestId('input-settings-search').fill('signup');
   await page.getByTestId('link-settings-signup-credit').click();
+  await page.getByTestId('button-signup-credit-history').waitFor();
+  assert.equal(await page.getByTestId('drawer-signup-credit-history').count(), 0, 'history is not shown inline');
+  assert.equal(await page.getByRole('table').count(), 0);
+  await openHistory(page, 'signup-credit');
   await page.getByTestId('text-signup-credit-empty').waitFor();
+  await closeHistory(page, 'signup-credit', 'button');
   assert.equal(await page.getByTestId('link-settings-signup-credit').getAttribute('aria-current'), 'page');
   assert.match(await page.getByTestId('text-signup-credit-note').textContent(), /once caller registration is available/);
   const input = page.getByTestId('input-signup-credit');
@@ -442,17 +519,22 @@ test('signup credit validates, saves, lists history, and fits a phone', async (t
 
   await input.fill('250');
   await page.getByTestId('button-save-signup-credit').click();
+  await page.getByText('Signup credit saved.').waitFor();
+  await openHistory(page, 'signup-credit');
   await page.getByTestId('row-signup-credit-1').waitFor();
   assert.deepEqual(saves, [{ coins: 250 }]);
   assert.match(await page.getByTestId('row-signup-credit-1').textContent(), /0250Superadmin26 Dec 2026, 10:30:00 am/);
   await shot('signup-credit-desktop');
+  await closeHistory(page, 'signup-credit', 'Escape');
 
   await page.setViewportSize({ width: 360, height: 740 });
   await page.locator('.aw-side').waitFor({ state: 'hidden' });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal overflow');
   await shot('signup-credit-phone');
-  await page.getByTestId('select-signup-credit-page-size').scrollIntoViewIfNeeded();
+  await openHistory(page, 'signup-credit');
+  await checkPhoneHistory(page, 'signup-credit');
   await shot('signup-credit-phone-history');
+  await closeHistory(page, 'signup-credit', 'button');
 });
 
 test('talk time rate starts unset, validates, saves, lists history, and fits a phone', async (t) => {
@@ -482,7 +564,12 @@ test('talk time rate starts unset, validates, saves, lists history, and fits a p
 
   await page.getByTestId('input-settings-search').fill('talk');
   await page.getByTestId('link-settings-talk-time-rate').click();
+  await page.getByTestId('button-talk-time-rate-history').waitFor();
+  assert.equal(await page.getByTestId('drawer-talk-time-rate-history').count(), 0, 'history is not shown inline');
+  assert.equal(await page.getByRole('table').count(), 0);
+  await openHistory(page, 'talk-time-rate');
   await page.getByTestId('text-talk-time-rate-empty').waitFor();
+  await closeHistory(page, 'talk-time-rate', 'button');
   assert.equal(await page.getByTestId('link-settings-talk-time-rate').getAttribute('aria-current'), 'page');
   assert.match(await page.getByTestId('text-talk-time-rate-note').textContent(), /not used yet/);
   assert.match(await page.getByTestId('text-talk-time-rate-current').textContent(), /Not set/);
@@ -500,16 +587,21 @@ test('talk time rate starts unset, validates, saves, lists history, and fits a p
 
   await input.fill('5');
   await page.getByTestId('button-save-talk-time-rate').click();
+  await page.getByText('Talk time rate saved.').waitFor();
+  await openHistory(page, 'talk-time-rate');
   await page.getByTestId('row-talk-time-rate-1').waitFor();
   assert.deepEqual(saves, [{ minutes: 5 }]);
   assert.match(await page.getByTestId('row-talk-time-rate-1').textContent(), /Not set5 minutesSuperadmin26 Dec 2026, 10:30:00 am/);
   assert.match(await page.getByTestId('text-talk-time-rate-current').textContent(), /1 HABLAR coin = 5 minutes of talk time/);
   await shot('talk-time-rate-desktop');
+  await closeHistory(page, 'talk-time-rate', 'Escape');
 
   await page.setViewportSize({ width: 360, height: 740 });
   await page.locator('.aw-side').waitFor({ state: 'hidden' });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal overflow');
   await shot('talk-time-rate-phone');
-  await page.getByTestId('select-talk-time-rate-page-size').scrollIntoViewIfNeeded();
+  await openHistory(page, 'talk-time-rate');
+  await checkPhoneHistory(page, 'talk-time-rate');
   await shot('talk-time-rate-phone-history');
+  await closeHistory(page, 'talk-time-rate', 'button');
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getSignupCredit, updateSignupCredit, type SignupCredit } from '@workspace/api-client-react';
-import { TablePager } from '@/components/table-pager';
+import { ChangeHistoryDrawer } from '@/components/change-history-drawer';
 import { Rainbow } from '@/components/rainbow-text';
 import { notify } from '@/hooks/use-toast';
 
@@ -67,7 +67,8 @@ export function SignupCreditSettings({ onAuthLost, when }: Props) {
       const saved = await updateSignupCredit({ coins: Number(text) }, { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' });
       setDraft(String(saved.coins));
       notify('success', saved.changed ? 'Signup credit saved.' : 'No change. That is already the signup credit.');
-      // Show the newest entry, and the value as the server now holds it.
+      // Show the newest entry, and the value as the server now holds it. Older rows are dropped until then.
+      if (saved.changed) setData((current) => current && { ...current, items: [] });
       setRequest((r) => ({ ...r, page: 1 }));
     } catch (err) {
       if (statusOf(err) === 401) { authRef.current('Your session ended. Please sign in again.'); return; }
@@ -105,47 +106,9 @@ export function SignupCreditSettings({ onAuthLost, when }: Props) {
         <button type="submit" className="aw-btn aw-btn--primary" disabled={saving} data-testid="button-save-signup-credit">{saving ? 'Saving…' : 'Save signup credit'}</button>
       </form>
 
-      <section className="aw-settings aw-settings-general-card aw-credit-history" aria-labelledby="signup-credit-history-heading">
-        <h3 id="signup-credit-history-heading"><Rainbow>Change history</Rainbow></h3>
-        {loadError ? (
-          <div className="aw-state" role="alert">
-            <p>We could not load the change history.</p>
-            <button type="button" className="aw-btn" onClick={() => setRequest((r) => ({ ...r }))}>Try again</button>
-          </div>
-        ) : data.total === 0 ? (
-          <p className="aw-muted" data-testid="text-signup-credit-empty">No changes yet.</p>
-        ) : (
-          <>
-            <div className="aw-table-wrap" role="region" aria-label="Signup credit history table" tabIndex={0} aria-busy={loading}>
-              <table className="aw-table aw-contacts">
-                <thead>
-                  <tr>
-                    <th scope="col">Previous value</th>
-                    <th scope="col">New value</th>
-                    <th scope="col">Changed by</th>
-                    <th scope="col">Date and time</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.items.map((change) => (
-                    <tr key={change.id} data-testid={`row-signup-credit-${change.id}`}>
-                      <td>{change.previousValue.toLocaleString('en-US')}</td>
-                      <td>{change.newValue.toLocaleString('en-US')}</td>
-                      <td>{change.changedBy ?? <span className="aw-muted">Not recorded</span>}</td>
-                      <td>{when(change.changedAt)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <TablePager id="signup-credit" label="Signup credit history pages" page={data.page} pageSize={request.pageSize} disabled={loading}
-              onPageSize={(pageSize) => setRequest({ page: 1, pageSize })}
-              onPrevious={() => setRequest((r) => ({ ...r, page: data.page - 1 }))}
-              onNext={() => setRequest((r) => ({ ...r, page: data.page + 1 }))}
-              previousDisabled={loading || data.page <= 1} nextDisabled={loading || data.page >= data.totalPages} />
-          </>
-        )}
-      </section>
+      <ChangeHistoryDrawer id="signup-credit" setting="Initial signup credit" label="Signup credit history"
+        data={data} loading={loading} loadError={loadError} request={request} onRequest={setRequest}
+        formatValue={(coins: number) => coins.toLocaleString('en-US')} when={when} />
     </div>
   );
 }

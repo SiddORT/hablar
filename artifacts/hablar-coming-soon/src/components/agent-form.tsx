@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { getPincode, type Agent, type AgentInput } from '@workspace/api-client-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { CountryPicker, phoneCountries } from '@/components/country-picker';
 import './agent-form.css';
 
@@ -45,10 +46,14 @@ type Props = {
   inDialog?: boolean;
   /** Public registration only: the applicant must consent before submitting. */
   requireConsent?: boolean;
+  /** Public registration only: ask for the personal details first, then the address. */
+  twoStep?: boolean;
 };
 
+const STEPS = ['About you', 'Address'];
+
 /** The one set of agent fields, shared by public registration and the admin workspace. */
-export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent }: Props) {
+export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, twoStep }: Props) {
   const [values, setValues] = useState(() => ({
     name: agent?.name ?? '',
     dateOfBirth: agent?.dateOfBirth ?? '',
@@ -66,11 +71,32 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent }
   const [invalid, setInvalid] = useState<Invalid | null>(null);
   const [saving, setSaving] = useState(false);
   const [consent, setConsent] = useState(false);
+  const [step, setStep] = useState(1);
+  /** Where focus goes once the next step is on screen: a field name, or the step heading. */
+  const pendingFocus = useRef<string | null>(null);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
   const busy = useRef(false);
   const request = useRef<AbortController | null>(null);
   const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => () => request.current?.abort(), []);
+
+  useEffect(() => {
+    const target = pendingFocus.current;
+    if (target === null) return;
+    pendingFocus.current = null;
+    if (target) focusField(target);
+    else stepHeading.current?.focus();
+  }, [step]);
+
+  function focusField(name: string) {
+    (form.current?.elements.namedItem(name) as HTMLElement | null)?.focus();
+  }
+
+  function goTo(next: number, focus = '') {
+    pendingFocus.current = focus;
+    setStep(next);
+  }
 
   function set(field: keyof typeof values, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -102,53 +128,89 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent }
       });
   }
 
-  function check(): { problem: Invalid } | { input: AgentInput } {
-    const text = (value: string) => value.trim();
-    const problem = (field: string, message: string) => ({ problem: { field, message } });
+  const text = (value: string) => value.trim();
+  const problem = (field: string, message: string): Invalid => ({ field, message });
+
+  function mobileNumber() {
+    const typed = text(values.mobile);
+    const digits = typed.replace(/\D/g, '');
+    return typed.startsWith('+') ? `+${digits}` : `+${dialCode(values.mobileCountry)}${digits}`;
+  }
+
+  function identityProblem() {
     if (!text(values.name)) return problem('name', 'Enter the full name.');
     const years = ageFrom(values.dateOfBirth);
     if (years === null) return problem('dateOfBirth', 'Enter a valid date of birth.');
     if (years < MINIMUM_AGE) return problem('dateOfBirth', AGE_RULE);
+    return null;
+  }
+
+  function addressProblem() {
     if (values.pincode.length !== 6 || lookup === 'notfound') return problem('pincode', 'Enter a valid six-digit Indian pincode.');
     if (lookup === 'loading') return problem('pincode', 'Still checking the pincode. Please try again in a moment.');
     if (!text(values.city)) return problem('city', 'Enter the city.');
     if (!text(values.state)) return problem('state', 'Enter the state.');
     if (!text(values.addressLine1)) return problem('addressLine1', 'Enter address line 1.');
+    return null;
+  }
+
+  function contactProblem() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text(values.email))) return problem('email', 'Enter a valid email address.');
-    const typed = text(values.mobile);
     const dial = dialCode(values.mobileCountry);
-    const digits = typed.replace(/\D/g, '');
-    const mobile = typed.startsWith('+') ? `+${digits}` : `+${dial}${digits}`;
-    if (!/^[\d\s().+-]+$/.test(typed) || !/^\+[1-9]\d{7,14}$/.test(mobile) || !mobile.startsWith(`+${dial}`)) {
+    const mobile = mobileNumber();
+    if (!/^[\d\s().+-]+$/.test(text(values.mobile)) || !/^\+[1-9]\d{7,14}$/.test(mobile) || !mobile.startsWith(`+${dial}`)) {
       return problem('mobile', 'Enter a valid mobile number for the chosen country code.');
     }
     if (dial === '91' && mobile.length !== 13) return problem('mobile', 'Enter a 10-digit Indian mobile number.');
     if (!inDialog && !text(values.about)) return problem('about', 'Tell us about yourself and why you want to be an agent.');
-    if (requireConsent && !consent) return problem('consent', 'Please tick the box to give your consent before submitting.');
-    return {
-      input: {
-        name: text(values.name), dateOfBirth: values.dateOfBirth, pincode: values.pincode,
-        city: text(values.city), state: text(values.state),
-        addressLine1: text(values.addressLine1), addressLine2: text(values.addressLine2),
-        email: text(values.email), mobileCountry: values.mobileCountry, mobile,
-        about: text(values.about),
-      },
-    };
+    return null;
+  }
+
+  const consentProblem = () => requireConsent && !consent
+    ? problem('consent', 'Please tick the box to give your consent before submitting.') : null;
+
+  const input = (): AgentInput => ({
+    name: text(values.name), dateOfBirth: values.dateOfBirth, pincode: values.pincode,
+    city: text(values.city), state: text(values.state),
+    addressLine1: text(values.addressLine1), addressLine2: text(values.addressLine2),
+    email: text(values.email), mobileCountry: values.mobileCountry, mobile: mobileNumber(),
+    about: text(values.about),
+  });
+
+  function reject(found: Invalid, onStep: number) {
+    setInvalid(found);
+    if (twoStep && onStep !== step) goTo(onStep, found.field);
+    else focusField(found.field);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current) return;
-    const result = check();
-    if ('problem' in result) {
-      setInvalid(result.problem);
-      (form.current?.elements.namedItem(result.problem.field) as HTMLElement | null)?.focus();
-      return;
+    if (twoStep && step === 1) {
+      // Enter and the Next button both land here: check this step only, then move on.
+      const found = identityProblem() ?? contactProblem();
+      if (found) return reject(found, 1);
+      setInvalid(null);
+      return goTo(2);
     }
+    if (twoStep) {
+      const personal = identityProblem() ?? contactProblem();
+      if (personal) return reject(personal, 1);
+    }
+    const found = twoStep
+      ? addressProblem() ?? consentProblem()
+      : identityProblem() ?? addressProblem() ?? contactProblem() ?? consentProblem();
+    if (found) return reject(found, 2);
     busy.current = true; setSaving(true); setInvalid(null);
-    const message = await onSubmit(result.input);
+    const message = await onSubmit(input());
     busy.current = false; setSaving(false);
     if (message) setInvalid({ field: '', message });
+  }
+
+  function back() {
+    // A message from the server stays, so the applicant can see what to fix.
+    setInvalid((current) => (current?.field ? null : current));
+    goTo(1);
   }
 
   const age = ageFrom(values.dateOfBirth);
@@ -161,35 +223,40 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent }
   });
   const typed = (name: keyof typeof values) => ({ ...field(name), onChange: (e: { target: { value: string } }) => set(name, e.target.value) });
 
-  return (
-    <form ref={form} className="agent-form" onSubmit={submit} noValidate>
+  const identityFields = (
+    <>
       <div className="agent-field agent-field--wide">
         <label htmlFor="agent-name">Name</label>
         <input {...typed('name')} maxLength={100} autoComplete={inDialog ? 'off' : 'name'} required />
       </div>
-      <div className="agent-field">
+      <div className="agent-field agent-field--dob">
         <label htmlFor="agent-dateOfBirth">Date of birth</label>
         <input {...typed('dateOfBirth')} type="date" min="1900-01-01" max={today()} autoComplete={inDialog ? 'off' : 'bday'} required
           aria-describedby={invalid?.field === 'dateOfBirth' ? 'agent-age-rule agent-form-error' : 'agent-age-rule'} />
       </div>
-      <div className="agent-field">
+      <div className="agent-field agent-field--age">
         <label htmlFor="agent-age">Age</label>
         <input id="agent-age" className="agent-input" value={age ?? ''} readOnly data-testid="input-agent-age" />
       </div>
       <p id="agent-age-rule" className="agent-hint agent-field--wide" data-testid="text-agent-age-rule">{AGE_RULE}</p>
-      <div className="agent-field">
+    </>
+  );
+
+  const addressFields = (
+    <>
+      <div className="agent-field agent-field--pincode">
         <label htmlFor="agent-pincode">Pincode</label>
         <input {...field('pincode')} onChange={(e) => changePincode(e.target.value)} inputMode="numeric" autoComplete={inDialog ? 'off' : 'postal-code'} required />
       </div>
-      <div className="agent-field">
+      <div className="agent-field agent-field--city">
         <label htmlFor="agent-city">City</label>
         <input {...typed('city')} readOnly={!manual} maxLength={100} required />
       </div>
-      <div className="agent-field">
+      <div className="agent-field agent-field--state">
         <label htmlFor="agent-state">State</label>
         <input {...typed('state')} readOnly={!manual} maxLength={100} required />
       </div>
-      <div className="agent-field">
+      <div className="agent-field agent-field--country">
         <label htmlFor="agent-country">Country</label>
         <input id="agent-country" className="agent-input" value={lookup === 'found' || manual ? 'India' : ''} readOnly data-testid="input-agent-country" />
       </div>
@@ -207,11 +274,16 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent }
         <label htmlFor="agent-addressLine2">Address line 2 <span>(optional)</span></label>
         <input {...typed('addressLine2')} maxLength={200} autoComplete={inDialog ? 'off' : 'address-line2'} />
       </div>
-      <div className="agent-field agent-field--wide">
+    </>
+  );
+
+  const contactFields = (
+    <>
+      <div className="agent-field agent-field--wide agent-field--email">
         <label htmlFor="agent-email">Email</label>
         <input {...typed('email')} type="email" maxLength={254} autoComplete={inDialog ? 'off' : 'email'} required />
       </div>
-      <div className="agent-field agent-field--wide">
+      <div className="agent-field agent-field--wide agent-field--mobile">
         <label htmlFor="agent-mobile">Mobile number</label>
         <div className="agent-phone">
           <CountryPicker value={values.mobileCountry} onChange={(iso2) => set('mobileCountry', iso2)} modal={inDialog} />
@@ -220,12 +292,27 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent }
       </div>
       <div className="agent-field agent-field--wide">
         <label htmlFor="agent-about">Tell us about yourself and why you want to be an agent{inDialog && <span> (optional)</span>}</label>
-        <textarea {...typed('about')} rows={5} maxLength={ABOUT_LIMIT} required={!inDialog}
+        <textarea {...typed('about')} rows={twoStep ? 3 : 5} maxLength={ABOUT_LIMIT} required={!inDialog}
           aria-describedby={invalid?.field === 'about' ? 'agent-about-count agent-form-error' : 'agent-about-count'} />
         <p id="agent-about-count" className="agent-count" data-testid="text-agent-about-count">
           {values.about.length.toLocaleString('en-US')} / {ABOUT_LIMIT.toLocaleString('en-US')} characters
         </p>
       </div>
+    </>
+  );
+
+  return (
+    <form ref={form} className={`agent-form${twoStep ? ' agent-form--stepped' : ''}`} onSubmit={submit} noValidate>
+      {twoStep && (
+        <div className="agent-step agent-field--wide">
+          <h2 ref={stepHeading} tabIndex={-1} data-testid="text-agent-step">Step {step} of {STEPS.length}<span> · {STEPS[step - 1]}</span></h2>
+          <div className="agent-step__bar" aria-hidden="true">{STEPS.map((name, index) => <i key={name} className={index < step ? 'is-done' : ''} />)}</div>
+        </div>
+      )}
+      {!twoStep && <>{identityFields}{addressFields}{contactFields}</>}
+      {twoStep && step === 1 && <>{identityFields}{contactFields}</>}
+      {twoStep && step === 2 && addressFields}
+      {(!twoStep || step === 2) && <>
       {requireConsent && (
         <label className="consent agent-consent agent-field--wide">
           <input type="checkbox" name="consent" checked={consent} required data-testid="input-agent-consent"
@@ -234,8 +321,24 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent }
           <span>I have read the <a href={`${import.meta.env.BASE_URL}privacy#agent-registration`} target="_blank" rel="noreferrer">Privacy Policy</a> and consent to HABLAR processing my personal details to review my agent application, under India&apos;s DPDP Act and the GDPR where applicable.</span>
         </label>
       )}
+      </>}
       {invalid && <p id="agent-form-error" className="form-status form-status--error agent-field--wide" role="alert" data-testid="text-agent-form-error">{invalid.message}</p>}
-      <div className="agent-actions agent-field--wide">{actions(saving)}</div>
+      <div className="agent-actions agent-field--wide">
+        {twoStep && step === 1 ? (
+          <button key="next" type="submit" className="button-primary" data-testid="button-agent-next">
+            Next <ArrowRight size={17} aria-hidden="true" />
+          </button>
+        ) : (
+          <>
+            {twoStep && (
+              <button key="back" type="button" className="agent-back" onClick={back} disabled={saving} data-testid="button-agent-back">
+                <ArrowLeft size={16} aria-hidden="true" /> Back
+              </button>
+            )}
+            {actions(saving)}
+          </>
+        )}
+      </div>
     </form>
   );
 }

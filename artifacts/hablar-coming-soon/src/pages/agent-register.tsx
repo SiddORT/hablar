@@ -54,8 +54,8 @@ export default function AgentRegisterPage() {
               <p data-testid="text-agent-confirmation">{confirmation}</p>
             </div>
           ) : (
-            <AgentForm requireConsent onSubmit={register} actions={(saving) => (
-              <button type="submit" className="button-primary" disabled={saving} data-testid="button-register-agent">
+            <AgentForm requireConsent twoStep onSubmit={register} actions={(saving) => (
+              <button key="submit" type="submit" className="button-primary" disabled={saving} data-testid="button-register-agent">
                 {saving ? 'Sending…' : 'Submit registration'} <ArrowUpRight size={17} aria-hidden="true" />
               </button>
             )} />

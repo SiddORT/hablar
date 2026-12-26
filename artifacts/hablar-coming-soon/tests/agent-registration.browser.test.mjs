@@ -420,3 +420,114 @@ test('keyboard users can complete public agent registration and recover from val
   assert.equal(await page.getByTestId('text-agent-confirmation').innerText(), 'Your registration was received.');
   assert.equal(submittedBody.consent, true);
 });
+
+test('registration card fits desktop, laptop, tablet, and phone layouts in every form state', async (t) => {
+  const viewports = [
+    { name: 'desktop', width: 1440, height: 900, stacked: false },
+    { name: 'short laptop', width: 1280, height: 640, stacked: false },
+    { name: 'tablet', width: 768, height: 900, stacked: true },
+    { name: 'phone', width: 390, height: 844, stacked: true },
+    { name: 'narrow phone', width: 320, height: 740, stacked: true },
+  ];
+
+  for (const viewport of viewports) {
+    await t.test(viewport.name, async (t) => {
+      const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } });
+      t.after(() => page.close());
+
+      let registrationAttempt = 0;
+      await page.route('**/api/pincodes/110001', (route) => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ city: 'New Delhi', state: 'Delhi' }),
+      }));
+      await page.route('**/api/agents/register', (route) => {
+        registrationAttempt += 1;
+        return route.fulfill({
+          status: registrationAttempt === 1 ? 409 : 201,
+          contentType: 'application/json',
+          body: JSON.stringify(registrationAttempt === 1
+            ? { detail: 'This registration needs review.' }
+            : { message: 'Your agent registration has been received.' }),
+        });
+      });
+
+      await page.goto(`${appUrl}/portals/agent-registration`, { waitUntil: 'networkidle' });
+
+      const assertCardLayout = async (state) => {
+        const layout = await page.evaluate(() => {
+          const split = document.querySelector('.register-split');
+          const art = document.querySelector('.register-art');
+          const card = document.querySelector('.agent-card');
+          const splitBox = split.getBoundingClientRect();
+          const artBox = art.getBoundingClientRect();
+          const cardBox = card.getBoundingClientRect();
+          return {
+            viewportWidth: document.documentElement.clientWidth,
+            documentWidth: document.documentElement.scrollWidth,
+            splitWidth: splitBox.width,
+            splitLeft: splitBox.left,
+            art: { left: artBox.left, right: artBox.right, top: artBox.top, bottom: artBox.bottom, width: artBox.width },
+            card: { left: cardBox.left, right: cardBox.right, top: cardBox.top, bottom: cardBox.bottom, width: cardBox.width },
+          };
+        });
+
+        assert.ok(
+          layout.documentWidth <= layout.viewportWidth + 1,
+          `${state}: document scrolls sideways (${layout.documentWidth}px > ${layout.viewportWidth}px)`,
+        );
+        assert.ok(layout.splitWidth <= layout.viewportWidth, `${state}: card is wider than the viewport`);
+
+        if (viewport.stacked) {
+          assert.ok(
+            layout.art.bottom <= layout.card.top + 1,
+            `${state}: illustration panel should be above the form on narrow screens`,
+          );
+          assert.ok(Math.abs(layout.art.left - layout.card.left) <= 1, `${state}: stacked panels should align`);
+        } else {
+          assert.ok(
+            Math.abs(layout.art.width - layout.card.width) <= 1,
+            `${state}: desktop illustration and form halves should be equal`,
+          );
+          assert.ok(Math.abs(layout.art.left - layout.splitLeft) <= 1, `${state}: illustration starts at the card edge`);
+          assert.ok(Math.abs(layout.art.right - layout.card.left) <= 1, `${state}: desktop halves should meet without a gap`);
+        }
+      };
+
+      await assertCardLayout('step 1');
+      await page.getByTestId('button-agent-next').click();
+      await page.getByTestId('text-agent-form-error').waitFor({ state: 'visible' });
+      await assertCardLayout('step 1 validation error');
+
+      const firstStepValues = {
+        name: 'Layout Test Agent',
+        dateOfBirth: '1990-01-01',
+        email: 'layout@example.com',
+        mobile: '9876543210',
+        about: 'I want to support people who need someone to listen.',
+      };
+      for (const [field, value] of Object.entries(firstStepValues)) {
+        await page.getByTestId(`input-agent-${field}`).fill(value);
+      }
+
+      await page.getByTestId('button-agent-next').click();
+      await page.getByTestId('text-agent-step').getByText('Step 2 of 2').waitFor();
+      await assertCardLayout('step 2');
+
+      await page.getByTestId('input-agent-pincode').fill('110001');
+      await page.waitForFunction(() =>
+        document.querySelector('[data-testid="input-agent-city"]')?.value === 'New Delhi',
+      );
+      await page.getByTestId('input-agent-addressLine1').fill('1 Example Street');
+      await page.getByTestId('input-agent-consent').check();
+      await page.getByTestId('button-register-agent').click();
+      await page.getByTestId('text-agent-form-error').waitFor({ state: 'visible' });
+      await assertCardLayout('step 2 server error');
+
+      await page.getByTestId('button-register-agent').click();
+      await page.getByTestId('text-agent-confirmation').waitFor({ state: 'visible' });
+      await assertCardLayout('confirmation');
+      assert.equal(registrationAttempt, 2, 'the confirmation follows a retry after the error');
+    });
+  }
+});

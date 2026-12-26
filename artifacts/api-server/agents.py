@@ -17,8 +17,8 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_v
 from slowapi import Limiter
 
 from admin_auth import actor_names, client_details, locked_session, require_intent, unauthorized
-from agent_auth import (create_invitation, end_agent_sessions, invalidate_invitation, last_invited,
-                        mark_sent)
+from agent_auth import (create_invitation, end_agent_sessions, first_password_set, invalidate_invitation,
+                        last_invited, mark_sent)
 from auth_crypto import FIELDS, decrypt, decrypt_value, lookup
 from auth_store import audit, insert_record, now, stamp, update_record
 from communication_settings import load_email_configuration
@@ -136,7 +136,7 @@ async def resolved(payload: AgentInput) -> dict:
     return {**data, "city": payload.city or place["city"], "state": payload.state or place["state"]}
 
 
-def agent(row, names, invited={}):
+def agent(row, names, invited={}, password_set={}):
     # Admin-added agents from before creators were recorded keep showing "Admin".
     creator = "Self-registered" if row["source"] == "self" else names.get(row["created_by"]) or "Admin"
     changed = row["updated_at"] != row["created_at"]
@@ -146,7 +146,8 @@ def agent(row, names, invited={}):
             "status": row["status"], "createdAt": row["created_at"].isoformat(),
             "createdBy": creator, "updatedBy": names.get(row["updated_by"]),
             "updatedAt": row["updated_at"].isoformat() if changed else None,
-            "lastInvitedAt": invited.get(row["id"])}
+            "lastInvitedAt": invited.get(row["id"]),
+            "passwordSetAt": password_set.get(row["id"])}
 
 
 def lookups(data):
@@ -194,7 +195,8 @@ async def list_agents(
     async with request.app.state.db_pool.acquire() as conn:
         names = await actor_names(conn, shown)
         invited = await last_invited(conn, [row["id"] for row in shown])
-    return {"items": [agent(row, names, invited) for row in shown],
+        password_set = await first_password_set(conn, [row["id"] for row in shown])
+    return {"items": [agent(row, names, invited, password_set) for row in shown],
             "total": total, "page": page, "pageSize": pageSize, "totalPages": pages}
 
 
@@ -207,11 +209,12 @@ async def mutate(request, write):
             row = await write(conn, current["user_id"])
             names = await actor_names(conn, [row]) if row else {}
             invited = await last_invited(conn, [row["id"]]) if row else {}
+            password_set = await first_password_set(conn, [row["id"]]) if row else {}
     except asyncpg.UniqueViolationError:
         raise HTTPException(409, DUPLICATE) from None
     if row is None:
         raise HTTPException(404, "Agent not found. Refresh the list and try again.")
-    return agent(row, names, invited)
+    return agent(row, names, invited, password_set)
 
 
 @router.post("", status_code=201)

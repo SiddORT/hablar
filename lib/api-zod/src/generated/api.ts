@@ -49,7 +49,8 @@ export const GetAgentsResponse = zod.object({
   "createdBy": zod.string().nullable(),
   "updatedBy": zod.string().nullable(),
   "updatedAt": zod.coerce.date().nullable(),
-  "lastInvitedAt": zod.coerce.date().nullable()
+  "lastInvitedAt": zod.coerce.date().nullable(),
+  "passwordSetAt": zod.coerce.date().nullable().describe('When the agent first set a password; null if never, or before this was recorded')
 })),
   "total": zod.number().int(),
   "page": zod.number().int(),
@@ -122,7 +123,8 @@ export const CreateAgentResponse = zod.object({
   "createdBy": zod.string().nullable(),
   "updatedBy": zod.string().nullable(),
   "updatedAt": zod.coerce.date().nullable(),
-  "lastInvitedAt": zod.coerce.date().nullable()
+  "lastInvitedAt": zod.coerce.date().nullable(),
+  "passwordSetAt": zod.coerce.date().nullable().describe('When the agent first set a password; null if never, or before this was recorded')
 })
 
 
@@ -194,7 +196,8 @@ export const UpdateAgentResponse = zod.object({
   "createdBy": zod.string().nullable(),
   "updatedBy": zod.string().nullable(),
   "updatedAt": zod.coerce.date().nullable(),
-  "lastInvitedAt": zod.coerce.date().nullable()
+  "lastInvitedAt": zod.coerce.date().nullable(),
+  "passwordSetAt": zod.coerce.date().nullable().describe('When the agent first set a password; null if never, or before this was recorded')
 })
 
 
@@ -230,7 +233,8 @@ export const SetAgentStatusResponse = zod.object({
   "createdBy": zod.string().nullable(),
   "updatedBy": zod.string().nullable(),
   "updatedAt": zod.coerce.date().nullable(),
-  "lastInvitedAt": zod.coerce.date().nullable()
+  "lastInvitedAt": zod.coerce.date().nullable(),
+  "passwordSetAt": zod.coerce.date().nullable().describe('When the agent first set a password; null if never, or before this was recorded')
 })
 
 

@@ -667,7 +667,7 @@ test('the admin edits existing agents with their saved location intact', async (
   const base = {
     dateOfBirth: '1990-04-15', addressLine1: '1 Main Road', addressLine2: '', mobileCountry: 'in',
     about: '', source: 'admin', status: 'Active', createdAt: expiry, createdBy: 'Admin', updatedBy: null,
-    updatedAt: null, lastInvitedAt: null,
+    updatedAt: null, lastInvitedAt: null, passwordSetAt: null,
   };
   // A district spelling that the list does not have.
   const indian = { ...base, id: 'a1', name: 'Asha', email: 'asha@example.com', mobile: '+919876543210',
@@ -746,7 +746,7 @@ test('the admin agent row menu runs each action, shows progress and keeps focus'
   const active = {
     id: 'a1', name: 'Asha', email: 'asha@example.com', mobile: '+919876543210', mobileCountry: 'in', dateOfBirth: '1990-04-15',
     addressLine1: '1 Main Road', addressLine2: '', country: 'India', state: 'Karnataka', city: 'Bengaluru', pincode: '560001',
-    about: '', source: 'admin', status: 'Active', createdAt: expiry, createdBy: 'Admin', updatedBy: null, updatedAt: null, lastInvitedAt: null,
+    about: '', source: 'admin', status: 'Active', createdAt: expiry, createdBy: 'Admin', updatedBy: null, updatedAt: null, lastInvitedAt: null, passwordSetAt: null,
   };
   const inactive = { ...active, id: 'a2', name: 'Bea', email: 'bea@example.com', status: 'Inactive' };
   const actions = [];

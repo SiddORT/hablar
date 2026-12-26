@@ -1338,7 +1338,7 @@ components:
         status: {type: string, enum: [Active, Inactive]}
     Agent:
       type: object
-      required: [id, name, dateOfBirth, pincode, city, state, country, addressLine1, addressLine2, email, mobileCountry, mobile, about, source, status, createdAt, createdBy, updatedBy, updatedAt, lastInvitedAt]
+      required: [id, name, dateOfBirth, pincode, city, state, country, addressLine1, addressLine2, email, mobileCountry, mobile, about, source, status, createdAt, createdBy, updatedBy, updatedAt, lastInvitedAt, passwordSetAt]
       properties:
         id: {type: string, format: uuid}
         dateOfBirth: {type: string, format: date}
@@ -1360,6 +1360,7 @@ components:
         updatedBy: {type: [string, "null"]}
         updatedAt: {type: [string, "null"], format: date-time}
         lastInvitedAt: {type: [string, "null"], format: date-time}
+        passwordSetAt: {type: [string, "null"], format: date-time, description: "When the agent first set a password; null if never, or before this was recorded"}
     AgentInvitationResult:
       type: object
       required: [sent, message]

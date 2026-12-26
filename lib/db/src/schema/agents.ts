@@ -45,6 +45,7 @@ export const agentCredentialsTable = pgTable("agent_credentials", {
   passwordAlgorithm: bytea("password_algorithm"),
   passwordSalt: bytea("password_salt"),
   passwordDigest: bytea("password_digest"),
+  firstSetAt: bytea("first_set_at"),
   keyVersion: smallint("key_version").notNull(),
 });
 export const agentInvitationsTable = pgTable("agent_invitations", {

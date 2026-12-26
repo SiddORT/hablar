@@ -43,7 +43,7 @@ FIELDS = {
     },
     "agent_credentials": {
         "password_algorithm": "verifier.algorithm", "password_salt": "verifier.salt",
-        "password_digest": "verifier.digest",
+        "password_digest": "verifier.digest", "first_set_at": "firstSetAt",
     },
     "agent_invitations": {"sent_at": "sentAt", "expires_at": "expiresAt"},
     "users": {

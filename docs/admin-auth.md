@@ -31,6 +31,10 @@ allowed). Links are built only from it, never from request headers. Without it,
   works for Active agents. It also explains why it cannot send when the Agent
   invitation email template is inactive or unreadable, or email is not set up.
   The Agents page shows when the mail server last accepted an invitation.
+- The Agents page also shows when each agent first set a password. Resets and new
+  invitations keep that date; passwords set before
+  `0021_agent_first_password_set.sql` have none. Apply that migration before
+  starting the API.
 - The email links to `/portals/agent-set-password#token=…`. Only a keyed hash of
   the token is stored. The link works once and lasts 72 hours
   (`AGENT_INVITE_SECONDS`, up to 604800). A new invitation replaces earlier

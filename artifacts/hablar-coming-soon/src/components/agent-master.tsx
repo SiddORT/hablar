@@ -268,7 +268,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
         )}
         {(showSkeleton || items.length > 0) && (
           <div className={`aw-table-wrap${loading ? ' lm-stale' : ''}`} role="region" aria-label="Agents table" tabIndex={0}>
-            <table className="aw-table lm-table">
+            <table className="aw-table lm-table ag-table">
               <thead>
                 <tr>
                   <th scope="col">Sr. No.</th>
@@ -278,13 +278,14 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                   <th scope="col">Country</th>
                   <th scope="col" className="aw-audit-h">Created details</th>
                   <th scope="col" className="aw-audit-h">Updated details</th>
+                  <th scope="col">Agent since</th>
                   <th scope="col">Status</th>
                   <th scope="col" className="lm-act-h">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {showSkeleton
-                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 9 }, (_, j) => <td key={j}><i /></td>)}</tr>)
+                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 10 }, (_, j) => <td key={j}><i /></td>)}</tr>)
                   : items.map((agent, i) => {
                     const rowBusy = busyIds.has(agent.id);
                     const sending = sendingIds.has(agent.id);
@@ -298,9 +299,12 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                         <td>{agent.country}</td>
                         <AuditCell by={agent.createdBy} at={agent.createdAt} when={when} />
                         <AuditCell by={agent.updatedBy} at={agent.updatedAt} when={when} />
-                        <td><span className={`aw-pill ${agent.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-agent-${agent.id}`}>{agent.status}</span>
-                          {agent.lastInvitedAt && <span className="aw-sub" data-testid={`text-invited-agent-${agent.id}`}>Invited {when(agent.lastInvitedAt)}</span>}
+                        <td className="ag-since" data-testid={`since-agent-${agent.id}`}>
+                          {([['Added', agent.createdAt], ['Invited', agent.lastInvitedAt], ['Password set', agent.passwordSetAt]] as const).map(([label, at]) => (
+                            <div key={label}><span className="ag-since-label">{label}:</span> {at ? when(at) : '—'}</div>
+                          ))}
                         </td>
+                        <td><span className={`aw-pill ${agent.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-agent-${agent.id}`}>{agent.status}</span></td>
                         <td>
                           <RowActions disabled={rowBusy || loading} menuLabel={`Actions for ${agent.name}`} menuTestId={`button-actions-agent-${agent.id}`}
                             actions={[

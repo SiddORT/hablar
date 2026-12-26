@@ -279,3 +279,7 @@
 .aw-shell .aw-table.lm-table { min-width: 1000px; }
 .aw-shell .aw-table.im-table { min-width: 1150px; }
 @media (max-width: 560px) { .aw-shell .aw-table.im-table { min-width: 1050px; } }
+/* Agents has one more column: each labelled date stays on one line. */
+.aw-shell .aw-table.ag-table { min-width: 1380px; }
+.ag-since { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ag-since-label { color: var(--theme-muted); }

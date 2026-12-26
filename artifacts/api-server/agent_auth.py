@@ -137,6 +137,25 @@ async def usable_password_reset(conn, token_hash):
     return agent_id
 
 
+# Passwords
+
+async def save_password(conn, agent_id, verifier):
+    """Replace the agent's password, keeping when the first one was set. The caller locks the agent."""
+    row = await conn.fetchrow("SELECT * FROM agent_credentials WHERE id=$1 FOR UPDATE", agent_id)
+    # A password from before the date was recorded stays without one.
+    first_set_at = decrypt("agent_credentials", row)["firstSetAt"] if row else stamp(now())
+    await conn.execute("DELETE FROM agent_credentials WHERE id=$1", agent_id)
+    await insert_record(conn, "agent_credentials", agent_id,
+                        {"verifier": verifier, "firstSetAt": first_set_at}, id=agent_id)
+
+
+async def first_password_set(conn, agent_ids):
+    rows = await conn.fetch("SELECT id,first_set_at,key_version FROM agent_credentials "
+                            "WHERE id = ANY($1::uuid[])", list(agent_ids))
+    return {row["id"]: decrypt_value("agent_credentials", row["id"], "first_set_at",
+                                     row["first_set_at"], row["key_version"]) for row in rows}
+
+
 # Sessions
 
 async def end_agent_sessions(conn, agent_id):
@@ -252,8 +271,7 @@ async def set_password(request: Request, payload: SetPasswordInput):
         agent_id = await usable_invitation(conn, token_hash)
         if not agent_id:
             raise HTTPException(400, BAD_LINK)
-        await conn.execute("DELETE FROM agent_credentials WHERE id=$1", agent_id)
-        await insert_record(conn, "agent_credentials", agent_id, {"verifier": verifier}, id=agent_id)
+        await save_password(conn, agent_id, verifier)
         await invalidate_invitation(conn, agent_id)
         await end_agent_sessions(conn, agent_id)
     return Response(status_code=204)
@@ -275,8 +293,7 @@ async def reset_password(request: Request, payload: AgentPasswordResetInput):
         agent_id = await usable_password_reset(conn, token_hash)
         if not agent_id:
             raise HTTPException(400, BAD_RESET_LINK)
-        await conn.execute("DELETE FROM agent_credentials WHERE id=$1", agent_id)
-        await insert_record(conn, "agent_credentials", agent_id, {"verifier": verifier}, id=agent_id)
+        await save_password(conn, agent_id, verifier)
         await invalidate_invitation(conn, agent_id)
         await end_agent_sessions(conn, agent_id)
     return Response(status_code=204)

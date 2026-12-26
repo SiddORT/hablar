@@ -33,4 +33,9 @@ export interface Agent {
   updatedAt: Date | null;
   /** @nullable */
   lastInvitedAt: Date | null;
+  /**
+     * When the agent first set a password; null if never, or before this was recorded
+     * @nullable
+     */
+  passwordSetAt: Date | null;
 }

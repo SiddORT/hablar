@@ -163,6 +163,43 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
         for secret in (PASSWORD, token, session, EMAIL, BASE):
             self.assertNotIn(secret, json.dumps(logs))
 
+    async def listed(self):
+        status, body = await admin("GET", "/api/auth/agents")
+        self.assertEqual(status, 200)
+        return next(item for item in body["items"] if item["id"] == str(self.id))
+
+    async def test_first_password_date_survives_resets_and_invitations(self):
+        self.assertIsNone((await self.listed())["passwordSetAt"])
+        token = await self.link()
+        self.assertIsNone((await self.listed())["passwordSetAt"])
+        self.assertEqual(await self.set_password(token), 204)
+        first = (await self.listed())["passwordSetAt"]
+        self.assertIsNotNone(first)
+        stored = await self.pool.fetchval("SELECT first_set_at FROM agent_credentials")
+        self.assertNotIn(first.encode(), stored)
+
+        self.assertEqual(await self.reset_password(await self.reset_link(), "a reset password"), 204)
+        self.assertEqual((await self.listed())["passwordSetAt"], first)
+        token = await self.link()
+        self.assertEqual((await self.listed())["passwordSetAt"], first)
+        self.assertEqual(await self.set_password(token, "a replacement password"), 204)
+        self.assertEqual((await self.listed())["passwordSetAt"], first)
+        # Other admin changes answer with the same date.
+        status, body = await admin("PATCH", f"/api/auth/agents/{self.id}/status", {"status": "Inactive"})
+        self.assertEqual((status, body["passwordSetAt"]), (200, first))
+
+    async def test_passwords_from_before_the_date_was_recorded_stay_undated(self):
+        self.assertEqual(await self.set_password(await self.link()), 204)
+        # As the migration leaves an existing credential.
+        await self.pool.execute("UPDATE agent_credentials SET first_set_at=NULL")
+        self.assertIsNone((await self.listed())["passwordSetAt"])
+        self.assertEqual((await self.login())[0], 200)
+        self.assertEqual(await self.reset_password(await self.reset_link(), "a reset password"), 204)
+        self.assertIsNone((await self.listed())["passwordSetAt"])
+        self.assertEqual(await self.set_password(await self.link(), "a replacement password"), 204)
+        self.assertIsNone((await self.listed())["passwordSetAt"])
+        self.assertEqual((await self.login("a replacement password"))[0], 200)
+
     async def test_expired_and_replaced_links(self):
         first = await self.link()
         second = await self.link()

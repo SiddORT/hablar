@@ -242,6 +242,11 @@ export interface Agent {
   updatedAt: string | null;
   /** @nullable */
   lastInvitedAt: string | null;
+  /**
+     * When the agent first set a password; null if never, or before this was recorded
+     * @nullable
+     */
+  passwordSetAt: string | null;
 }
 
 export interface AgentInvitationResult {

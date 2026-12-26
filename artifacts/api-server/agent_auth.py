@@ -164,13 +164,15 @@ async def last_invited(conn, agent_ids):
     return {row["id"]: decrypt("agent_invitations", row)["sentAt"] for row in rows}
 
 
-async def expired_unused_invitations(conn, agent_ids):
-    """Agents with a still-recorded invitation token whose deadline has passed."""
+async def invitation_expiry_details(conn, agent_ids):
+    """Return deadlines and expired IDs for still-recorded invitation tokens only."""
     rows = await conn.fetch(
         "SELECT i.*, c.id AS credential_id FROM agent_invitations i "
         "LEFT JOIN agent_credentials c ON c.id=i.id WHERE i.id = ANY($1::uuid[])",
         list(agent_ids))
+    expiries = {}
     expired_ids = set()
+    at = now()
     for row in rows:
         content = decrypt("agent_invitations", row)
         link_type = content.get("linkType")
@@ -179,8 +181,17 @@ async def expired_unused_invitations(conn, agent_ids):
         if link_type is None and row["credential_id"] is None:
             link_type = "invitation"
         if (link_type == "invitation" and row["token_hash"] is not None
-                and content.get("expiresAt") and now() >= instant(content["expiresAt"])):
-            expired_ids.add(row["id"])
+                and content.get("expiresAt")):
+            expires_at = instant(content["expiresAt"])
+            expiries[row["id"]] = content["expiresAt"]
+            if at >= expires_at:
+                expired_ids.add(row["id"])
+    return expiries, expired_ids
+
+
+async def expired_unused_invitations(conn, agent_ids):
+    """Agents with a still-recorded invitation token whose deadline has passed."""
+    _, expired_ids = await invitation_expiry_details(conn, agent_ids)
     return expired_ids
 
 

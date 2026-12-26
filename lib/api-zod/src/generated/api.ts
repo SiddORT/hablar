@@ -51,6 +51,7 @@ export const GetAgentsResponse = zod.object({
   "updatedAt": zod.coerce.date().nullable(),
   "lastInvitedAt": zod.coerce.date().nullable(),
   "passwordSetAt": zod.coerce.date().nullable().describe('When the agent first set a password; null if never, or before this was recorded'),
+  "invitationExpiresAt": zod.coerce.date().nullable().describe('Deadline for the current unused invitation; null when there is no current invitation'),
   "invitationExpired": zod.boolean().describe('Whether an unused agent invitation link has expired')
 })),
   "total": zod.number().int(),
@@ -126,6 +127,7 @@ export const CreateAgentResponse = zod.object({
   "updatedAt": zod.coerce.date().nullable(),
   "lastInvitedAt": zod.coerce.date().nullable(),
   "passwordSetAt": zod.coerce.date().nullable().describe('When the agent first set a password; null if never, or before this was recorded'),
+  "invitationExpiresAt": zod.coerce.date().nullable().describe('Deadline for the current unused invitation; null when there is no current invitation'),
   "invitationExpired": zod.boolean().describe('Whether an unused agent invitation link has expired')
 })
 
@@ -200,6 +202,7 @@ export const UpdateAgentResponse = zod.object({
   "updatedAt": zod.coerce.date().nullable(),
   "lastInvitedAt": zod.coerce.date().nullable(),
   "passwordSetAt": zod.coerce.date().nullable().describe('When the agent first set a password; null if never, or before this was recorded'),
+  "invitationExpiresAt": zod.coerce.date().nullable().describe('Deadline for the current unused invitation; null when there is no current invitation'),
   "invitationExpired": zod.boolean().describe('Whether an unused agent invitation link has expired')
 })
 
@@ -238,6 +241,7 @@ export const SetAgentStatusResponse = zod.object({
   "updatedAt": zod.coerce.date().nullable(),
   "lastInvitedAt": zod.coerce.date().nullable(),
   "passwordSetAt": zod.coerce.date().nullable().describe('When the agent first set a password; null if never, or before this was recorded'),
+  "invitationExpiresAt": zod.coerce.date().nullable().describe('Deadline for the current unused invitation; null when there is no current invitation'),
   "invitationExpired": zod.boolean().describe('Whether an unused agent invitation link has expired')
 })
 

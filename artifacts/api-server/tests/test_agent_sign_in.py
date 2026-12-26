@@ -5,7 +5,7 @@ import re
 import smtplib
 import unittest
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
 os.environ.setdefault("SESSION_SECRET", "test-only-session-secret-32-bytes-long")
@@ -62,6 +62,33 @@ class InvitationTemplateTests(unittest.TestCase):
                                                 Template(subject="Hi", **change)), change)
         self.assertIsNone(check_template("agent_invitation", "email",
                                          Template(subject="Hi", text="{{invitation_link}}")))
+
+
+class InvitationExpiryDetailsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_only_unused_invitation_tokens_expose_deadlines(self):
+        at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        rows = [
+            {"id": "active", "token_hash": b"active", "credential_id": "credential",
+             "content": {"linkType": "invitation", "expiresAt": "2026-01-02T00:00:00+00:00"}},
+            {"id": "expired", "token_hash": b"expired", "credential_id": None,
+             "content": {"linkType": "invitation", "expiresAt": "2025-12-31T00:00:00+00:00"}},
+            {"id": "legacy", "token_hash": b"legacy", "credential_id": None,
+             "content": {"expiresAt": "2026-01-03T00:00:00+00:00"}},
+            {"id": "reset", "token_hash": b"reset", "credential_id": "credential",
+             "content": {"linkType": "password_reset", "expiresAt": "2025-12-30T00:00:00+00:00"}},
+            {"id": "consumed", "token_hash": None, "credential_id": None,
+             "content": {"linkType": "invitation", "expiresAt": "2026-01-02T00:00:00+00:00"}},
+            {"id": "legacy_reset", "token_hash": b"legacy-reset", "credential_id": "credential",
+             "content": {"expiresAt": "2025-12-30T00:00:00+00:00"}},
+        ]
+        conn = type("Connection", (), {"fetch": AsyncMock(return_value=rows)})()
+        with (patch.object(agent_auth, "decrypt", side_effect=lambda _table, row: row["content"]),
+              patch.object(agent_auth, "now", return_value=at),
+              patch.object(agent_auth, "instant", side_effect=datetime.fromisoformat)):
+            expiries, expired_ids = await agent_auth.invitation_expiry_details(conn, ["agent"])
+
+        self.assertEqual(set(expiries), {"active", "expired", "legacy"})
+        self.assertEqual(expired_ids, {"expired"})
 
 
 @unittest.skipUnless(os.environ.get("COMMUNICATION_POSTGRES_TESTS") == "1",
@@ -140,16 +167,23 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
                                       {"status": status}))[0], 200)
 
     async def test_invitation_sign_in_sign_out_and_activity_log(self):
-        self.assertIsNone((await admin("GET", "/api/auth/agents"))[1]["items"][0]["lastInvitedAt"])
+        listed = (await admin("GET", "/api/auth/agents"))[1]["items"][0]
+        self.assertIsNone(listed["lastInvitedAt"])
+        self.assertIsNone(listed["invitationExpiresAt"])
         token = await self.link()
         self.assertEqual(self.send.await_args.args[1]["To"], EMAIL)
-        self.assertIsNotNone((await admin("GET", "/api/auth/agents"))[1]["items"][0]["lastInvitedAt"])
+        listed = (await admin("GET", "/api/auth/agents"))[1]["items"][0]
+        self.assertIsNotNone(listed["lastInvitedAt"])
+        self.assertIsNotNone(listed["invitationExpiresAt"])
+        self.assertGreater(instant(listed["invitationExpiresAt"]), now())
+        self.assertFalse(listed["invitationExpired"])
         row = await self.pool.fetchrow("SELECT * FROM agent_invitations")
         self.assertEqual(bytes(row["token_hash"]), lookup("agent-invite", token))
         self.assertNotIn(token.encode(), b"".join(v for v in row.values() if isinstance(v, bytes)))
 
         self.assertEqual(await self.set_password(token, "short"), 422)
         self.assertEqual(await self.set_password(token), 204)
+        self.assertIsNone((await self.listed())["invitationExpiresAt"])
         self.assertEqual(await self.set_password(token, "another long password"), 400)
         status, _, session = await self.login()
         self.assertEqual(status, 200)
@@ -228,14 +262,18 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
             data.pop("linkType", None)
             await update_record(conn, "agent_invitations", self.id,
                                 {**data, "expiresAt": stamp(now())})
-        self.assertTrue((await self.listed())["invitationExpired"])
+        listed = await self.listed()
+        self.assertTrue(listed["invitationExpired"])
+        self.assertIsNotNone(listed["invitationExpiresAt"])
 
         invitation = await self.link()
         self.assertFalse((await self.listed())["invitationExpired"])
         self.assertEqual(await self.set_password(invitation), 204)
         self.assertFalse((await self.listed())["invitationExpired"])
+        self.assertIsNone((await self.listed())["invitationExpiresAt"])
 
         await self.reset_link()
+        self.assertIsNone((await self.listed())["invitationExpiresAt"])
         async with self.pool.acquire() as conn:
             row = await conn.fetchrow("SELECT * FROM agent_invitations WHERE id=$1", self.id)
             data = decrypt("agent_invitations", row)

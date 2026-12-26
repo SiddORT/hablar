@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowUpRight, Check } from 'lucide-react';
 import { AgentForm } from '@/components/agent-form';
 import { BrandLogo } from '@/components/brand-logo';
 import { PortalShell } from '@/components/portal-shell';
+import listeningArt from '@/assets/agent-register-listening.webp';
 
 export default function AgentRegisterPage() {
   const [confirmation, setConfirmation] = useState<string | null>(null);
@@ -32,22 +33,25 @@ export default function AgentRegisterPage() {
 
   return (
     <PortalShell labelledBy="agent-register-heading" register>
-      <div className="register-layout">
-        <div className="register-intro">
+      <div className="register-split">
+        <div className="register-art">
+          <img className="register-art__image" src={listeningArt} alt="Illustration of two people talking and listening over tea" width={900} height={1200} />
           <Link href="/" className="register-logo" aria-label="HABLAR home" data-testid="link-home">
             <BrandLogo src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`} alt="HABLAR — Your safe space to express" />
           </Link>
-          <span className="section-kicker">Agent portal</span>
-          {confirmation ? (
-            <h1 id="agent-register-heading" ref={heading} tabIndex={-1}>Registration received</h1>
-          ) : (
-            <>
-              <h1 id="agent-register-heading">Register as an agent</h1>
-              <p>Tell us about yourself. Every field is needed unless marked optional.</p>
-            </>
-          )}
         </div>
         <div className={`agent-card${confirmation ? ' agent-card--confirmed' : ''}`}>
+          <div className="register-intro">
+            <span className="section-kicker">Agent portal</span>
+            {confirmation ? (
+              <h1 id="agent-register-heading" ref={heading} tabIndex={-1}>Registration received</h1>
+            ) : (
+              <>
+                <h1 id="agent-register-heading">Register as an agent</h1>
+                <p>Tell us about yourself. Every field is needed unless marked optional.</p>
+              </>
+            )}
+          </div>
           {confirmation ? (
             <div role="status">
               <div className="admin-check" aria-hidden="true"><Check size={24} /></div>

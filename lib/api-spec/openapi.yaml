@@ -1631,9 +1631,10 @@ components:
         expiresInMinutes: {type: integer}
     ListenerRegistration:
       type: object
-      required: [message]
+      required: [message, signupCoins]
       properties:
         message: {type: string}
+        signupCoins: {type: integer, minimum: 0, description: HABLAR coins credited to the new caller's wallet}
     Listener:
       type: object
       required: [id, firstName, lastName, email, mobileCountry, mobile, gender, dateOfBirth, age, language, createdAt, walletBalance]

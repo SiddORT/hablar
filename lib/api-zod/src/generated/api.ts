@@ -584,8 +584,13 @@ export const RegisterListenerBody = zod.object({
   "code": zod.string().regex(registerListenerBodyCodeRegExp)
 })
 
+export const registerListenerResponseSignupCoinsMin = 0;
+
+
+
 export const RegisterListenerResponse = zod.object({
-  "message": zod.string()
+  "message": zod.string(),
+  "signupCoins": zod.number().int().min(registerListenerResponseSignupCoinsMin).describe('HABLAR coins credited to the new caller\'s wallet')
 })
 
 

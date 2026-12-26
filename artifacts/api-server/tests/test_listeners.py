@@ -240,7 +240,9 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
     async def register_person(self, number):
         change = {"email": f"caller{number}@example.com", "mobile": f"+91987654320{number}"}
         code = await self.request_code(**change)
-        self.assertEqual(await self.register(code, **change), (201, None))
+        status, response = await call("POST", REGISTER, self.details(code=code, **change), token=None)
+        self.assertEqual(status, 201)
+        return response
 
     async def wallets(self):
         """Each wallet's balance and credit records, oldest caller first."""
@@ -253,13 +255,14 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         return [(row["balance"], row["credits"], row["kinds"]) for row in rows]
 
     async def test_registration_credits_the_current_signup_credit_once(self):
-        await self.register_person(0)  # Never set, so 0.
+        responses = [await self.register_person(0)]  # Never set, so 0.
         await self.set_credit(50)
-        await self.register_person(1)
+        responses.append(await self.register_person(1))
         await self.set_credit(0)
-        await self.register_person(2)
+        responses.append(await self.register_person(2))
         await self.set_credit(75)
-        await self.register_person(3)
+        responses.append(await self.register_person(3))
+        self.assertEqual([response["signupCoins"] for response in responses], [0, 50, 0, 75])
         # Later changes leave earlier balances alone, and every balance matches its records.
         self.assertEqual(await self.wallets(),
                          [(coins, [coins], ["signup"]) for coins in (0, 50, 0, 75)])

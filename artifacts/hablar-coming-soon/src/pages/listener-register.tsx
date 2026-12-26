@@ -180,7 +180,10 @@ export default function ListenerRegisterPage() {
     if (!/^\d{6}$/.test(code)) return reject({ field: 'code', message: 'Enter the six-digit code from the email.' });
     pending.current = true; setBusy('verify'); setProblem(null); setNotice('');
     try {
-      setConfirmation((await registerListener({ ...input(), code })).message);
+      const result = await registerListener({ ...input(), code });
+      setConfirmation(result.signupCoins > 0
+        ? `${result.message} ${result.signupCoins} HABLAR ${result.signupCoins === 1 ? 'coin has' : 'coins have'} been added to your wallet.`
+        : result.message);
       go('done');
     } catch (error) {
       const { status } = error as Failure;

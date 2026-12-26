@@ -217,7 +217,7 @@ async def insert(conn, payload: ListenerInput, language: str, notice_version: st
     return listener_id
 
 
-async def open_wallet(conn, listener_id: UUID) -> None:
+async def open_wallet(conn, listener_id: UUID) -> int:
     """Give a new caller a wallet holding the current signup credit, recorded even when it is 0.
 
     Call inside the transaction that saves the caller, so neither is kept without the other.
@@ -228,6 +228,7 @@ async def open_wallet(conn, listener_id: UUID) -> None:
     await conn.execute(
         "INSERT INTO caller_wallet_credits(listener_id,kind,coins) VALUES($1,'signup',$2)",
         listener_id, coins)
+    return coins
 
 
 @public_router.post("", status_code=201)
@@ -257,14 +258,17 @@ async def register_listener(request: Request, payload: ListenerRegistrationInput
                 async with conn.transaction():
                     listener_id = await insert(conn, payload, language,
                                                request.app.state.privacy_notice_version)
-                    await open_wallet(conn, listener_id)
+                    signup_coins = await open_wallet(conn, listener_id)
             except asyncpg.UniqueViolationError as error:
                 refusal = 409, (DUPLICATE_MOBILE if error.constraint_name
                                 == "listeners_mobile_lookup_hash_unique" else DUPLICATE_EMAIL)
     # Raised after the transaction, so a counted attempt or a used code stays recorded.
     if refusal:
         raise HTTPException(*refusal)
-    return {"message": "Thank you. Your email is verified and your caller registration is saved."}
+    return {
+        "message": "Thank you. Your email is verified and your caller registration is saved.",
+        "signupCoins": signup_coins,
+    }
 
 
 def listener(row, data, languages):

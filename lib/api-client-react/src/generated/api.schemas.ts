@@ -481,6 +481,11 @@ export interface ListenerCodeSent {
 
 export interface ListenerRegistration {
   message: string;
+  /**
+     * HABLAR coins credited to the new caller's wallet
+     * @minimum 0
+     */
+  signupCoins: number;
 }
 
 export interface Listener {

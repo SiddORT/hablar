@@ -187,7 +187,7 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
   .aw-shell .aw-logo .brand-logo__trademark { transform: translate(-2px, 5px); }
   .aw-shell .aw-body, .aw-shell .aw-body--collapsed { grid-template-columns: calc(var(--aw-rail) + var(--aw-gap)) minmax(0, 1fr); column-gap: var(--aw-gap); }
   .aw-shell .aw-side { top: calc(var(--aw-bar) + var(--aw-gap) * 2); height: calc(100dvh - var(--aw-bar) - var(--aw-gap) * 3); width: var(--aw-rail); margin: var(--aw-gap) 0 0 var(--aw-gap); }
-  .aw-shell .aw-body .aw-main { margin: 0; padding: var(--aw-gap) 0 32px; width: calc(100% - var(--aw-gap)); max-width: none; }
+  .aw-shell .aw-body .aw-main { margin: 0; padding: var(--aw-gap) 0 32px 16px; width: calc(100% - var(--aw-gap)); max-width: none; }
 }
 
 /* Settings and the trimmed activity table */

@@ -1077,6 +1077,95 @@ export const CountWaitlistExportContactsResponse = zod.object({
 
 
 /**
+ * @summary List file downloads by download date, newest first
+ */
+export const ViewDownloadLogsHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const viewDownloadLogsBodyPageDefault = 1;
+export const viewDownloadLogsBodyPageMax = 1000000;
+
+export const viewDownloadLogsBodyPageSizeDefault = 10;
+export const viewDownloadLogsBodyPageSizeMax = 100;
+
+
+
+export const ViewDownloadLogsBody = zod.object({
+  "page": zod.number().int().min(1).max(viewDownloadLogsBodyPageMax).default(viewDownloadLogsBodyPageDefault),
+  "pageSize": zod.number().int().min(1).max(viewDownloadLogsBodyPageSizeMax).default(viewDownloadLogsBodyPageSizeDefault),
+  "startDate": zod.coerce.date().optional().describe('Inclusive first download date in the system timezone; omit for no lower bound'),
+  "endDate": zod.coerce.date().optional().describe('Inclusive last download date in the system timezone; omit for no upper bound')
+})
+
+export const viewDownloadLogsResponseItemsItemRecordCountMin = 0;
+
+export const viewDownloadLogsResponseTotalMin = 0;
+
+
+export const viewDownloadLogsResponsePageSizeMax = 100;
+
+
+
+
+export const ViewDownloadLogsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "downloadedAt": zod.coerce.date(),
+  "downloadedBy": zod.string(),
+  "fileName": zod.string().nullable(),
+  "fileType": zod.string().nullable(),
+  "source": zod.string().nullable(),
+  "recordCount": zod.number().int().min(viewDownloadLogsResponseItemsItemRecordCountMin).nullable(),
+  "scope": zod.string().nullable(),
+  "ipAddress": zod.string().nullable(),
+  "device": zod.string().nullable()
+}).describe('A null value was never recorded.')),
+  "total": zod.number().int().min(viewDownloadLogsResponseTotalMin),
+  "page": zod.number().int().min(1),
+  "pageSize": zod.number().int().min(1).max(viewDownloadLogsResponsePageSizeMax),
+  "totalPages": zod.number().int().min(1)
+})
+
+
+/**
+ * @summary Download the download records, all or by date; the export is itself recorded
+ */
+export const ExportDownloadLogsHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const ExportDownloadLogsBody = zod.object({
+  "format": zod.enum(['csv', 'xlsx']),
+  "startDate": zod.coerce.date().optional().describe('Inclusive first download date in the system timezone; omit for no lower bound'),
+  "endDate": zod.coerce.date().optional().describe('Inclusive last download date in the system timezone; omit for no upper bound')
+})
+
+export const ExportDownloadLogsResponse = zod.unknown()
+
+
+/**
+ * @summary Count download records matching export dates
+ */
+export const CountDownloadLogExportHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const CountDownloadLogExportBody = zod.object({
+  "startDate": zod.coerce.date().optional().describe('Inclusive first download date in the system timezone; omit for no lower bound'),
+  "endDate": zod.coerce.date().optional().describe('Inclusive last download date in the system timezone; omit for no upper bound')
+})
+
+export const countDownloadLogExportResponseCountMin = 0;
+
+
+
+export const CountDownloadLogExportResponse = zod.object({
+  "count": zod.number().int().min(countDownloadLogExportResponseCountMin)
+})
+
+
+/**
  * @summary Read superadmin session history and authentication audit events
  */
 export const getAdminLogsQueryLimitDefault = 25;

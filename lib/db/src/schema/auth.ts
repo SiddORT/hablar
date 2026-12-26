@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, customType, foreignKey, index, pgTable, smallint, uuid } from "drizzle-orm/pg-core";
+import { check, customType, foreignKey, index, pgTable, smallint, timestamp, uuid } from "drizzle-orm/pg-core";
 import { agentsTable } from "./agents";
 
 const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
@@ -66,6 +66,26 @@ export const authAuditTable = pgTable("auth_audit", {
 }, (table) => [
   index("auth_audit_session_idx").on(table.sessionId),
   check("auth_audit_owner_check", sql`num_nonnulls(${table.userId}, ${table.agentId}) = 1`),
+]);
+// One row per file handed out; append-only.
+export const downloadLogsTable = pgTable("download_logs", {
+  id: uuid("id").primaryKey(),
+  userId: uuid("user_id").references(() => usersTable.id),
+  agentId: uuid("agent_id").references(() => agentsTable.id),
+  downloadedAt: timestamp("downloaded_at", { withTimezone: true }).notNull(),
+  fileName: bytea("file_name"),
+  fileType: bytea("file_type"),
+  source: bytea("source"),
+  recordCount: bytea("record_count"),
+  startDate: bytea("start_date"),
+  endDate: bytea("end_date"),
+  dateRangeRecorded: bytea("date_range_recorded"),
+  ip: bytea("ip"),
+  userAgent: bytea("user_agent"),
+  keyVersion: keyVersion(),
+}, (table) => [
+  index("download_logs_downloaded_at_idx").on(table.downloadedAt, table.id),
+  check("download_logs_owner_check", sql`num_nonnulls(${table.userId}, ${table.agentId}) = 1`),
 ]);
 export const authThrottlesTable = pgTable("auth_throttles", {
   lookupHash: bytea("lookup_hash").primaryKey(),

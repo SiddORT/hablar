@@ -57,6 +57,11 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 _Populate as you build — sharp edges, "always run X before Y" rules._
 
+- **Every new file download must be recorded in Download Logs.** Return the file
+  with `logged_download()` from `artifacts/api-server/download_log.py`, inside the
+  transaction that authorised it, so no file is handed out without its record.
+  Never put file contents or contact values in a record.
+
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details

@@ -435,6 +435,92 @@ export interface WaitlistViewInput {
   endDate?: string;
 }
 
+export interface DownloadLogViewInput {
+  /**
+     * @minimum 1
+     * @maximum 1000000
+     */
+  page?: number;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  pageSize?: number;
+  /** Inclusive first download date in the system timezone; omit for no lower bound */
+  startDate?: string;
+  /** Inclusive last download date in the system timezone; omit for no upper bound */
+  endDate?: string;
+}
+
+export type DownloadLogExportInputFormat = typeof DownloadLogExportInputFormat[keyof typeof DownloadLogExportInputFormat];
+
+
+export const DownloadLogExportInputFormat = {
+  csv: 'csv',
+  xlsx: 'xlsx',
+} as const;
+
+export interface DownloadLogExportInput {
+  format: DownloadLogExportInputFormat;
+  /** Inclusive first download date in the system timezone; omit for no lower bound */
+  startDate?: string;
+  /** Inclusive last download date in the system timezone; omit for no upper bound */
+  endDate?: string;
+}
+
+export interface DownloadLogExportCountInput {
+  /** Inclusive first download date in the system timezone; omit for no lower bound */
+  startDate?: string;
+  /** Inclusive last download date in the system timezone; omit for no upper bound */
+  endDate?: string;
+}
+
+export interface DownloadLogExportCount {
+  /** @minimum 0 */
+  count: number;
+}
+
+/**
+ * A null value was never recorded.
+ */
+export interface DownloadLog {
+  id: string;
+  downloadedAt: string;
+  downloadedBy: string;
+  /** @nullable */
+  fileName: string | null;
+  /** @nullable */
+  fileType: string | null;
+  /** @nullable */
+  source: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  recordCount: number | null;
+  /** @nullable */
+  scope: string | null;
+  /** @nullable */
+  ipAddress: string | null;
+  /** @nullable */
+  device: string | null;
+}
+
+export interface DownloadLogPage {
+  items: DownloadLog[];
+  /** @minimum 0 */
+  total: number;
+  /** @minimum 1 */
+  page: number;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  pageSize: number;
+  /** @minimum 1 */
+  totalPages: number;
+}
+
 export type WaitlistExportInputFormat = typeof WaitlistExportInputFormat[keyof typeof WaitlistExportInputFormat];
 
 

@@ -128,6 +128,9 @@
 .aw-table.aw-contacts { min-width: 620px; }
 .aw-table.aw-contacts th:last-child, .aw-table.aw-contacts td:last-child { position: static; box-shadow: none; }
 .aw-table.aw-contacts th { position: sticky; top: 0; }
+.aw-table.aw-downloads { min-width: 1180px; }
+.aw-downloads td { overflow-wrap: anywhere; }
+.aw-downloads td:first-child, .aw-downloads td:nth-child(7) { overflow-wrap: normal; }
 .aw-table tbody tr:hover td { background: color-mix(in srgb, var(--theme-surface-soft) 60%, transparent); }
 .aw-user { display: block; font-weight: 700; overflow-wrap: anywhere; }
 .aw-sub { display: block; color: var(--theme-muted); overflow-wrap: anywhere; }

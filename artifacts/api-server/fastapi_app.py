@@ -22,7 +22,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_validator, model_validator
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -37,7 +37,9 @@ from system_settings import router as settings_router
 from communication_settings import load_email_configuration, router as communication_router
 from message_templates import load_delivery, router as templates_router
 from display_settings import load_display_settings
-from waitlist_export import MEDIA_TYPES, build_csv, build_xlsx, signed_up
+from waitlist_export import build_csv, build_xlsx, signed_up
+from download_log import (DateRange, import_waitlist_exports, logged_download,
+                          router as download_log_router)
 from auth_store import audit, now, provision, reconcile, reconciliation_loop, stamp
 
 from email_delivery import (
@@ -288,40 +290,16 @@ class LaunchUpdateApproval(BaseModel):
     approval: str = Field(max_length=80)
 
 
-class SignupDateRange(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    # Inclusive signup dates in the system timezone; omitted means unbounded.
-    startDate: date | None = None
-    endDate: date | None = None
-
-    @field_validator("startDate", "endDate", mode="before")
-    @classmethod
-    def calendar_date_only(cls, value):
-        # Pydantic would otherwise also accept timestamps and date-times.
-        if value is not None and not (
-            isinstance(value, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", value)
-        ):
-            raise ValueError("Use a YYYY-MM-DD date.")
-        return value
-
-    @model_validator(mode="after")
-    def ordered_range(self) -> "SignupDateRange":
-        if self.startDate and self.endDate and self.startDate > self.endDate:
-            raise ValueError("Start date must be on or before end date.")
-        return self
-
-
-class WaitlistViewInput(SignupDateRange):
+class WaitlistViewInput(DateRange):
     page: int = Field(default=1, ge=1, le=1_000_000)
     pageSize: int = Field(default=10, ge=1, le=100)
 
 
-class WaitlistExportInput(SignupDateRange):
+class WaitlistExportInput(DateRange):
     format: Literal["csv", "xlsx"]
 
 
-class WaitlistExportCountInput(SignupDateRange):
+class WaitlistExportCountInput(DateRange):
     pass
 
 
@@ -379,6 +357,11 @@ async def lifespan(app: FastAPI):
             logger.warning("%s", warning)
         await provision(app.state.db_pool)
         await reconcile(app.state.db_pool)
+        try:
+            await import_waitlist_exports(app.state.db_pool)
+        except Exception:
+            # Past exports return on the next start; public signups must not depend on this.
+            logger.error("Earlier waitlist exports could not be added to Download Logs.")
         auth_cleanup = asyncio.create_task(reconciliation_loop(app.state.db_pool))
         yield
     finally:
@@ -401,6 +384,7 @@ app = FastAPI(
 app.state.limiter = limiter
 app.state.privacy_notice_version = PRIVACY_NOTICE_VERSION
 app.include_router(auth_router)
+app.include_router(download_log_router)
 app.include_router(languages_router)
 app.include_router(issues_router)
 app.include_router(settings_router)
@@ -457,9 +441,10 @@ async def validation_error_handler(
                  else "Enter a language name of 1–100 characters and a valid status, page, and page size."
                  if _request.url.path.startswith("/api/auth/languages")
                  else "Choose CSV or Excel and valid dates, with the start date on or before the end date."
-                 if _request.url.path.startswith("/api/auth/waitlist/export")
+                 if _request.url.path.startswith(("/api/auth/waitlist/export",
+                                                  "/api/auth/download-logs/export"))
                  else "Choose a valid page, page size and dates, with the start date on or before the end date."
-                 if _request.url.path.startswith("/api/auth/waitlist")
+                 if _request.url.path.startswith(("/api/auth/waitlist", "/api/auth/download-logs"))
                  else "Check your email and password." if _request.url.path.startswith("/api/auth/")
                  else "Check your contact details and required consent."},
     )
@@ -647,7 +632,7 @@ async def send_launch_update(
     }
 
 
-async def _signups_in_range(connection, dates: SignupDateRange, display) -> list:
+async def _signups_in_range(connection, dates: DateRange, display) -> list:
     """Signups newest first, shared by viewing and export so both match the same contacts."""
     records = await connection.fetch(
         """
@@ -746,25 +731,26 @@ async def export_waitlist_contacts(request: Request, payload: WaitlistExportInpu
         ]
         content = (build_csv(rows, PHONE_PATTERN) if payload.format == "csv"
                    else build_xlsx(rows))
-        # The log records who, when, format and requested signup-date bounds,
+        # Both logs record who, when, format and requested signup-date bounds,
         # never contact details.
+        event_id, at = uuid.uuid4(), now()
         await audit(
             connection,
-            uuid.uuid4(),
+            event_id,
             session["user_id"],
             session["id"],
-            {"event": f"contacts_exported_{payload.format}", "timestamp": stamp(now()),
+            {"event": f"contacts_exported_{payload.format}", "timestamp": stamp(at),
              "start_date": payload.startDate.isoformat() if payload.startDate else None,
              "end_date": payload.endDate.isoformat() if payload.endDate else None,
              "date_range_recorded": True,
              **client_details(request)},
         )
-    filename = f"hablar-waitlist-{now().astimezone(display.zone):%Y-%m-%d}.{payload.format}"
-    return Response(
-        content,
-        media_type=MEDIA_TYPES[payload.format],
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+        return await logged_download(
+            connection, request, content,
+            filename=f"hablar-waitlist-{at.astimezone(display.zone):%Y-%m-%d}.{payload.format}",
+            file_format=payload.format, source="Waitlist", record_count=len(rows),
+            user_id=session["user_id"], dates=payload, record_id=event_id, at=at,
+        )
 
 
 @app.post("/api/auth/waitlist/export/count")

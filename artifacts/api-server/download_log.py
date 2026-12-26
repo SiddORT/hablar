@@ -1,0 +1,242 @@
+"""The one record of every file the portals hand out, and the superadmin's view of it.
+
+Every download must be returned through logged_download(), inside the transaction
+that authorised it, so no file leaves without its record. Records never hold file
+contents or contact values.
+"""
+import logging
+import re
+import uuid
+from datetime import date
+from typing import Literal
+
+from fastapi import APIRouter, Request
+from fastapi.responses import Response
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from admin_auth import (NAME_COLUMNS, client_details, locked_session, require_intent,
+                        session_user_name, unauthorized)
+from auth_crypto import decrypt, decrypt_value
+from auth_store import insert_record, instant, now
+from display_settings import load_display_settings
+from waitlist_export import MEDIA_TYPES, csv_file, csv_text, signed_up, xlsx_file
+
+logger = logging.getLogger("hablar.downloads")
+router = APIRouter(prefix="/api/auth/download-logs", tags=["auth"])
+
+FILE_TYPES = {"csv": "CSV", "xlsx": "Excel"}
+WAITLIST_EXPORT_EVENTS = {"contacts_exported_csv": "csv", "contacts_exported_xlsx": "xlsx"}
+NOT_RECORDED = "Not recorded"
+HEADERS = ("Sr. No.", "Downloaded at", "Downloaded by", "File name", "File type", "Page",
+           "Records", "Scope", "IP address", "Device")
+WIDTHS = (8, 40, 24, 40, 12, 18, 10, 36, 20, 24)
+
+
+class DateRange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Inclusive dates in the system timezone; omitted means unbounded.
+    startDate: date | None = None
+    endDate: date | None = None
+
+    @field_validator("startDate", "endDate", mode="before")
+    @classmethod
+    def calendar_date_only(cls, value):
+        # Pydantic would otherwise also accept timestamps and date-times.
+        if value is not None and not (
+            isinstance(value, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", value)
+        ):
+            raise ValueError("Use a YYYY-MM-DD date.")
+        return value
+
+    @model_validator(mode="after")
+    def ordered_range(self) -> "DateRange":
+        if self.startDate and self.endDate and self.startDate > self.endDate:
+            raise ValueError("Start date must be on or before end date.")
+        return self
+
+
+class DownloadLogViewInput(DateRange):
+    page: int = Field(default=1, ge=1, le=1_000_000)
+    pageSize: int = Field(default=10, ge=1, le=100)
+
+
+class DownloadLogExportInput(DateRange):
+    format: Literal["csv", "xlsx"]
+
+
+async def logged_download(conn, request, content, *, filename, file_format, source,
+                          record_count, user_id=None, agent_id=None,
+                          dates: DateRange | None = None, record_id=None, at=None) -> Response:
+    """Record one download and return its attachment.
+
+    Call inside the request's transaction: if the record cannot be saved, this
+    raises and no file is returned. Give exactly one of user_id and agent_id, and
+    dates when the file was limited to a date range (none means all entries).
+    """
+    record_id = record_id or uuid.uuid4()
+    start, end = (dates.startDate, dates.endDate) if dates else (None, None)
+    owner = {"agent_id": agent_id} if agent_id else {"user_id": user_id}
+    await insert_record(
+        conn, "download_logs", record_id,
+        {"file_name": filename, "file_type": file_format, "source": source,
+         "record_count": str(record_count),
+         "start_date": start.isoformat() if start else None,
+         "end_date": end.isoformat() if end else None,
+         "date_range_recorded": True, **client_details(request)},
+        id=record_id, downloaded_at=at or now(), **owner)
+    return Response(content, media_type=MEDIA_TYPES[file_format],
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+async def import_waitlist_exports(pool):
+    """Copy waitlist exports that exist only in the audit history.
+
+    Safe to repeat: a record keeps its audit event's id. Only what the audit
+    event holds is copied; file name and record count were never recorded.
+    """
+    async with pool.acquire() as conn, conn.transaction():
+        rows = await conn.fetch(
+            "SELECT a.* FROM auth_audit a WHERE a.user_id IS NOT NULL "
+            "AND NOT EXISTS (SELECT 1 FROM download_logs d WHERE d.id=a.id)")
+        for row in rows:
+            event = decrypt_value("auth_audit", row["id"], "event", row["event"],
+                                  row["key_version"])
+            if event not in WAITLIST_EXPORT_EVENTS:
+                continue
+            data = decrypt("auth_audit", row)
+            recorded = data.get("date_range_recorded") is True
+            await insert_record(
+                conn, "download_logs", row["id"],
+                {"file_type": WAITLIST_EXPORT_EVENTS[event], "source": "Waitlist",
+                 "start_date": data.get("start_date") if recorded else None,
+                 "end_date": data.get("end_date") if recorded else None,
+                 "date_range_recorded": True if recorded else None,
+                 "ip": data.get("ip"), "user_agent": data.get("user_agent")},
+                "ON CONFLICT (id) DO NOTHING",
+                id=row["id"], user_id=row["user_id"],
+                downloaded_at=instant(data["timestamp"]))
+
+
+def device(agent: str | None) -> str | None:
+    """"Browser on system", worded as Activity Logs shows it."""
+    if not agent:
+        return None
+    browser = next((name for pattern, name in (
+        (r"Edg/", "Edge"), (r"OPR/", "Opera"), (r"Firefox/|FxiOS", "Firefox"),
+        (r"Chrome/|CriOS", "Chrome"), (r"Safari/", "Safari"),
+    ) if re.search(pattern, agent)), "Unknown browser")
+    system = next((name for pattern, name in (
+        (r"iPhone|iPad", "iOS"), (r"Android", "Android"), (r"Windows", "Windows"),
+        (r"Mac OS X", "macOS"), (r"Linux", "Linux"),
+    ) if re.search(pattern, agent)), "")
+    return f"{browser} on {system}" if system else browser
+
+
+def scope(data) -> str | None:
+    if data.get("date_range_recorded") is not True:
+        return None
+    start, end = data.get("start_date"), data.get("end_date")
+    if start and end:
+        return f"{start} to {end} (inclusive)"
+    if start:
+        return f"From {start} onward"
+    return f"Through {end}" if end else "All entries"
+
+
+def _item(row) -> dict:
+    data = decrypt("download_logs", row)
+    count = data.get("record_count")
+    return {
+        "id": str(row["id"]),
+        "downloadedAt": row["downloaded_at"].isoformat(),
+        "downloadedBy": session_user_name(row),
+        "fileName": data.get("file_name"),
+        "fileType": FILE_TYPES.get(data.get("file_type"), data.get("file_type")),
+        "source": data.get("source"),
+        "recordCount": None if count is None else int(count),
+        "scope": scope(data),
+        "ipAddress": data.get("ip"),
+        "device": device(data.get("user_agent")),
+    }
+
+
+# The downloaded_at calendar date as shown in the system timezone.
+IN_RANGE = ("WHERE ($1::date IS NULL OR (d.downloaded_at AT TIME ZONE $3)::date >= $1::date) "
+            "AND ($2::date IS NULL OR (d.downloaded_at AT TIME ZONE $3)::date <= $2::date)")
+
+
+async def _count(conn, dates: DateRange, display) -> int:
+    return await conn.fetchval(f"SELECT COUNT(*) FROM download_logs d {IN_RANGE}",
+                               dates.startDate, dates.endDate, display.timezone)
+
+
+async def _records(conn, dates: DateRange, display, limit=None, offset=0) -> list:
+    """Newest first, shared by viewing and export so both match the same records."""
+    return await conn.fetch(
+        f"SELECT d.*, {NAME_COLUMNS}, a.name AS agent_name, a.key_version AS agent_version "
+        "FROM download_logs d LEFT JOIN users u ON u.id=d.user_id "
+        f"LEFT JOIN roles r ON r.id=u.role_id LEFT JOIN agents a ON a.id=d.agent_id {IN_RANGE} "
+        "ORDER BY d.downloaded_at DESC, d.id DESC LIMIT $4 OFFSET $5",
+        dates.startDate, dates.endDate, display.timezone, limit, offset)
+
+
+@router.post("/view")
+async def view_download_logs(request: Request, payload: DownloadLogViewInput):
+    require_intent(request)
+    display = await load_display_settings(request.app.state.db_pool)
+    async with request.app.state.db_pool.acquire() as conn, conn.transaction():
+        session, _ = await locked_session(conn, request)
+        if not session:
+            return unauthorized()
+        total = await _count(conn, payload, display)
+        total_pages = max(1, (total + payload.pageSize - 1) // payload.pageSize)
+        page = min(payload.page, total_pages)
+        rows = await _records(conn, payload, display, payload.pageSize,
+                              (page - 1) * payload.pageSize)
+        items = [_item(row) for row in rows]
+    return {"items": items, "total": total, "page": page, "pageSize": payload.pageSize,
+            "totalPages": total_pages}
+
+
+@router.post("/export/count")
+async def count_download_log_export(request: Request, payload: DateRange):
+    require_intent(request)
+    display = await load_display_settings(request.app.state.db_pool)
+    async with request.app.state.db_pool.acquire() as conn, conn.transaction():
+        session, _ = await locked_session(conn, request)
+        if not session:
+            return unauthorized()
+        return {"count": await _count(conn, payload, display)}
+
+
+@router.post("/export")
+async def export_download_logs(request: Request, payload: DownloadLogExportInput):
+    """The file lists the downloads before it; its own record is added as it is returned."""
+    require_intent(request)
+    display = await load_display_settings(request.app.state.db_pool)
+    async with request.app.state.db_pool.acquire() as conn, conn.transaction():
+        session, _ = await locked_session(conn, request)
+        if not session:
+            return unauthorized()
+        rows = []
+        for number, row in enumerate(await _records(conn, payload, display), 1):
+            item = _item(row)
+            rows.append((
+                number, signed_up(row["downloaded_at"], display),
+                *(NOT_RECORDED if item[key] is None else item[key] for key in (
+                    "downloadedBy", "fileName", "fileType", "source", "recordCount",
+                    "scope", "ipAddress", "device")),
+            ))
+        if payload.format == "csv":
+            content = csv_file(HEADERS, [
+                [csv_text(value) if isinstance(value, str) else value for value in row]
+                for row in rows])
+        else:
+            content = xlsx_file("Download Logs", HEADERS, WIDTHS, rows)
+        at = now()
+        return await logged_download(
+            conn, request, content,
+            filename=f"hablar-download-logs-{at.astimezone(display.zone):%Y-%m-%d}.{payload.format}",
+            file_format=payload.format, source="Download Logs", record_count=len(rows),
+            user_id=session["user_id"], dates=payload, at=at)

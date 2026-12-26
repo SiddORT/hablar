@@ -15,6 +15,7 @@
     "test:settings": "node --test tests/settings-layout.browser.test.mjs",
     "test:template-preview": "node --test tests/template-preview.browser.test.mjs",
     "test:waitlist-export": "node --test tests/waitlist-export.browser.test.mjs",
+    "test:download-logs": "node --test tests/download-logs.browser.test.mjs",
     "test:listening-removal": "node --test --test-name-pattern='Listening Moment removes only' tests/signup.browser.test.mjs"
   },
   "devDependencies": {

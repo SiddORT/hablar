@@ -742,6 +742,74 @@ paths:
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
         "422": {description: Invalid date or start date after end date}
+  /auth/download-logs/view:
+    post:
+      operationId: viewDownloadLogs
+      tags: [auth]
+      summary: List file downloads by download date, newest first
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/DownloadLogViewInput"}
+      responses:
+        "200":
+          description: One page of download records, with page clamped to available pages
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DownloadLogPage"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "422": {description: "Invalid input, date or start date after end date"}
+  /auth/download-logs/export:
+    post:
+      operationId: exportDownloadLogs
+      tags: [auth]
+      summary: Download the download records, all or by date; the export is itself recorded
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/DownloadLogExportInput"}
+      responses:
+        "200":
+          description: The matching records as an attachment with a dated filename
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+          content:
+            text/csv:
+              schema: {type: string, format: binary}
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "422": {description: "Invalid input, date or start date after end date"}
+  /auth/download-logs/export/count:
+    post:
+      operationId: countDownloadLogExport
+      tags: [auth]
+      summary: Count download records matching export dates
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/DownloadLogExportCountInput"}
+      responses:
+        "200":
+          description: Count of records that would be included by the date range
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DownloadLogExportCount"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "422": {description: "Invalid input, date or start date after end date"}
   /auth/logs:
     get:
       operationId: getAdminLogs
@@ -1189,6 +1257,77 @@ components:
           type: string
           format: date
           description: Inclusive last signup date in the system timezone; omit for no upper bound
+    DownloadLogViewInput:
+      type: object
+      additionalProperties: false
+      properties:
+        page: {type: integer, minimum: 1, maximum: 1000000, default: 1}
+        pageSize: {type: integer, minimum: 1, maximum: 100, default: 10}
+        startDate:
+          type: string
+          format: date
+          description: Inclusive first download date in the system timezone; omit for no lower bound
+        endDate:
+          type: string
+          format: date
+          description: Inclusive last download date in the system timezone; omit for no upper bound
+    DownloadLogExportInput:
+      type: object
+      additionalProperties: false
+      required: [format]
+      properties:
+        format: {type: string, enum: [csv, xlsx]}
+        startDate:
+          type: string
+          format: date
+          description: Inclusive first download date in the system timezone; omit for no lower bound
+        endDate:
+          type: string
+          format: date
+          description: Inclusive last download date in the system timezone; omit for no upper bound
+    DownloadLogExportCountInput:
+      type: object
+      additionalProperties: false
+      properties:
+        startDate:
+          type: string
+          format: date
+          description: Inclusive first download date in the system timezone; omit for no lower bound
+        endDate:
+          type: string
+          format: date
+          description: Inclusive last download date in the system timezone; omit for no upper bound
+    DownloadLogExportCount:
+      type: object
+      required: [count]
+      properties:
+        count: {type: integer, minimum: 0}
+    DownloadLog:
+      type: object
+      description: A null value was never recorded.
+      required: [id, downloadedAt, downloadedBy, fileName, fileType, source, recordCount, scope, ipAddress, device]
+      properties:
+        id: {type: string, format: uuid}
+        downloadedAt: {type: string, format: date-time}
+        downloadedBy: {type: string}
+        fileName: {type: [string, "null"]}
+        fileType: {type: [string, "null"]}
+        source: {type: [string, "null"]}
+        recordCount: {type: [integer, "null"], minimum: 0}
+        scope: {type: [string, "null"]}
+        ipAddress: {type: [string, "null"]}
+        device: {type: [string, "null"]}
+    DownloadLogPage:
+      type: object
+      required: [items, total, page, pageSize, totalPages]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/DownloadLog"}
+        total: {type: integer, minimum: 0}
+        page: {type: integer, minimum: 1}
+        pageSize: {type: integer, minimum: 1, maximum: 100}
+        totalPages: {type: integer, minimum: 1}
     WaitlistExportInput:
       type: object
       additionalProperties: false

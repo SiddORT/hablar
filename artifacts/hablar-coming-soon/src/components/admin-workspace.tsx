@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { getAdminLogs, getSystemSettings, type AdminLog } from '@workspace/api-client-react';
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Contact, Database, Filter, Headphones, History, Languages, ListTree, LogOut, Menu, RefreshCw, Search, Settings, UserRound, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Contact, Database, Download, Filter, Headphones, History, Languages, ListTree, LogOut, Menu, RefreshCw, Search, Settings, UserRound, X } from 'lucide-react';
 import { LanguageMaster } from '@/components/language-master';
 import { IssueMaster } from '@/components/issue-master';
 import { AgentMaster } from '@/components/agent-master';
 import { WaitlistContacts } from '@/components/waitlist-contacts';
+import { DownloadLogs } from '@/components/download-logs';
 import { BrandLogo } from '@/components/brand-logo';
 import { TablePager } from '@/components/table-pager';
 import { SettingsPage } from '@/components/settings-page';
@@ -139,6 +140,14 @@ function ProfileMenu({ onLogout, loggingOut }: Pick<Props, 'onLogout' | 'logging
           </button>
           <button
             ref={(el) => { items.current[2] = el; }}
+            role="menuitem" type="button" className="aw-menu-item"
+            onClick={() => { setOpen(false); navigate('/admin/download-logs'); }}
+            data-testid="menu-download-logs"
+          >
+            <Download size={17} aria-hidden="true" /> Download Logs
+          </button>
+          <button
+            ref={(el) => { items.current[3] = el; }}
             role="menuitem" type="button" className="aw-menu-item aw-menu-item--danger"
             disabled={loggingOut}
             onClick={() => { setOpen(false); onLogout(); }}
@@ -480,6 +489,7 @@ export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
   const isSettings = path === '/admin/settings' || path.startsWith('/admin/settings/');
   const isAgents = path === '/admin/agents';
   const isWaitlist = path === '/admin/waitlist';
+  const isDownloads = path === '/admin/download-logs';
   const [display, setDisplay] = useState<DisplaySettings>(DEFAULT_DISPLAY);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -520,13 +530,14 @@ export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
       <div className={`aw-body${collapsed ? ' aw-body--collapsed' : ''}`}>
         <Sidebar open={sideOpen} onClose={() => setSideOpen(false)} path={path}
           collapsed={collapsed} onCollapse={() => setCollapsed((v) => !v)} />
-        <main className={`aw-main${isLogs || isLanguages || isIssues || isSettings || isAgents || isWaitlist ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
+        <main className={`aw-main${isLogs || isLanguages || isIssues || isSettings || isAgents || isWaitlist || isDownloads ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
           {isLogs ? <ActivityLogs onAuthLost={onAuthLost} when={when} />
             : isSettings ? <SettingsPage onAuthLost={onAuthLost} onSaved={setDisplay} />
             : isLanguages ? <LanguageMaster onAuthLost={onAuthLost} when={when} />
             : isIssues ? <IssueMaster onAuthLost={onAuthLost} when={when} />
             : isAgents ? <AgentMaster onAuthLost={onAuthLost} when={when} />
             : isWaitlist ? <WaitlistContacts onAuthLost={onAuthLost} when={when} />
+            : isDownloads ? <DownloadLogs onAuthLost={onAuthLost} when={when} />
             : <h1 className="visually-hidden" id="admin-heading">HABLAR admin</h1>}
         </main>
       </div>

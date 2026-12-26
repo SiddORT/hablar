@@ -58,12 +58,16 @@ FIELDS = {
     "auth_audit": {"event": "event", "occurred_at": "timestamp", "ip": "ip",
                    "user_agent": "user_agent", "start_date": "start_date",
                    "end_date": "end_date", "date_range_recorded": "date_range_recorded"},
+    "download_logs": {name: name for name in (
+        "file_name", "file_type", "source", "record_count", "start_date", "end_date",
+        "date_range_recorded", "ip", "user_agent")},
     "auth_throttle_attempts": {"attempted_at": "attempted_at"},
     "smtp_settings": {"username": "username", "password": "password",
                       "from_address": "fromAddress", "admin_address": "adminAddress"},
     "sms_settings": {"api_key": "apiKey", "api_secret": "apiSecret", "sender_id": "senderId"},
 }
-BOOLEAN_COLUMNS = {("users", "enabled"), ("auth_audit", "date_range_recorded")}
+BOOLEAN_COLUMNS = {("users", "enabled"), ("auth_audit", "date_range_recorded"),
+                   ("download_logs", "date_range_recorded")}
 
 
 def encrypt_value(table: str, record_id, column: str, value) -> bytes | None:

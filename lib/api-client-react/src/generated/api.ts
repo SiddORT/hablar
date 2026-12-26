@@ -37,6 +37,11 @@ import type {
   AgentSession,
   AgentStatusInput,
   ApiError,
+  DownloadLogExportCount,
+  DownloadLogExportCountInput,
+  DownloadLogExportInput,
+  DownloadLogPage,
+  DownloadLogViewInput,
   EmailSettings,
   EmailSettingsInput,
   GetAdminLogsParams,
@@ -3276,6 +3281,270 @@ export const useCountWaitlistExportContacts = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getCountWaitlistExportContactsMutationOptions(options));
+    }
+
+export const getViewDownloadLogsUrl = () => {
+
+
+
+
+  return `/api/auth/download-logs/view`
+}
+
+/**
+ * @summary List file downloads by download date, newest first
+ */
+export const viewDownloadLogs = async (downloadLogViewInput: DownloadLogViewInput, options?: Parameters<typeof customFetch>[1]): Promise<DownloadLogPage> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<DownloadLogPage>(getViewDownloadLogsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(downloadLogViewInput)
+  }
+);}
+
+
+
+
+
+export const getViewDownloadLogsMutationKey = () => ['viewDownloadLogs'] as const;
+
+export const getViewDownloadLogsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof viewDownloadLogs>>, TError,ViewDownloadLogsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof viewDownloadLogs>>, TError,ViewDownloadLogsMutationVariables, TContext> => {
+
+const mutationKey = getViewDownloadLogsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof viewDownloadLogs>>, ViewDownloadLogsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  viewDownloadLogs(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ViewDownloadLogsMutationResult = NonNullable<Awaited<ReturnType<typeof viewDownloadLogs>>>
+    export type ViewDownloadLogsMutationBody = BodyType<DownloadLogViewInput>
+    export type ViewDownloadLogsMutationError = ErrorType<void>
+    export type ViewDownloadLogsMutationVariables = {data: BodyType<DownloadLogViewInput>}
+
+    /**
+ * @summary List file downloads by download date, newest first
+ */
+export const useViewDownloadLogs = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof viewDownloadLogs>>, TError,ViewDownloadLogsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof viewDownloadLogs>>,
+        TError,
+        ViewDownloadLogsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getViewDownloadLogsMutationOptions(options));
+    }
+
+export const getExportDownloadLogsUrl = () => {
+
+
+
+
+  return `/api/auth/download-logs/export`
+}
+
+/**
+ * @summary Download the download records, all or by date; the export is itself recorded
+ */
+export const exportDownloadLogs = async (downloadLogExportInput: DownloadLogExportInput, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Blob>(getExportDownloadLogsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(downloadLogExportInput)
+  }
+);}
+
+
+
+
+
+export const getExportDownloadLogsMutationKey = () => ['exportDownloadLogs'] as const;
+
+export const getExportDownloadLogsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportDownloadLogs>>, TError,ExportDownloadLogsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof exportDownloadLogs>>, TError,ExportDownloadLogsMutationVariables, TContext> => {
+
+const mutationKey = getExportDownloadLogsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exportDownloadLogs>>, ExportDownloadLogsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  exportDownloadLogs(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExportDownloadLogsMutationResult = NonNullable<Awaited<ReturnType<typeof exportDownloadLogs>>>
+    export type ExportDownloadLogsMutationBody = BodyType<DownloadLogExportInput>
+    export type ExportDownloadLogsMutationError = ErrorType<void>
+    export type ExportDownloadLogsMutationVariables = {data: BodyType<DownloadLogExportInput>}
+
+    /**
+ * @summary Download the download records, all or by date; the export is itself recorded
+ */
+export const useExportDownloadLogs = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportDownloadLogs>>, TError,ExportDownloadLogsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof exportDownloadLogs>>,
+        TError,
+        ExportDownloadLogsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getExportDownloadLogsMutationOptions(options));
+    }
+
+export const getCountDownloadLogExportUrl = () => {
+
+
+
+
+  return `/api/auth/download-logs/export/count`
+}
+
+/**
+ * @summary Count download records matching export dates
+ */
+export const countDownloadLogExport = async (downloadLogExportCountInput: DownloadLogExportCountInput, options?: Parameters<typeof customFetch>[1]): Promise<DownloadLogExportCount> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<DownloadLogExportCount>(getCountDownloadLogExportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(downloadLogExportCountInput)
+  }
+);}
+
+
+
+
+
+export const getCountDownloadLogExportMutationKey = () => ['countDownloadLogExport'] as const;
+
+export const getCountDownloadLogExportMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof countDownloadLogExport>>, TError,CountDownloadLogExportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof countDownloadLogExport>>, TError,CountDownloadLogExportMutationVariables, TContext> => {
+
+const mutationKey = getCountDownloadLogExportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof countDownloadLogExport>>, CountDownloadLogExportMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  countDownloadLogExport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CountDownloadLogExportMutationResult = NonNullable<Awaited<ReturnType<typeof countDownloadLogExport>>>
+    export type CountDownloadLogExportMutationBody = BodyType<DownloadLogExportCountInput>
+    export type CountDownloadLogExportMutationError = ErrorType<void>
+    export type CountDownloadLogExportMutationVariables = {data: BodyType<DownloadLogExportCountInput>}
+
+    /**
+ * @summary Count download records matching export dates
+ */
+export const useCountDownloadLogExport = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof countDownloadLogExport>>, TError,CountDownloadLogExportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof countDownloadLogExport>>,
+        TError,
+        CountDownloadLogExportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCountDownloadLogExportMutationOptions(options));
     }
 
 export const getGetAdminLogsUrl = (params?: GetAdminLogsParams,) => {

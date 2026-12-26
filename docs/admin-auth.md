@@ -56,6 +56,22 @@ allowed). Links are built only from it, never from request headers. Without it,
 Disposable-schema checks, no real email:
 `cd artifacts/api-server && COMMUNICATION_POSTGRES_TESTS=1 PYTHONPATH=.:tests uv run --locked python -m unittest test_agent_sign_in -v`.
 
+## Download Logs
+
+Apply `0015_download_logs.sql` before starting this API version; without it,
+exports are refused. The superadmin's account menu opens **Download Logs**
+(`/api/auth/download-logs/view`, `/export`, `/export/count`). Every file is
+returned through `logged_download()` in `download_log.py`: if its record cannot
+be saved, no file is sent. Record details are encrypted per column; the download
+time and owner ids stay plain for ordering and filtering, and a database trigger
+blocks UPDATE and DELETE. Exporting the log is itself recorded.
+
+At each start the API copies any waitlist export found only in the audit history
+(for example, one made before this version) into the log, so this also works
+where `migrate.py` is not run. It is safe to repeat. File name and record count
+were never recorded for those, and older ones have no date scope; they show as
+"Not recorded".
+
 ## Setup (no production action is automatic)
 
 Apply migrations through the existing reviewed process before starting the new

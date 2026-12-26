@@ -18,7 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fastapi_app import (app, _contact_lookup_hash, _database_connection_args,
                          _encrypt_contact)
 from auth_crypto import decrypt, lookup
-from auth_store import insert_record, now, stamp, update_record
+from auth_store import audit, insert_record, now, stamp, update_record
+from download_log import import_waitlist_exports
 from migrate import CONVERSIONS
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -76,8 +77,8 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         await self.admin.close()
 
     async def view(self, body=None, *, authenticated=True, intent=True,
-                   origin="https://contacts.invalid", action="view"):
-        path, raw = f"/api/auth/waitlist/{action}", json.dumps(body or {}).encode()
+                   origin="https://contacts.invalid", action="view", area="waitlist"):
+        path, raw = f"/api/auth/{area}/{action}", json.dumps(body or {}).encode()
         headers = [(b"host", b"contacts.invalid"), (b"origin", origin.encode()),
                    (b"content-type", b"application/json")]
         if authenticated:
@@ -235,6 +236,7 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(asyncpg.CheckViolationError):
                 await self.export(format)
         self.assertEqual(await self.audits(), [])
+        self.assertEqual(await self.downloads(), [])
 
     async def test_viewing_and_export_match_the_same_signup_dates_in_the_system_timezone(self):
         await self.pool.execute("DELETE FROM waitlist_signups")
@@ -359,3 +361,142 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(asyncpg.CheckViolationError):
             await self.view()
         self.assertEqual(await self.audits(), [])
+
+    async def downloads(self):
+        rows = await self.pool.fetch("SELECT * FROM download_logs ORDER BY downloaded_at, id")
+        return [(row, decrypt("download_logs", row)) for row in rows]
+
+    async def logs(self, body=None, action="view", **options):
+        return await self.view(body, action=action, area="download-logs", **options)
+
+    async def listed(self, **body):
+        status, content = await self.logs(body)
+        self.assertEqual(status, 200)
+        return json.loads(content)
+
+    async def old_audit(self, event, at, **details):
+        """An audit event written before download records existed."""
+        event_id = uuid.uuid4()
+        async with self.pool.acquire() as conn:
+            await audit(conn, event_id, self.user, self.sid,
+                        {"event": event, "timestamp": at, "ip": "198.51.100.7",
+                         "user_agent": "Mozilla/5.0 (Windows NT 10.0) Firefox/130.0", **details})
+        return event_id
+
+    async def test_each_waitlist_export_format_is_recorded_once(self):
+        dates = {"startDate": "2000-01-01"}
+        self.assertEqual((await self.export("csv"))[0], 200)
+        self.assertEqual((await self.export("xlsx", dates))[0], 200)
+        # The history import must not copy exports that already have a record.
+        await import_waitlist_exports(self.pool)
+        records = await self.downloads()
+        self.assertEqual({row["id"] for row, _ in records}, {row["id"] for row, _ in await self.audits()})
+        self.assertEqual(len(records), 2)
+        for (row, data), format, start in zip(records, ("csv", "xlsx"), (None, "2000-01-01")):
+            self.assertEqual((row["user_id"], row["agent_id"]), (self.user, None))
+            self.assertRegex(data["file_name"], rf"^hablar-waitlist-\d{{4}}-\d\d-\d\d\.{format}$")
+            self.assertEqual((data["file_type"], data["source"], data["record_count"], data["ip"]),
+                             (format, "Waitlist", "2", "192.0.2.18"))
+            self.assertEqual((data["start_date"], data["end_date"], data["date_range_recorded"]),
+                             (start, None, True))
+            self.assertNotIn(EMAIL, json.dumps(data))
+            self.assertNotIn(PHONE, json.dumps(data))
+        body = await self.listed()
+        self.assertEqual([item["fileType"] for item in body["items"]], ["Excel", "CSV"])
+        self.assertEqual([item["scope"] for item in body["items"]],
+                         ["From 2000-01-01 onward", "All entries"])
+
+    async def test_earlier_exports_appear_without_guessed_details(self):
+        unknown = await self.old_audit("contacts_exported_csv", "2026-01-01T10:00:00+00:00")
+        everyone = await self.old_audit("contacts_exported_xlsx", "2026-01-02T10:00:00+00:00",
+                                        date_range_recorded=True)
+        ranged = await self.old_audit("contacts_exported_csv", "2026-01-03T10:00:00+00:00",
+                                      date_range_recorded=True, start_date="2025-12-01",
+                                      end_date="2025-12-31")
+        await self.old_audit("contacts_viewed", "2026-01-04T10:00:00+00:00")
+        await import_waitlist_exports(self.pool)
+        await import_waitlist_exports(self.pool)
+        items = (await self.listed())["items"]
+        self.assertEqual([item["id"] for item in items], [str(ranged), str(everyone), str(unknown)])
+        self.assertEqual([item["scope"] for item in items],
+                         ["2025-12-01 to 2025-12-31 (inclusive)", "All entries", None])
+        self.assertEqual(items[2], {
+            "id": str(unknown), "downloadedAt": "2026-01-01T10:00:00+00:00",
+            "downloadedBy": "Superadmin", "fileName": None, "fileType": "CSV", "source": "Waitlist",
+            "recordCount": None, "scope": None, "ipAddress": "198.51.100.7",
+            "device": "Firefox on Windows"})
+        self.assertEqual((await self.logs({"format": "csv"}, "export"))[0], 200)
+        row = self.csv_rows()[-1]
+        self.assertEqual([row[3], row[6], row[7]], ["Not recorded"] * 3)
+
+    async def test_download_logs_filter_page_export_and_record_themselves(self):
+        await self.pool.execute("DELETE FROM waitlist_signups")
+        await update_record(self.pool, "users", self.user, {"enabled": True, "name": "=1+1"})
+        # Either side of midnight in the default timezone (UTC+05:30).
+        for at in ("2026-03-09T18:29:59+00:00", "2026-03-09T18:30:00+00:00",
+                   "2026-03-10T18:29:59+00:00", "2026-03-10T18:30:00+00:00"):
+            await self.old_audit("contacts_exported_csv", at, date_range_recorded=True)
+        await import_waitlist_exports(self.pool)
+        day = {"startDate": "2026-03-10", "endDate": "2026-03-10"}
+        body = await self.listed(pageSize=1, page=9, **day)
+        self.assertEqual((body["total"], body["page"], body["totalPages"]), (2, 2, 2))
+        self.assertEqual(body["items"][0]["downloadedAt"], "2026-03-09T18:30:00+00:00")
+
+        total = 4
+        for format in ("csv", "xlsx"):
+            for dates, count in ((day, 2), ({}, total)):
+                if not dates:
+                    count = total
+                with self.subTest(format=format, dates=dates):
+                    status, content = await self.logs(dates, "export/count")
+                    self.assertEqual(json.loads(content), {"count": count})
+                    self.assertEqual((await self.logs({"format": format, **dates}, "export"))[0], 200)
+                    self.assertRegex(self.headers[b"content-disposition"].decode(),
+                                     rf'filename="hablar-download-logs-[0-9-]{{10}}\.{format}"$')
+                    if format == "csv":
+                        rows = self.csv_rows()
+                        self.assertEqual(rows[1][2], "'=1+1")
+                    else:
+                        rows = [[text for _, text in row] for row in self.xlsx_rows()]
+                        self.assertEqual(rows[1][2], "=1+1")
+                    self.assertEqual(rows[0][:4], ["Sr. No.", "Downloaded at", "Downloaded by", "File name"])
+                    self.assertEqual(len(rows), count + 1)
+                    total += 1
+                    newest = (await self.listed())["items"][0]
+                    self.assertEqual(
+                        (newest["source"], newest["recordCount"], newest["fileType"], newest["scope"]),
+                        ("Download Logs", count, "CSV" if format == "csv" else "Excel",
+                         "2026-03-10 to 2026-03-10 (inclusive)" if dates else "All entries"))
+        # Exporting the log adds nothing to Activity Logs.
+        self.assertEqual(len(await self.audits()), 4)
+
+    async def test_refused_download_log_requests_return_and_record_nothing(self):
+        self.assertEqual((await self.export("csv"))[0], 200)
+        requests = (({}, "view"), ({"format": "csv"}, "export"), ({}, "export/count"))
+        for body, action in requests:
+            for expected, options in ((401, {"authenticated": False}), (403, {"intent": False}),
+                                      (403, {"origin": "https://evil.invalid"})):
+                status, content = await self.logs(body, action, **options)
+                self.assertEqual(status, expected)
+                self.assertNotIn("hablar-waitlist", content)
+                self.assertNotIn(b"content-disposition", self.headers)
+            status, _ = await self.logs({**body, "startDate": "2026-02-30"}, action)
+            self.assertEqual(status, 422)
+        self.assertEqual((await self.logs({"format": "pdf"}, "export"))[0], 422)
+        await update_record(self.pool, "roles", self.role, {"label": "listener"})
+        for body, action in requests:
+            self.assertEqual((await self.logs(body, action))[0], 401)
+        self.assertEqual(len(await self.downloads()), 1)
+
+    async def test_no_file_without_a_download_record_and_records_cannot_change(self):
+        self.assertEqual((await self.export("csv"))[0], 200)
+        for statement in ("UPDATE download_logs SET source=NULL", "DELETE FROM download_logs"):
+            with self.assertRaises(asyncpg.RaiseError):
+                await self.pool.execute(statement)
+        await self.pool.execute(
+            "ALTER TABLE download_logs ADD CONSTRAINT refuse CHECK (false) NOT VALID")
+        for request in (self.export("csv"), self.logs({"format": "xlsx"}, "export")):
+            with self.assertRaises(asyncpg.CheckViolationError):
+                await request
+        # The audit event of the refused export was rolled back with it.
+        self.assertEqual((len(await self.audits()), len(await self.downloads())), (1, 1))

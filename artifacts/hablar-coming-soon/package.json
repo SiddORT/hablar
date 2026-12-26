@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:seo": "node --test tests/seo.test.mjs",
     "test:agent-registration": "node --test tests/agent-registration.browser.test.mjs",
+    "test:agent-sessions": "node --test tests/agent-sessions.browser.test.mjs",
     "test:loader": "node --test tests/site-loader.browser.test.mjs",
     "test:signup": "node --test tests/signup.browser.test.mjs",
     "test:spacing": "node --test tests/landing-spacing.browser.test.mjs",

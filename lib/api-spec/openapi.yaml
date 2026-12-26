@@ -263,6 +263,33 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/AgentSession"}
         "401": {description: No active agent session}
+  /agent/sessions:
+    get:
+      operationId: getAgentSessions
+      tags: [agents]
+      summary: List active portal sessions for the signed-in agent
+      responses:
+        "200":
+          description: Active sessions owned by the signed-in agent
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentSessionList"}
+        "401": {description: No active agent session}
+  /agent/sessions/{sessionId}:
+    parameters:
+      - {in: path, name: sessionId, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: revokeAgentSession
+      tags: [agents]
+      summary: End one of the signed-in agent's other sessions
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      responses:
+        "204": {description: Selected session invalidated}
+        "401": {description: No active agent session}
+        "403": {description: Same-origin intent required}
+        "404": {description: Active session not found for this agent}
+        "409": {description: Current session cannot be revoked here}
   /agent/logout:
     post:
       operationId: agentLogout
@@ -1501,6 +1528,25 @@ components:
         name: {type: string}
         idleExpiresAt: {type: string, format: date-time}
         absoluteExpiresAt: {type: string, format: date-time}
+    AgentSessionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/AgentPortalSession"}
+    AgentPortalSession:
+      type: object
+      required: [sessionId, current, startedAt, lastActivityAt, idleExpiresAt, absoluteExpiresAt, ip, userAgent]
+      properties:
+        sessionId: {type: string, format: uuid}
+        current: {type: boolean}
+        startedAt: {type: string, format: date-time}
+        lastActivityAt: {type: string, format: date-time}
+        idleExpiresAt: {type: string, format: date-time}
+        absoluteExpiresAt: {type: string, format: date-time}
+        ip: {type: ["string", "null"]}
+        userAgent: {type: string}
     AgentPage:
       type: object
       required: [items, total, page, pageSize, totalPages]

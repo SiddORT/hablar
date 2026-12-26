@@ -372,6 +372,22 @@ export interface AgentSession {
   absoluteExpiresAt: string;
 }
 
+export interface AgentPortalSession {
+  sessionId: string;
+  current: boolean;
+  startedAt: string;
+  lastActivityAt: string;
+  idleExpiresAt: string;
+  absoluteExpiresAt: string;
+  /** @nullable */
+  ip: string | null;
+  userAgent: string;
+}
+
+export interface AgentSessionList {
+  items: AgentPortalSession[];
+}
+
 export interface AgentPage {
   items: Agent[];
   total: number;

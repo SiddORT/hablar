@@ -37,6 +37,7 @@ import type {
   AgentRegistration,
   AgentRegistrationInput,
   AgentSession,
+  AgentSessionList,
   AgentSignInCodeRequestInput,
   AgentSignInCodeSent,
   AgentStatusInput,
@@ -1182,6 +1183,157 @@ export function useGetAgentSession<TData = Awaited<ReturnType<typeof getAgentSes
 
 
 
+
+export const getGetAgentSessionsUrl = () => {
+
+
+
+
+  return `/api/agent/sessions`
+}
+
+/**
+ * @summary List active portal sessions for the signed-in agent
+ */
+export const getAgentSessions = async ( options?: Parameters<typeof customFetch>[1]): Promise<AgentSessionList> => {
+
+  return customFetch<AgentSessionList>(getGetAgentSessionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAgentSessionsQueryKey = () => {
+    return [
+    `/api/agent/sessions`
+    ] as const;
+    }
+
+
+export const getGetAgentSessionsQueryOptions = <TData = Awaited<ReturnType<typeof getAgentSessions>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgentSessions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAgentSessionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAgentSessions>>> = ({ signal }) => getAgentSessions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAgentSessions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAgentSessionsQueryResult = NonNullable<Awaited<ReturnType<typeof getAgentSessions>>>
+export type GetAgentSessionsQueryError = ErrorType<void>
+
+
+/**
+ * @summary List active portal sessions for the signed-in agent
+ */
+
+export function useGetAgentSessions<TData = Awaited<ReturnType<typeof getAgentSessions>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgentSessions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAgentSessionsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRevokeAgentSessionUrl = (sessionId: string,) => {
+
+
+
+
+  return `/api/agent/sessions/${sessionId}`
+}
+
+/**
+ * @summary End one of the signed-in agent's other sessions
+ */
+export const revokeAgentSession = async (sessionId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRevokeAgentSessionUrl(sessionId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokeAgentSessionMutationKey = () => ['revokeAgentSession'] as const;
+
+export const getRevokeAgentSessionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeAgentSession>>, TError,RevokeAgentSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeAgentSession>>, TError,RevokeAgentSessionMutationVariables, TContext> => {
+
+const mutationKey = getRevokeAgentSessionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeAgentSession>>, RevokeAgentSessionMutationVariables> = (props) => {
+          const {sessionId} = props ?? {};
+
+          return  revokeAgentSession(sessionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeAgentSessionMutationResult = NonNullable<Awaited<ReturnType<typeof revokeAgentSession>>>
+
+    export type RevokeAgentSessionMutationError = ErrorType<void>
+    export type RevokeAgentSessionMutationVariables = {sessionId: string}
+
+    /**
+ * @summary End one of the signed-in agent's other sessions
+ */
+export const useRevokeAgentSession = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeAgentSession>>, TError,RevokeAgentSessionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokeAgentSession>>,
+        TError,
+        RevokeAgentSessionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeAgentSessionMutationOptions(options));
+    }
 
 export const getAgentLogoutUrl = () => {
 

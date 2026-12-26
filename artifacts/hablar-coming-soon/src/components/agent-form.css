@@ -117,6 +117,22 @@ html .agent-auth-card .admin-form .contact-input:focus-visible { background: #ff
 .agent-auth-card > div.agent-code-actions { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 28px; }
 .agent-code-actions .admin-back:disabled { opacity: .6; cursor: default; }
 
+.agent-sessions { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--theme-border); text-align: left; }
+.agent-sessions h2 { margin: 0; color: var(--theme-text); font: 700 18px/1.25 'Montserrat', sans-serif; }
+.agent-auth-card .agent-sessions__intro { margin: 5px 0 12px; color: var(--theme-muted); font-size: 13px; line-height: 1.45; }
+.agent-sessions__status { margin: 10px 0; color: var(--theme-muted); font-size: 13px; }
+.agent-sessions__status--error { color: #a1261b; font-weight: 700; }
+.agent-sessions__list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.agent-sessions__item { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 12px; border: 1px solid var(--theme-border); border-radius: 14px; background: color-mix(in srgb, var(--theme-surface) 72%, white); }
+.agent-sessions__icon { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 10px; background: color-mix(in srgb, var(--theme-accent) 12%, white); color: var(--theme-accent); }
+.agent-sessions__details { min-width: 0; }
+.agent-sessions__title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--theme-text); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.agent-sessions__details p { margin: 4px 0 0; color: var(--theme-muted); font-size: 11px; line-height: 1.4; }
+.agent-sessions__current { padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--theme-accent) 12%, white); color: var(--theme-accent); font-size: 10px; font-weight: 800; white-space: nowrap; }
+.agent-sessions__revoke { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 34px; padding: 0 9px; border: 1px solid var(--theme-border); border-radius: 999px; background: transparent; color: var(--theme-text); font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
+.agent-sessions__revoke:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.agent-sessions__revoke:disabled { opacity: .6; cursor: progress; }
+
 /* Short laptop windows: trim heights so a step with an error still fits. */
 @media (min-width: 901px) and (max-height: 680px) {
   .agent-form.agent-form--stepped { gap: 8px 12px; }
@@ -160,6 +176,10 @@ html .agent-auth-card .admin-form .contact-input:focus-visible { background: #ff
   .agent-auth-card > h1 { font-size: 22px; margin-top: 0; }
   .agent-auth-card > h1::after { margin-top: 6px; height: 3px; }
   .agent-auth-card .admin-lede { margin-top: 6px; font-size: 13px; line-height: 1.4; }
+  .agent-sessions { margin-top: 12px; padding-top: 10px; }
+  .agent-sessions__item { grid-template-columns: 26px minmax(0, 1fr); gap: 8px; padding: 10px; }
+  .agent-sessions__icon { width: 26px; height: 26px; }
+  .agent-sessions__revoke { grid-column: 2; justify-self: start; min-height: 32px; }
   .agent-auth-card .admin-form { margin-top: 8px; }
   .agent-auth-card > div.agent-method { margin-top: 10px; }
   .agent-auth-card .admin-form .form-submit { margin-top: 6px; }

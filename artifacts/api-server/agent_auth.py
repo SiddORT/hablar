@@ -641,6 +641,78 @@ async def current_session(request: Request):
     return session_response(data, name) if row else unauthorized()
 
 
+@router.get("/sessions")
+async def list_agent_sessions(request: Request):
+    async with request.app.state.db_pool.acquire() as conn, conn.transaction():
+        current, _ = await locked_agent_session(conn, request)
+        if not current:
+            return unauthorized()
+        rows = await conn.fetch(
+            "SELECT * FROM auth_sessions WHERE agent_id=$1 AND token_hash IS NOT NULL "
+            "ORDER BY id DESC FOR UPDATE", current["agent_id"])
+        sessions = []
+        login_event_ids = []
+        for row in rows:
+            data = decrypt("auth_sessions", row)
+            at = now()
+            if data["stop_time"] is not None:
+                await save_session(conn, row, data, None)
+                continue
+            end = expired(data, at)
+            if end:
+                stop(data, *end, at)
+                await save_session(conn, row, data, None)
+                continue
+            login_event_ids.append(uuid.UUID(data["login_event_id"]))
+            sessions.append(({
+                "sessionId": str(row["id"]),
+                "current": row["id"] == current["id"],
+                "startedAt": data["start_time"],
+                "lastActivityAt": data["last_activity"],
+                "idleExpiresAt": data["idle_deadline"],
+                "absoluteExpiresAt": data["absolute_deadline"],
+                "ip": None,
+                "userAgent": "",
+            }, str(data["login_event_id"])))
+        events = await conn.fetch(
+            "SELECT * FROM auth_audit WHERE id=ANY($1::uuid[]) AND agent_id=$2",
+            login_event_ids, current["agent_id"],
+        ) if login_event_ids else []
+        event_details = {str(event["id"]): decrypt("auth_audit", event) for event in events}
+        for session, event_id in sessions:
+            details = event_details.get(event_id, {})
+            session["ip"] = details.get("ip")
+            session["userAgent"] = details.get("user_agent") or ""
+        sessions.sort(key=lambda entry: entry[0]["startedAt"], reverse=True)
+    return JSONResponse({"items": [item for item, _ in sessions]},
+                        headers={"Cache-Control": "no-store"})
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+async def revoke_agent_session(session_id: uuid.UUID, request: Request):
+    require_intent(request, "agent")
+    async with request.app.state.db_pool.acquire() as conn, conn.transaction():
+        current, _ = await locked_agent_session(conn, request)
+        if not current:
+            return unauthorized()
+        target = await conn.fetchrow(
+            "SELECT * FROM auth_sessions WHERE id=$1 AND agent_id=$2 FOR UPDATE",
+            session_id, current["agent_id"])
+        if not target or target["token_hash"] is None:
+            raise HTTPException(404, "That active session could not be found.")
+        if target["id"] == current["id"]:
+            raise HTTPException(409, "You cannot end the session you are using.")
+        data = decrypt("auth_sessions", target)
+        at = now()
+        end = expired(data, at)
+        if end:
+            stop(data, *end, at)
+        elif data["stop_time"] is None:
+            stop(data, at, "revocation", at)
+        await save_session(conn, target, data, None)
+    return Response(status_code=204)
+
+
 @router.post("/logout")
 async def logout(request: Request):
     require_intent(request, "agent")

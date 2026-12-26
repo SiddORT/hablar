@@ -421,6 +421,37 @@ export const GetAgentSessionResponse = zod.object({
 })
 
 
+/**
+ * @summary List active portal sessions for the signed-in agent
+ */
+export const GetAgentSessionsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "sessionId": zod.string().uuid(),
+  "current": zod.boolean(),
+  "startedAt": zod.coerce.date(),
+  "lastActivityAt": zod.coerce.date(),
+  "idleExpiresAt": zod.coerce.date(),
+  "absoluteExpiresAt": zod.coerce.date(),
+  "ip": zod.string().nullable(),
+  "userAgent": zod.string()
+}))
+})
+
+
+/**
+ * @summary End one of the signed-in agent's other sessions
+ */
+export const RevokeAgentSessionParams = zod.object({
+  "sessionId": zod.coerce.string().uuid()
+})
+
+export const RevokeAgentSessionHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const RevokeAgentSessionResponse = zod.void()
+
+
 export const AgentLogoutHeader = zod.object({
   "X-Hablar-Intent": zod.enum(['agent'])
 })

@@ -25,13 +25,15 @@ EMAIL = "asha@example.com"
 
 
 async def call(method, path, body=None, *, token=None, intent="agent", origin=settings_tests.ORIGIN,
-               cookie=agent_auth.COOKIE):
+               cookie=agent_auth.COOKIE, user_agent=None):
     """One request to the application. Returns status, JSON body and any session cookie set."""
     raw = json.dumps(body).encode() if body is not None else b""
     headers = [(b"host", b"testserver"), (b"content-type", b"application/json"),
                (b"origin", origin.encode()), (b"x-hablar-intent", intent.encode())]
     if token:
         headers.append((b"cookie", f"{cookie}={token}".encode()))
+    if user_agent:
+        headers.append((b"user-agent", user_agent.encode()))
     scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.4"}, "http_version": "1.1",
              "method": method, "scheme": "https", "path": path, "raw_path": path.encode(),
              "query_string": b"", "root_path": "", "headers": headers,
@@ -206,6 +208,48 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("agent_invitation_sent", names)
         for secret in (PASSWORD, token, session, EMAIL, BASE):
             self.assertNotIn(secret, json.dumps(logs))
+
+    async def test_agent_can_review_and_revoke_only_other_active_sessions(self):
+        self.assertEqual(await self.set_password(await self.link()), 204)
+        current_status, _, current_token = await self.login(user_agent="Current browser")
+        other_status, _, other_token = await self.login(user_agent="Other browser")
+        self.assertEqual((current_status, other_status), (200, 200))
+
+        status, listing, _ = await call("GET", "/api/agent/sessions", token=other_token)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(listing["items"]), 2)
+        current = next(item for item in listing["items"] if item["current"])
+        other = next(item for item in listing["items"] if not item["current"])
+        self.assertEqual(current["userAgent"], "Other browser")
+        self.assertEqual(other["userAgent"], "Current browser")
+        self.assertEqual(current["ip"], "127.0.0.1")
+        self.assertNotIn(current_token, json.dumps(listing))
+        self.assertNotIn(other_token, json.dumps(listing))
+
+        status, _, _ = await call(
+            "DELETE", f"/api/agent/sessions/{current['sessionId']}", token=other_token)
+        self.assertEqual(status, 409)
+        self.assertEqual(await self.session(other_token), 200)
+        status, _, _ = await call(
+            "DELETE", f"/api/agent/sessions/{other['sessionId']}", token=other_token)
+        self.assertEqual(status, 204)
+        self.assertEqual(await self.session(current_token), 401)
+        self.assertEqual(await self.session(other_token), 200)
+
+        status, remaining, _ = await call("GET", "/api/agent/sessions", token=other_token)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(remaining["items"]), 1)
+        self.assertTrue(remaining["items"][0]["current"])
+
+        outsider_id = await self.add_agent("other-agent@example.com", "+919876543211")
+        outsider_link = await self.link(outsider_id)
+        self.assertEqual(await self.set_password(outsider_link), 204)
+        outsider_token = (await self.login(email="other-agent@example.com"))[2]
+        status, _, _ = await call(
+            "DELETE", f"/api/agent/sessions/{remaining['items'][0]['sessionId']}",
+            token=outsider_token)
+        self.assertEqual(status, 404)
+        self.assertEqual(await self.session(other_token), 200)
 
     async def listed(self):
         status, body = await admin("GET", "/api/auth/agents")

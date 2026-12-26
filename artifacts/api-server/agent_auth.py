@@ -230,6 +230,14 @@ async def usable_password_reset(conn, token_hash):
 
 # Passwords
 
+def check_new_password(password):
+    """The rules for any password chosen by an agent or a caller."""
+    if len(password) < MINIMUM_PASSWORD:
+        raise HTTPException(422, BAD_PASSWORD)
+    if password.casefold() in COMMON_PASSWORDS:
+        raise HTTPException(422, COMMON_PASSWORD_ERROR)
+
+
 async def save_password(conn, agent_id, verifier):
     """Replace the agent's password, keeping when the first one was set. The caller locks the agent."""
     row = await conn.fetchrow("SELECT * FROM agent_credentials WHERE id=$1 FOR UPDATE", agent_id)

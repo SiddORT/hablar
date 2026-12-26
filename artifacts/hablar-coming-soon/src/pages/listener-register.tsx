@@ -4,13 +4,17 @@ import {
   getListenerLanguages, registerListener, sendListenerCode, ListenerGender,
   type ListenerInput, type ListenerLanguageList,
 } from '@workspace/api-client-react';
-import { ArrowLeft, ArrowUpRight, Check } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { ageFrom, dialCode, today } from '@/components/agent-form';
 import { BrandLogo } from '@/components/brand-logo';
+import { playCodeResult } from '@/components/code-result';
+import { NewPasswordFields } from '@/components/new-password-fields';
 import { CountryPicker } from '@/components/country-picker';
 import { PortalShell } from '@/components/portal-shell';
 import { Rainbow } from '@/components/rainbow-text';
 import { ThemedSelect } from '@/components/themed-select';
+import { WelcomeCelebration } from '@/components/welcome-celebration';
+import { passwordProblem } from '@/lib/password';
 import listeningArt from '@/assets/agent-register-armchairs.webp';
 import '@/components/agent-form.css';
 
@@ -19,7 +23,7 @@ const MINIMUM_AGE = 18;
 const AGE_RULE = `Callers must be at least ${MINIMUM_AGE} years old.`;
 const GENDERS = Object.values(ListenerGender).map((value) => ({ value, label: value }));
 
-type Field = 'firstName' | 'lastName' | 'email' | 'mobile' | 'gender' | 'dateOfBirth' | 'languageId' | 'consent' | 'code';
+type Field = 'firstName' | 'lastName' | 'email' | 'mobile' | 'gender' | 'dateOfBirth' | 'languageId' | 'password' | 'confirmPassword' | 'consent' | 'code';
 type Problem = { field: Field | ''; message: string };
 type Languages = ListenerLanguageList['items'] | 'loading' | 'error';
 
@@ -39,6 +43,8 @@ export default function ListenerRegisterPage() {
     gender: '', dateOfBirth: '', languageId: '',
   });
   const [consent, setConsent] = useState(false);
+  const [passwords, setPasswords] = useState({ password: '', confirmPassword: '' });
+  const [coins, setCoins] = useState(0);
   const [languages, setLanguages] = useState<Languages>('loading');
   const [stage, setStage] = useState<'details' | 'code' | 'done'>('details');
   const [code, setCode] = useState('');
@@ -126,6 +132,9 @@ export default function ListenerRegisterPage() {
     if (age === null) return found('dateOfBirth', 'Enter a valid date of birth.');
     if (age < MINIMUM_AGE) return found('dateOfBirth', AGE_RULE);
     if (!values.languageId) return found('languageId', 'Choose your language preference.');
+    const weak = passwordProblem(passwords.password);
+    if (weak) return found('password', weak);
+    if (passwords.password !== passwords.confirmPassword) return found('confirmPassword', 'The two passwords do not match.');
     if (!consent) return found('consent', 'Please tick the box to give your consent.');
     return null;
   }
@@ -180,10 +189,12 @@ export default function ListenerRegisterPage() {
     if (!/^\d{6}$/.test(code)) return reject({ field: 'code', message: 'Enter the six-digit code from the email.' });
     pending.current = true; setBusy('verify'); setProblem(null); setNotice('');
     try {
-      const result = await registerListener({ ...input(), code });
+      const result = await registerListener({ ...input(), code, password: passwords.password });
+      setCoins(result.signupCoins);
       setConfirmation(result.signupCoins > 0
         ? `${result.message} ${result.signupCoins} HABLAR ${result.signupCoins === 1 ? 'coin has' : 'coins have'} been added to your wallet.`
         : result.message);
+      playCodeResult('success');
       go('done');
     } catch (error) {
       const { status } = error as Failure;
@@ -195,7 +206,9 @@ export default function ListenerRegisterPage() {
       } else if (status === 422 && await languageWithdrawn()) {
         go('details');
       }
-      setProblem({ field: status === 422 ? 'code' : '', message });
+      const wrongCode = status === 422 && /\bcode\b/i.test(message);
+      if (wrongCode) playCodeResult('error');
+      setProblem({ field: wrongCode ? 'code' : '', message });
     } finally {
       pending.current = false; setBusy('');
     }
@@ -220,7 +233,7 @@ export default function ListenerRegisterPage() {
 
   const age = ageFrom(values.dateOfBirth);
   const unavailable = Array.isArray(languages) && languages.length === 0;
-  const title = stage === 'done' ? 'Registration complete' : stage === 'code' ? 'Check your email' : 'Register as a caller';
+  const title = stage === 'done' ? `Congratulations, ${values.firstName.trim()}!` : stage === 'code' ? 'Check your email' : 'Register as a caller';
   const error = problem && (
     <p id="listener-form-error" className="form-status form-status--error agent-field--wide" role="alert" data-testid="text-listener-form-error">{problem.message}</p>
   );
@@ -243,10 +256,12 @@ export default function ListenerRegisterPage() {
           </div>
 
           {stage === 'done' ? (
-            <div role="status">
-              <div className="admin-check" aria-hidden="true"><Check size={24} /></div>
+            <WelcomeCelebration coins={coins}>
               <p data-testid="text-listener-confirmation">{confirmation}</p>
-            </div>
+              <Link href="/portals/caller-login" className="agent-back" data-testid="link-caller-sign-in">
+                Sign in <ArrowUpRight size={16} aria-hidden="true" />
+              </Link>
+            </WelcomeCelebration>
           ) : languages === 'loading' ? (
             <p className="agent-hint" role="status">Loading the form…</p>
           ) : languages === 'error' ? (
@@ -297,6 +312,8 @@ export default function ListenerRegisterPage() {
                     <ThemedSelect {...attributes('languageId')} value={values.languageId} placeholder="Choose a language"
                       options={languages.map((item) => ({ value: item.id, label: item.name }))} onChange={(value) => set('languageId', value)} />
                   </div>
+                  <NewPasswordFields prefix="listener" values={passwords} invalid={problem?.field} errorId="listener-form-error"
+                    onChange={(next) => { setPasswords(next); setProblem(null); }} />
                   <label className="consent agent-consent agent-field--wide">
                     <input type="checkbox" name="consent" id="listener-consent" checked={consent} required data-testid="input-listener-consent"
                       aria-invalid={problem?.field === 'consent'} aria-describedby={problem?.field === 'consent' ? 'listener-form-error' : undefined}

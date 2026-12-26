@@ -3,6 +3,8 @@ import { getPincode, type Agent, type AgentInput } from '@workspace/api-client-r
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { CountryPicker, phoneCountries } from '@/components/country-picker';
 import { LocationPicker } from '@/components/location-picker';
+import { NewPasswordFields } from '@/components/new-password-fields';
+import { passwordProblem } from '@/lib/password';
 import { listedName, useLocations } from '@/lib/locations';
 import './agent-form.css';
 import { Rainbow } from '@/components/rainbow-text';
@@ -45,12 +47,14 @@ export function ageFrom(dateOfBirth: string): number | null {
 type Props = {
   agent?: Agent;
   /** Resolves to a message to show, or null when nothing needs to be shown. */
-  onSubmit: (input: AgentInput) => Promise<string | null>;
+  onSubmit: (input: AgentInput, password: string) => Promise<string | null>;
   actions: (saving: boolean) => ReactNode;
   /** Set when the form sits inside the admin's modal dialog, where the introduction is optional. */
   inDialog?: boolean;
   /** Public registration only: the applicant must consent before submitting. */
   requireConsent?: boolean;
+  /** Public registration only: the applicant also chooses a password. */
+  choosePassword?: boolean;
   /** Public registration only: ask for the personal details first, then the address. */
   twoStep?: boolean;
 };
@@ -58,7 +62,7 @@ type Props = {
 const STEPS = ['About you', 'Address'];
 
 /** The one set of agent fields, shared by public registration and the admin workspace. */
-export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, twoStep }: Props) {
+export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, choosePassword, twoStep }: Props) {
   const [values, setValues] = useState(() => ({
     name: agent?.name ?? '',
     dateOfBirth: agent?.dateOfBirth ?? '',
@@ -77,6 +81,7 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   const [invalid, setInvalid] = useState<Invalid | null>(null);
   const [saving, setSaving] = useState(false);
   const [consent, setConsent] = useState(false);
+  const [passwords, setPasswords] = useState({ password: '', confirmPassword: '' });
   const [step, setStep] = useState(1);
   const stepRef = useRef(1);
   const historyKey = useId();
@@ -271,6 +276,14 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
     return null;
   }
 
+  function chosenPasswordProblem() {
+    if (!choosePassword) return null;
+    const weak = passwordProblem(passwords.password);
+    if (weak) return problem('password', weak);
+    if (passwords.password !== passwords.confirmPassword) return problem('confirmPassword', 'The two passwords do not match.');
+    return null;
+  }
+
   const consentProblem = () => requireConsent && !consent
     ? problem('consent', 'Please tick the box to give your consent before submitting.') : null;
 
@@ -303,13 +316,13 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
       if (personal) return reject(personal, 1);
     }
     const found = twoStep
-      ? addressProblem() ?? consentProblem()
-      : identityProblem() ?? addressProblem() ?? contactProblem() ?? consentProblem();
+      ? addressProblem() ?? chosenPasswordProblem() ?? consentProblem()
+      : identityProblem() ?? addressProblem() ?? contactProblem() ?? chosenPasswordProblem() ?? consentProblem();
     if (found) return reject(found, 2);
     busy.current = true; setSaving(true); setInvalid(null);
     let message: string | null;
     try {
-      message = await onSubmit(input());
+      message = await onSubmit(input(), passwords.password);
     } catch {
       message = 'Your registration could not be saved. Please try again.';
     } finally {
@@ -449,6 +462,10 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
       {twoStep && step === 1 && <>{identityFields}{contactFields}</>}
       {twoStep && step === 2 && addressFields}
       {(!twoStep || step === 2) && <>
+      {choosePassword && (
+        <NewPasswordFields prefix="agent" values={passwords} invalid={invalid?.field} errorId="agent-form-error"
+          onChange={(next) => { setPasswords(next); setInvalid(null); }} />
+      )}
       {requireConsent && (
         <label className="consent agent-consent agent-field--wide">
           <input type="checkbox" name="consent" checked={consent} required data-testid="input-agent-consent"

@@ -184,7 +184,9 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
                             "0004_optional_issue_description.sql", "0007_agents.sql", "0008_audit_details.sql",
                             "0009_encrypted_columns.sql", "0011_agent_about.sql", "0012_message_templates.sql",
                             "0013_agent_sign_in.sql", "0014_agent_consent.sql",
-                            "0021_agent_first_password_set.sql", "0022_agent_invitation_link_type.sql"):
+                            "0018_listeners.sql", "0021_agent_first_password_set.sql",
+                            "0022_agent_invitation_link_type.sql",
+                            "0024_registration_passwords_caller_sign_in.sql"):
                 await conn.execute((Path(__file__).resolve().parents[3] / "lib/db/drizzle" / filename).read_text())
                 if filename in CONVERSIONS:
                     await CONVERSIONS[filename](conn)
@@ -215,8 +217,21 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
     def input(self, **changes):
         return agents.AgentInput(**details(**changes))
 
+    async def emailed_code(self, email):
+        """As if this code had just been emailed to the address."""
+        address = agents.verification_address(email)
+        await self.pool.execute(
+            "INSERT INTO agent_verifications(email_lookup_hash,code_digest,expires_at,window_started_at,sends) "
+            "VALUES($1,$2,now()+interval '5 minutes',now(),1) ON CONFLICT (email_lookup_hash) DO UPDATE "
+            "SET code_digest=$2,expires_at=now()+interval '5 minutes',attempts=0",
+            address, agents.verification_digest(address, "123456"))
+        return "123456"
+
     async def register(self, **changes):
-        payload = agents.AgentRegistrationInput(**details(**changes), consent=True)
+        data = details(**changes)
+        payload = agents.AgentVerifiedRegistrationInput(
+            **data, consent=True, password="a long agent password",
+            code=await self.emailed_code(data["email"].strip().lower()))
         return await agents.register_agent(request=self.request, payload=payload,
                                            background_tasks=self.tasks)
 
@@ -225,8 +240,9 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
             "SELECT source,consent_at,privacy_notice_version FROM agents ORDER BY created_at,id")
 
     async def test_registration_needs_consent(self):
-        for payload in (agents.AgentRegistrationInput(**details()),
-                        agents.AgentRegistrationInput(**details(), consent=False)):
+        chosen = {"code": "123456", "password": "a long agent password"}
+        for payload in (agents.AgentVerifiedRegistrationInput(**details(), **chosen),
+                        agents.AgentVerifiedRegistrationInput(**details(), **chosen, consent=False)):
             with self.assertRaises(HTTPException) as refused:
                 await agents.register_agent(request=self.request, payload=payload,
                                             background_tasks=self.tasks)

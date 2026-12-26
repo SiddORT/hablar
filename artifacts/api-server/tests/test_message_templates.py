@@ -71,7 +71,8 @@ class TemplateApiTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(agents, "lookup_pincode", AsyncMock(return_value=place)), \
                 patch.object(agents, "send_email", AsyncMock()) as send, \
                 patch.object(agents.limiter, "enabled", False):
-            self.assertEqual((await call("POST", "/api/agents/register", AGENT))[0], 201)
+            self.assertEqual((await call(
+                "POST", "/api/agents/register", await settings_tests.verified(self.pool, AGENT)))[0], 201)
         return send
 
     async def test_access_control(self):
@@ -93,7 +94,7 @@ class TemplateApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_list_save_preview_restore_and_audit(self):
         status, listed = await call("GET", BASE)
-        self.assertEqual((status, len(listed["items"])), (200, 10))
+        self.assertEqual((status, len(listed["items"])), (200, 12))
         self.assertTrue(all(i["active"] and not i["customized"] for i in listed["items"]))
         self.assertEqual({i["audience"] for i in listed["items"]}, {"Admin", "Agents", "Callers", None})
         self.assertEqual((await call("GET", f"{BASE}/nothing/email"))[0], 404)

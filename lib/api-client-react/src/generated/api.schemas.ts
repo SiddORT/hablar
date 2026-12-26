@@ -15,6 +15,8 @@ export const TemplateEvent = {
   agent_invitation: 'agent_invitation',
   agent_sign_in_code: 'agent_sign_in_code',
   listener_verification: 'listener_verification',
+  agent_verification: 'agent_verification',
+  caller_sign_in_code: 'caller_sign_in_code',
 } as const;
 
 export type TemplateChannel = typeof TemplateChannel[keyof typeof TemplateChannel];
@@ -138,6 +140,58 @@ export interface AgentInput {
   about?: string;
 }
 
+export interface AgentCodeRequestInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  dateOfBirth: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  country?: string;
+  /**
+     * In India, a six-digit pincode is required. Elsewhere, an optional postal code; send an empty string if there is none.
+     * @maxLength 20
+     */
+  pincode: string;
+  /**
+     * In India, a blank value is filled from the pincode.
+     * @maxLength 100
+     */
+  city?: string;
+  /**
+     * In India, a blank value is filled from the pincode.
+     * @maxLength 100
+     */
+  state?: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  addressLine1: string;
+  /** @maxLength 200 */
+  addressLine2?: string;
+  /** @maxLength 254 */
+  email: string;
+  /**
+     * ISO code chosen in the country code list
+     * @pattern ^[a-z]{2}$
+     */
+  mobileCountry: string;
+  /** @pattern ^\+[1-9][0-9]{7,14}$ */
+  mobile: string;
+  /**
+     * Why the applicant wants to be an agent. Public registration rejects a blank answer.
+     * @maxLength 1000
+     */
+  about?: string;
+  /** The applicant accepted the Privacy Notice and consented to processing for the review of their application. */
+  consent: true;
+}
+
 export interface AgentRegistrationInput {
   /**
      * @minLength 1
@@ -188,6 +242,13 @@ export interface AgentRegistrationInput {
   about?: string;
   /** The applicant accepted the Privacy Notice and consented to processing for the review of their application. */
   consent: true;
+  /** @pattern ^[0-9]{6}$ */
+  code: string;
+  /**
+     * @minLength 8
+     * @maxLength 1024
+     */
+  password: string;
 }
 
 export type AgentStatusInputStatus = typeof AgentStatusInputStatus[keyof typeof AgentStatusInputStatus];
@@ -489,6 +550,62 @@ export interface ListenerRegistrationInput {
   consent: true;
   /** @pattern ^[0-9]{6}$ */
   code: string;
+  /**
+     * @minLength 8
+     * @maxLength 1024
+     */
+  password: string;
+}
+
+export interface CallerLoginInput {
+  /**
+     * @minLength 1
+     * @maxLength 254
+     */
+  email: string;
+  /**
+     * @minLength 1
+     * @maxLength 1024
+     */
+  password: string;
+}
+
+export interface CallerSignInCodeRequestInput {
+  /**
+     * @minLength 1
+     * @maxLength 254
+     */
+  email: string;
+}
+
+export interface CallerCodeLoginInput {
+  /**
+     * @minLength 1
+     * @maxLength 254
+     */
+  email: string;
+  /** @pattern ^[0-9]{6}$ */
+  code: string;
+}
+
+export type CallerSessionRole = typeof CallerSessionRole[keyof typeof CallerSessionRole];
+
+
+export const CallerSessionRole = {
+  caller: 'caller',
+} as const;
+
+export interface CallerSession {
+  authenticated: boolean;
+  role: CallerSessionRole;
+  name: string;
+  /**
+     * HABLAR coins in the caller's wallet
+     * @minimum 0
+     */
+  coins: number;
+  idleExpiresAt: string;
+  absoluteExpiresAt: string;
 }
 
 export interface ListenerCodeSent {
@@ -1190,6 +1307,13 @@ export type AgentIntentParameter = typeof AgentIntentParameter[keyof typeof Agen
 
 export const AgentIntentParameter = {
   agent: 'agent',
+} as const;
+
+export type CallerIntentParameter = typeof CallerIntentParameter[keyof typeof CallerIntentParameter];
+
+
+export const CallerIntentParameter = {
+  caller: 'caller',
 } as const;
 
 export type GetAgentsParams = {

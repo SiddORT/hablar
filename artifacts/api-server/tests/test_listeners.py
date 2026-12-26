@@ -20,6 +20,7 @@ from email_delivery import DEFAULT_TEMPLATES, Template, check_template
 call = settings_tests.call
 SEND, REGISTER, ADMIN = "/api/listeners/verification", "/api/listeners", "/api/auth/listeners"
 TEMPLATE = "/api/auth/templates/listener_verification/email"
+PASSWORD = "a long caller password"
 
 
 def born(years, days=0):
@@ -69,7 +70,7 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         return self.sent_code()
 
     async def register(self, code, **changes):
-        status, body = await call("POST", REGISTER, self.details(code=code, **changes), token=None)
+        status, body = await call("POST", REGISTER, self.details(code=code, password=PASSWORD, **changes), token=None)
         return status, body.get("detail")
 
     async def later(self):
@@ -240,7 +241,7 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
     async def register_person(self, number):
         change = {"email": f"caller{number}@example.com", "mobile": f"+91987654320{number}"}
         code = await self.request_code(**change)
-        status, response = await call("POST", REGISTER, self.details(code=code, **change), token=None)
+        status, response = await call("POST", REGISTER, self.details(code=code, password=PASSWORD, **change), token=None)
         self.assertEqual(status, 201)
         return response
 

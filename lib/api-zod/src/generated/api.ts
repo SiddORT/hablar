@@ -484,7 +484,58 @@ export const AgentLogoutResponse = zod.void()
 
 
 /**
- * @summary Public agent self-registration; always stored as Inactive
+ * @summary Validate the details and email a one-time code
+ */
+export const sendAgentCodeBodyNameMax = 100;
+
+export const sendAgentCodeBodyCountryDefault = `India`;
+export const sendAgentCodeBodyCountryMax = 100;
+
+export const sendAgentCodeBodyPincodeMax = 20;
+
+export const sendAgentCodeBodyCityMax = 100;
+
+export const sendAgentCodeBodyStateMax = 100;
+
+export const sendAgentCodeBodyAddressLine1Max = 200;
+
+export const sendAgentCodeBodyAddressLine2Default = ``;
+export const sendAgentCodeBodyAddressLine2Max = 200;
+
+export const sendAgentCodeBodyEmailMax = 254;
+
+export const sendAgentCodeBodyMobileCountryRegExp = new RegExp('^[a-z]{2}$');
+export const sendAgentCodeBodyMobileRegExp = new RegExp('^\\+[1-9][0-9]{7,14}$');
+export const sendAgentCodeBodyAboutDefault = ``;
+export const sendAgentCodeBodyAboutMax = 1000;
+
+
+
+export const SendAgentCodeBody = zod.object({
+  "name": zod.string().min(1).max(sendAgentCodeBodyNameMax),
+  "dateOfBirth": zod.coerce.date(),
+  "country": zod.string().min(1).max(sendAgentCodeBodyCountryMax).default(sendAgentCodeBodyCountryDefault),
+  "pincode": zod.string().max(sendAgentCodeBodyPincodeMax).describe('In India, a six-digit pincode is required. Elsewhere, an optional postal code; send an empty string if there is none.'),
+  "city": zod.string().max(sendAgentCodeBodyCityMax).optional().describe('In India, a blank value is filled from the pincode.'),
+  "state": zod.string().max(sendAgentCodeBodyStateMax).optional().describe('In India, a blank value is filled from the pincode.'),
+  "addressLine1": zod.string().min(1).max(sendAgentCodeBodyAddressLine1Max),
+  "addressLine2": zod.string().max(sendAgentCodeBodyAddressLine2Max).default(sendAgentCodeBodyAddressLine2Default),
+  "email": zod.string().email().max(sendAgentCodeBodyEmailMax),
+  "mobileCountry": zod.string().regex(sendAgentCodeBodyMobileCountryRegExp).describe('ISO code chosen in the country code list'),
+  "mobile": zod.string().regex(sendAgentCodeBodyMobileRegExp),
+  "about": zod.string().max(sendAgentCodeBodyAboutMax).default(sendAgentCodeBodyAboutDefault).describe('Why the applicant wants to be an agent. Public registration rejects a blank answer.'),
+  "consent": zod.literal(true).describe('The applicant accepted the Privacy Notice and consented to processing for the review of their application.')
+})
+
+export const SendAgentCodeResponse = zod.object({
+  "message": zod.string(),
+  "resendAfterSeconds": zod.number().int(),
+  "expiresInMinutes": zod.number().int()
+})
+
+
+/**
+ * @summary Verify the emailed code and save the agent, always as Inactive
  */
 export const registerAgentBodyNameMax = 100;
 
@@ -509,6 +560,10 @@ export const registerAgentBodyMobileRegExp = new RegExp('^\\+[1-9][0-9]{7,14}$')
 export const registerAgentBodyAboutDefault = ``;
 export const registerAgentBodyAboutMax = 1000;
 
+export const registerAgentBodyCodeRegExp = new RegExp('^[0-9]{6}$');
+export const registerAgentBodyPasswordMin = 8;
+export const registerAgentBodyPasswordMax = 1024;
+
 
 
 export const RegisterAgentBody = zod.object({
@@ -524,7 +579,9 @@ export const RegisterAgentBody = zod.object({
   "mobileCountry": zod.string().regex(registerAgentBodyMobileCountryRegExp).describe('ISO code chosen in the country code list'),
   "mobile": zod.string().regex(registerAgentBodyMobileRegExp),
   "about": zod.string().max(registerAgentBodyAboutMax).default(registerAgentBodyAboutDefault).describe('Why the applicant wants to be an agent. Public registration rejects a blank answer.'),
-  "consent": zod.literal(true).describe('The applicant accepted the Privacy Notice and consented to processing for the review of their application.')
+  "consent": zod.literal(true).describe('The applicant accepted the Privacy Notice and consented to processing for the review of their application.'),
+  "code": zod.string().regex(registerAgentBodyCodeRegExp),
+  "password": zod.string().min(registerAgentBodyPasswordMin).max(registerAgentBodyPasswordMax)
 })
 
 export const RegisterAgentResponse = zod.object({
@@ -593,6 +650,9 @@ export const registerListenerBodyMobileDefault = ``;
 export const registerListenerBodyMobileMax = 16;
 
 export const registerListenerBodyCodeRegExp = new RegExp('^[0-9]{6}$');
+export const registerListenerBodyPasswordMin = 8;
+export const registerListenerBodyPasswordMax = 1024;
+
 
 
 export const RegisterListenerBody = zod.object({
@@ -605,7 +665,8 @@ export const RegisterListenerBody = zod.object({
   "dateOfBirth": zod.coerce.date(),
   "languageId": zod.string().uuid(),
   "consent": zod.literal(true),
-  "code": zod.string().regex(registerListenerBodyCodeRegExp)
+  "code": zod.string().regex(registerListenerBodyCodeRegExp),
+  "password": zod.string().min(registerListenerBodyPasswordMin).max(registerListenerBodyPasswordMax)
 })
 
 export const registerListenerResponseSignupCoinsMin = 0;
@@ -616,6 +677,106 @@ export const RegisterListenerResponse = zod.object({
   "message": zod.string(),
   "signupCoins": zod.number().int().min(registerListenerResponseSignupCoinsMin).describe('HABLAR coins credited to the new caller\'s wallet')
 })
+
+
+export const CallerLoginHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['caller'])
+})
+
+export const callerLoginBodyEmailMax = 254;
+
+export const callerLoginBodyPasswordMax = 1024;
+
+
+
+export const CallerLoginBody = zod.object({
+  "email": zod.string().min(1).max(callerLoginBodyEmailMax),
+  "password": zod.string().min(1).max(callerLoginBodyPasswordMax)
+})
+
+export const callerLoginResponseCoinsMin = 0;
+
+
+
+export const CallerLoginResponse = zod.object({
+  "authenticated": zod.boolean(),
+  "role": zod.enum(['caller']),
+  "name": zod.string(),
+  "coins": zod.number().int().min(callerLoginResponseCoinsMin).describe('HABLAR coins in the caller\'s wallet'),
+  "idleExpiresAt": zod.coerce.date(),
+  "absoluteExpiresAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Email a one-time sign-in code to a matching caller
+ */
+export const RequestCallerSignInCodeHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['caller'])
+})
+
+export const requestCallerSignInCodeBodyEmailMax = 254;
+
+
+
+export const RequestCallerSignInCodeBody = zod.object({
+  "email": zod.string().min(1).max(requestCallerSignInCodeBodyEmailMax)
+})
+
+export const RequestCallerSignInCodeResponse = zod.object({
+  "message": zod.string(),
+  "resendAfterSeconds": zod.number().int(),
+  "expiresInMinutes": zod.number().int()
+})
+
+
+export const CallerCodeLoginHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['caller'])
+})
+
+export const callerCodeLoginBodyEmailMax = 254;
+
+export const callerCodeLoginBodyCodeRegExp = new RegExp('^[0-9]{6}$');
+
+
+export const CallerCodeLoginBody = zod.object({
+  "email": zod.string().min(1).max(callerCodeLoginBodyEmailMax),
+  "code": zod.string().regex(callerCodeLoginBodyCodeRegExp)
+})
+
+export const callerCodeLoginResponseCoinsMin = 0;
+
+
+
+export const CallerCodeLoginResponse = zod.object({
+  "authenticated": zod.boolean(),
+  "role": zod.enum(['caller']),
+  "name": zod.string(),
+  "coins": zod.number().int().min(callerCodeLoginResponseCoinsMin).describe('HABLAR coins in the caller\'s wallet'),
+  "idleExpiresAt": zod.coerce.date(),
+  "absoluteExpiresAt": zod.coerce.date()
+})
+
+
+export const getCallerSessionResponseCoinsMin = 0;
+
+
+
+export const GetCallerSessionResponse = zod.object({
+  "authenticated": zod.boolean(),
+  "role": zod.enum(['caller']),
+  "name": zod.string(),
+  "coins": zod.number().int().min(getCallerSessionResponseCoinsMin).describe('HABLAR coins in the caller\'s wallet'),
+  "idleExpiresAt": zod.coerce.date(),
+  "absoluteExpiresAt": zod.coerce.date()
+})
+
+
+export const CallerLogoutHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['caller'])
+})
+
+export const CallerLogoutResponse = zod.void()
 
 
 /**
@@ -956,7 +1117,7 @@ export const SetLanguageStatusResponse = zod.object({
  */
 export const GetMessageTemplatesResponse = zod.object({
   "items": zod.array(zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
   "channel": zod.enum(['email', 'sms']),
   "name": zod.string(),
   "audience": zod.string().nullable(),
@@ -972,12 +1133,12 @@ export const GetMessageTemplatesResponse = zod.object({
  * @summary Read one template
  */
 export const GetMessageTemplateParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
   "channel": zod.enum(['email', 'sms'])
 })
 
 export const GetMessageTemplateResponse = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
   "channel": zod.enum(['email', 'sms']),
   "name": zod.string(),
   "audience": zod.string().nullable(),
@@ -999,7 +1160,7 @@ export const GetMessageTemplateResponse = zod.object({
  * @summary Save wording; audited
  */
 export const SaveMessageTemplateParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
   "channel": zod.enum(['email', 'sms'])
 })
 
@@ -1022,7 +1183,7 @@ export const SaveMessageTemplateBody = zod.object({
 })
 
 export const SaveMessageTemplateResponse = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
   "channel": zod.enum(['email', 'sms']),
   "name": zod.string(),
   "audience": zod.string().nullable(),
@@ -1044,7 +1205,7 @@ export const SaveMessageTemplateResponse = zod.object({
  * @summary Restore the default wording; audited
  */
 export const RestoreMessageTemplateParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
   "channel": zod.enum(['email', 'sms'])
 })
 
@@ -1053,7 +1214,7 @@ export const RestoreMessageTemplateHeader = zod.object({
 })
 
 export const RestoreMessageTemplateResponse = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
   "channel": zod.enum(['email', 'sms']),
   "name": zod.string(),
   "audience": zod.string().nullable(),
@@ -1075,7 +1236,7 @@ export const RestoreMessageTemplateResponse = zod.object({
  * @summary Turn a template on or off; audited
  */
 export const SetMessageTemplateActiveParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
   "channel": zod.enum(['email', 'sms'])
 })
 
@@ -1088,7 +1249,7 @@ export const SetMessageTemplateActiveBody = zod.object({
 })
 
 export const SetMessageTemplateActiveResponse = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
   "channel": zod.enum(['email', 'sms']),
   "name": zod.string(),
   "audience": zod.string().nullable(),
@@ -1110,7 +1271,7 @@ export const SetMessageTemplateActiveResponse = zod.object({
  * @summary Render unsaved content with sample values
  */
 export const PreviewMessageTemplateParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
   "channel": zod.enum(['email', 'sms'])
 })
 
@@ -1144,7 +1305,7 @@ export const PreviewMessageTemplateResponse = zod.object({
  * @summary Send the content to one address; audited and rate limited
  */
 export const SendTestMessageTemplateParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification'])
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code'])
 })
 
 export const SendTestMessageTemplateHeader = zod.object({

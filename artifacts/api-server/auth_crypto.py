@@ -45,6 +45,10 @@ FIELDS = {
         "password_algorithm": "verifier.algorithm", "password_salt": "verifier.salt",
         "password_digest": "verifier.digest", "first_set_at": "firstSetAt",
     },
+    "caller_credentials": {
+        "password_algorithm": "verifier.algorithm", "password_salt": "verifier.salt",
+        "password_digest": "verifier.digest",
+    },
     "agent_invitations": {"sent_at": "sentAt", "expires_at": "expiresAt", "link_type": "linkType"},
     "users": {
         "email": "email", "name": "name", "display_name": "display_name", "enabled": "enabled",

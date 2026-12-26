@@ -25,6 +25,7 @@ import type {
   AdminSessionResponse,
   Agent,
   AgentCodeLoginInput,
+  AgentCodeRequestInput,
   AgentInput,
   AgentInvitationResult,
   AgentLoginInput,
@@ -44,6 +45,10 @@ import type {
   ApiError,
   BulkAgentInvitationInput,
   BulkAgentInvitationResults,
+  CallerCodeLoginInput,
+  CallerLoginInput,
+  CallerSession,
+  CallerSignInCodeRequestInput,
   DownloadLogExportCount,
   DownloadLogExportCountInput,
   DownloadLogExportInput,
@@ -1494,6 +1499,94 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getAgentLogoutMutationOptions(options));
     }
 
+export const getSendAgentCodeUrl = () => {
+
+
+
+
+  return `/api/agents/verification`
+}
+
+/**
+ * @summary Validate the details and email a one-time code
+ */
+export const sendAgentCode = async (agentCodeRequestInput: AgentCodeRequestInput, options?: Parameters<typeof customFetch>[1]): Promise<ListenerCodeSent> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ListenerCodeSent>(getSendAgentCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentCodeRequestInput)
+  }
+);}
+
+
+
+
+
+export const getSendAgentCodeMutationKey = () => ['sendAgentCode'] as const;
+
+export const getSendAgentCodeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendAgentCode>>, TError,SendAgentCodeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendAgentCode>>, TError,SendAgentCodeMutationVariables, TContext> => {
+
+const mutationKey = getSendAgentCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendAgentCode>>, SendAgentCodeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  sendAgentCode(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendAgentCodeMutationResult = NonNullable<Awaited<ReturnType<typeof sendAgentCode>>>
+    export type SendAgentCodeMutationBody = BodyType<AgentCodeRequestInput>
+    export type SendAgentCodeMutationError = ErrorType<void>
+    export type SendAgentCodeMutationVariables = {data: BodyType<AgentCodeRequestInput>}
+
+    /**
+ * @summary Validate the details and email a one-time code
+ */
+export const useSendAgentCode = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendAgentCode>>, TError,SendAgentCodeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendAgentCode>>,
+        TError,
+        SendAgentCodeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendAgentCodeMutationOptions(options));
+    }
+
 export const getRegisterAgentUrl = () => {
 
 
@@ -1503,7 +1596,7 @@ export const getRegisterAgentUrl = () => {
 }
 
 /**
- * @summary Public agent self-registration; always stored as Inactive
+ * @summary Verify the emailed code and save the agent, always as Inactive
  */
 export const registerAgent = async (agentRegistrationInput: AgentRegistrationInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentRegistration> => {
 
@@ -1569,7 +1662,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RegisterAgentMutationVariables = {data: BodyType<AgentRegistrationInput>}
 
     /**
- * @summary Public agent self-registration; always stored as Inactive
+ * @summary Verify the emailed code and save the agent, always as Inactive
  */
 export const useRegisterAgent = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerAgent>>, TError,RegisterAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -1833,6 +1926,397 @@ export const useRegisterListener = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getRegisterListenerMutationOptions(options));
+    }
+
+export const getCallerLoginUrl = () => {
+
+
+
+
+  return `/api/caller/login`
+}
+
+export const callerLogin = async (callerLoginInput: CallerLoginInput, options?: Parameters<typeof customFetch>[1]): Promise<CallerSession> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CallerSession>(getCallerLoginUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(callerLoginInput)
+  }
+);}
+
+
+
+
+
+export const getCallerLoginMutationKey = () => ['callerLogin'] as const;
+
+export const getCallerLoginMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof callerLogin>>, TError,CallerLoginMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof callerLogin>>, TError,CallerLoginMutationVariables, TContext> => {
+
+const mutationKey = getCallerLoginMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof callerLogin>>, CallerLoginMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  callerLogin(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CallerLoginMutationResult = NonNullable<Awaited<ReturnType<typeof callerLogin>>>
+    export type CallerLoginMutationBody = BodyType<CallerLoginInput>
+    export type CallerLoginMutationError = ErrorType<void>
+    export type CallerLoginMutationVariables = {data: BodyType<CallerLoginInput>}
+
+    export const useCallerLogin = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof callerLogin>>, TError,CallerLoginMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof callerLogin>>,
+        TError,
+        CallerLoginMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCallerLoginMutationOptions(options));
+    }
+
+export const getRequestCallerSignInCodeUrl = () => {
+
+
+
+
+  return `/api/caller/sign-in-code-requests`
+}
+
+/**
+ * @summary Email a one-time sign-in code to a matching caller
+ */
+export const requestCallerSignInCode = async (callerSignInCodeRequestInput: CallerSignInCodeRequestInput, options?: Parameters<typeof customFetch>[1]): Promise<ListenerCodeSent> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ListenerCodeSent>(getRequestCallerSignInCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(callerSignInCodeRequestInput)
+  }
+);}
+
+
+
+
+
+export const getRequestCallerSignInCodeMutationKey = () => ['requestCallerSignInCode'] as const;
+
+export const getRequestCallerSignInCodeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestCallerSignInCode>>, TError,RequestCallerSignInCodeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestCallerSignInCode>>, TError,RequestCallerSignInCodeMutationVariables, TContext> => {
+
+const mutationKey = getRequestCallerSignInCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestCallerSignInCode>>, RequestCallerSignInCodeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestCallerSignInCode(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestCallerSignInCodeMutationResult = NonNullable<Awaited<ReturnType<typeof requestCallerSignInCode>>>
+    export type RequestCallerSignInCodeMutationBody = BodyType<CallerSignInCodeRequestInput>
+    export type RequestCallerSignInCodeMutationError = ErrorType<void>
+    export type RequestCallerSignInCodeMutationVariables = {data: BodyType<CallerSignInCodeRequestInput>}
+
+    /**
+ * @summary Email a one-time sign-in code to a matching caller
+ */
+export const useRequestCallerSignInCode = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestCallerSignInCode>>, TError,RequestCallerSignInCodeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestCallerSignInCode>>,
+        TError,
+        RequestCallerSignInCodeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestCallerSignInCodeMutationOptions(options));
+    }
+
+export const getCallerCodeLoginUrl = () => {
+
+
+
+
+  return `/api/caller/code-login`
+}
+
+export const callerCodeLogin = async (callerCodeLoginInput: CallerCodeLoginInput, options?: Parameters<typeof customFetch>[1]): Promise<CallerSession> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CallerSession>(getCallerCodeLoginUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(callerCodeLoginInput)
+  }
+);}
+
+
+
+
+
+export const getCallerCodeLoginMutationKey = () => ['callerCodeLogin'] as const;
+
+export const getCallerCodeLoginMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof callerCodeLogin>>, TError,CallerCodeLoginMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof callerCodeLogin>>, TError,CallerCodeLoginMutationVariables, TContext> => {
+
+const mutationKey = getCallerCodeLoginMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof callerCodeLogin>>, CallerCodeLoginMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  callerCodeLogin(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CallerCodeLoginMutationResult = NonNullable<Awaited<ReturnType<typeof callerCodeLogin>>>
+    export type CallerCodeLoginMutationBody = BodyType<CallerCodeLoginInput>
+    export type CallerCodeLoginMutationError = ErrorType<void>
+    export type CallerCodeLoginMutationVariables = {data: BodyType<CallerCodeLoginInput>}
+
+    export const useCallerCodeLogin = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof callerCodeLogin>>, TError,CallerCodeLoginMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof callerCodeLogin>>,
+        TError,
+        CallerCodeLoginMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCallerCodeLoginMutationOptions(options));
+    }
+
+export const getGetCallerSessionUrl = () => {
+
+
+
+
+  return `/api/caller/session`
+}
+
+export const getCallerSession = async ( options?: Parameters<typeof customFetch>[1]): Promise<CallerSession> => {
+
+  return customFetch<CallerSession>(getGetCallerSessionUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCallerSessionQueryKey = () => {
+    return [
+    `/api/caller/session`
+    ] as const;
+    }
+
+
+export const getGetCallerSessionQueryOptions = <TData = Awaited<ReturnType<typeof getCallerSession>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCallerSession>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCallerSessionQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCallerSession>>> = ({ signal }) => getCallerSession({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCallerSession>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCallerSessionQueryResult = NonNullable<Awaited<ReturnType<typeof getCallerSession>>>
+export type GetCallerSessionQueryError = ErrorType<void>
+
+
+
+export function useGetCallerSession<TData = Awaited<ReturnType<typeof getCallerSession>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCallerSession>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCallerSessionQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCallerLogoutUrl = () => {
+
+
+
+
+  return `/api/caller/logout`
+}
+
+export const callerLogout = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getCallerLogoutUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCallerLogoutMutationKey = () => ['callerLogout'] as const;
+
+export const getCallerLogoutMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof callerLogout>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof callerLogout>>, TError,void, TContext> => {
+
+const mutationKey = getCallerLogoutMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof callerLogout>>, void> = () => {
+
+
+          return  callerLogout(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CallerLogoutMutationResult = NonNullable<Awaited<ReturnType<typeof callerLogout>>>
+
+    export type CallerLogoutMutationError = ErrorType<void>
+
+
+    export const useCallerLogout = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof callerLogout>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof callerLogout>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCallerLogoutMutationOptions(options));
     }
 
 export const getGetListenersUrl = (params?: GetListenersParams,) => {

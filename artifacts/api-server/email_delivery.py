@@ -195,6 +195,30 @@ EVENTS = {
         # Codes are only ever emailed.
         "channels": ("email",),
     },
+    "agent_verification": {
+        "name": "Agent verification code",
+        "audience": "Agents",
+        "recipient": "The person registering as an agent",
+        "placeholders": {
+            "verification_code": "The six-digit code to enter",
+            "expiry_minutes": "How many minutes the code works for",
+        },
+        "required": ("verification_code",),
+        # Codes are only ever emailed.
+        "channels": ("email",),
+    },
+    "caller_sign_in_code": {
+        "name": "Caller sign-in code",
+        "audience": "Callers",
+        "recipient": "The caller signing in",
+        "placeholders": {
+            "verification_code": "The six-digit code to enter",
+            "expiry_minutes": "How many minutes the code works for",
+        },
+        "required": ("verification_code",),
+        # Codes are only ever emailed.
+        "channels": ("email",),
+    },
     "listener_verification": {
         "name": "Caller verification code",
         "audience": "Callers",
@@ -404,6 +428,21 @@ DEFAULT_TEMPLATES = {
         text="HABLAR: a new agent has registered and is Inactive until reviewed.",
     ),
 }
+
+
+def _reworded(template: Template, changes: tuple[tuple[str, str], ...]) -> Template:
+    text, markup = template.text, template.html
+    for old, new in changes:
+        text, markup = text.replace(old, new), markup.replace(old, new)
+    return Template(subject=template.subject, text=text, html=markup)
+
+
+DEFAULT_TEMPLATES["caller_sign_in_code", "email"] = _reworded(
+    DEFAULT_TEMPLATES["agent_sign_in_code", "email"],
+    (("agent sign-in page", "caller sign-in page"),))
+DEFAULT_TEMPLATES["agent_verification", "email"] = _reworded(
+    DEFAULT_TEMPLATES["listener_verification", "email"],
+    (("caller registration page", "agent registration page"),))
 
 
 def check_template(event: str, channel: str, template: Template) -> str | None:

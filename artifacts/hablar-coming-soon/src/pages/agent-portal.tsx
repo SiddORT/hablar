@@ -7,6 +7,8 @@ import {
 } from '@workspace/api-client-react';
 import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff, Monitor, X } from 'lucide-react';
 import { BrandLogo } from '@/components/brand-logo';
+import { playCodeResult } from '@/components/code-result';
+import { passwordProblem } from '@/lib/password';
 import { PortalShell } from '@/components/portal-shell';
 import listeningArt from '@/assets/agent-register-armchairs.webp';
 import { Rainbow } from '@/components/rainbow-text';
@@ -16,11 +18,6 @@ const WRITE = { headers: { 'X-Hablar-Intent': 'agent' }, credentials: 'same-orig
 const READ = { credentials: 'same-origin' as const };
 const LOGIN = '/portals/agent-login';
 const HOME = '/portals/agent';
-const COMMON_PASSWORDS = new Set([
-  '12345678', '123456789', 'password', 'password1',
-  'qwerty123', 'abc12345', 'iloveyou', 'admin123',
-]);
-const COMMON_PASSWORD_ERROR = 'Choose a less common password.';
 
 const statusOf = (error: unknown) => (error as { status?: number } | null)?.status;
 
@@ -53,7 +50,7 @@ function problem(error: unknown, fallback: string) {
   return fallback;
 }
 
-function AgentCard({ children, busy = false, split = false }: { children: ReactNode; busy?: boolean; split?: boolean }) {
+export function AgentCard({ children, busy = false, split = false, kicker = 'Agent portal' }: { children: ReactNode; busy?: boolean; split?: boolean; kicker?: string }) {
   return (
     <PortalShell labelledBy="agent-heading" admin={!split} register={split}>
       {split ? (
@@ -65,7 +62,7 @@ function AgentCard({ children, busy = false, split = false }: { children: ReactN
             </Link>
           </div>
           <section className="agent-card agent-auth-card" aria-busy={busy}>
-            <span className="section-kicker">Agent portal</span>
+            <span className="section-kicker">{kicker}</span>
             {children}
           </section>
         </div>
@@ -74,7 +71,7 @@ function AgentCard({ children, busy = false, split = false }: { children: ReactN
           <Link href="/" className="admin-card-logo" aria-label="HABLAR home">
             <BrandLogo src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`} alt="HABLAR — Your safe space to express" />
           </Link>
-          <span className="section-kicker">Agent portal</span>
+          <span className="section-kicker">{kicker}</span>
           {children}
         </section>
       )}
@@ -82,7 +79,7 @@ function AgentCard({ children, busy = false, split = false }: { children: ReactN
   );
 }
 
-function AllPortals() {
+export function AllPortals() {
   return (
     <Link href="/portals" className="admin-back" data-testid="link-back-portals">
       <ArrowLeft size={16} aria-hidden="true" /> All portals
@@ -90,17 +87,17 @@ function AllPortals() {
   );
 }
 
-function PasswordField({ name, label, autoComplete, disabled, minLength }: {
-  name: string; label: string; autoComplete: string; disabled: boolean; minLength?: number;
+export function PasswordField({ name, label, autoComplete, disabled, minLength, prefix = 'agent' }: {
+  name: string; label: string; autoComplete: string; disabled: boolean; minLength?: number; prefix?: string;
 }) {
   const [shown, setShown] = useState(false);
-  const id = `agent-${name}`;
+  const id = `${prefix}-${name}`;
   return (
     <>
       <label className="form-label" htmlFor={id}>{label} <span aria-hidden="true">*</span></label>
       <div className="admin-password-field">
         <input className="contact-input" id={id} name={name} type={shown ? 'text' : 'password'} autoComplete={autoComplete}
-          required minLength={minLength} maxLength={1024} disabled={disabled} data-testid={`input-agent-${name}`} />
+          required minLength={minLength} maxLength={1024} disabled={disabled} data-testid={`input-${id}`} />
         <button className="admin-password-toggle" type="button" onClick={() => setShown((value) => !value)}
           aria-label={`${shown ? 'Hide' : 'Show'} ${label.toLowerCase()}`} aria-controls={id} disabled={disabled}>
           {shown ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
@@ -110,7 +107,7 @@ function PasswordField({ name, label, autoComplete, disabled, minLength }: {
   );
 }
 
-function FormError({ children }: { children: string | null }) {
+export function FormError({ children }: { children: string | null }) {
   return children ? <p className="form-status form-status--error" role="alert" data-testid="text-agent-error">{children}</p> : null;
 }
 
@@ -142,8 +139,8 @@ function PasswordLinkPage({ reset = false }: { reset?: boolean }) {
     if (submitting) return;
     const data = new FormData(event.currentTarget);
     const password = String(data.get('password') || '');
-    if (password.length < 8) { setError('Use a password of at least 8 characters.'); return; }
-    if (COMMON_PASSWORDS.has(password.toLowerCase())) { setError(COMMON_PASSWORD_ERROR); return; }
+    const weak = passwordProblem(password);
+    if (weak) { setError(weak); return; }
     if (password !== data.get('confirm')) { setError('The two passwords do not match.'); return; }
     setError(null);
     setSubmitting(true);
@@ -265,9 +262,11 @@ export function AgentLoginPage() {
     setSubmitting(true);
     try {
       await agentCodeLogin({ identifier: identifier.trim(), code, remember }, WRITE);
+      playCodeResult('success');
       navigate(HOME);
     } catch (err) {
       setCode('');
+      if (statusOf(err) === 401) playCodeResult('error');
       setError(statusOf(err) === 401 ? 'That code is not correct or has expired. Check your email or request a new code.'
         : problem(err, 'We could not sign you in just now. Please try again.'));
       setSubmitting(false);
@@ -354,7 +353,7 @@ export function AgentLoginPage() {
           </div>
           {method === 'password' ? (
             <>
-              <p className="admin-lede">Sign in with the password you set from your invitation.</p>
+              <p className="admin-lede">Sign in with the password you chose when you registered, or set from your invitation.</p>
               <form key="password" className="admin-form" onSubmit={submit} noValidate>
                 <label className="form-label" htmlFor="agent-email">Email address <span aria-hidden="true">*</span></label>
                 <input className="contact-input" id="agent-email" name="email" type="email" autoComplete="username" inputMode="email"
@@ -530,8 +529,8 @@ export function AgentHomePage() {
     const currentPassword = String(data.get('currentPassword') || '');
     const newPassword = String(data.get('newPassword') || '');
     if (!currentPassword) { setError('Enter your current password.'); return; }
-    if (newPassword.length < 8) { setError('Use a password of at least 8 characters.'); return; }
-    if (COMMON_PASSWORDS.has(newPassword.toLowerCase())) { setError(COMMON_PASSWORD_ERROR); return; }
+    const weak = passwordProblem(newPassword);
+    if (weak) { setError(weak); return; }
     if (newPassword !== data.get('confirmPassword')) { setError('The two new passwords do not match.'); return; }
 
     setError(null);

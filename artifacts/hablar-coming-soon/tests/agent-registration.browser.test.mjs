@@ -62,6 +62,13 @@ async function fillAboutYou(page) {
 
 const json = (body, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
+const codeSent = (route) => route.fulfill(json({ message: 'Code sent.', resendAfterSeconds: 60, expiresInMinutes: 10 }, 202));
+const choosePassword = (page) => page.getByTestId('button-agent-generate-password').click();
+async function enterCode(page) {
+  await page.getByTestId('input-agent-code').fill('123456');
+  await page.getByTestId('button-agent-verify').click();
+}
+
 before(async () => {
   const port = await findFreePort();
   appUrl = `http://127.0.0.1:${port}`;
@@ -144,6 +151,7 @@ test('repeated Enter while agent registration is pending sends one request', asy
   });
 
   const registrationRequests = [];
+  const codes = [];
   let releaseRegistration;
   let registrationStarted;
   const started = new Promise((resolve) => { registrationStarted = resolve; });
@@ -153,14 +161,21 @@ test('repeated Enter while agent registration is pending sends one request', asy
     contentType: 'application/json',
     body: JSON.stringify({ city: 'New Delhi', state: 'Delhi' }),
   }));
-  await page.route('**/api/agents/register', async (route) => {
+  await page.route('**/api/agents/register', (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    codes.push(body);
+    return route.fulfill(body.code === '123456'
+      ? json({ message: 'Your agent registration has been received.' }, 201)
+      : json({ detail: 'That code is not correct. Check the email and try again.' }, 422));
+  });
+  await page.route('**/api/agents/verification', async (route) => {
     registrationRequests.push(JSON.parse(route.request().postData() || '{}'));
     registrationStarted();
     await new Promise((resolve) => { releaseRegistration = resolve; });
     await route.fulfill({
-      status: 201,
+      status: 202,
       contentType: 'application/json',
-      body: JSON.stringify({ message: 'Your agent registration has been received.' }),
+      body: JSON.stringify({ message: 'Code sent.', resendAfterSeconds: 60, expiresInMinutes: 10 }),
     });
   });
 
@@ -175,7 +190,16 @@ test('repeated Enter while agent registration is pending sends one request', asy
   await page.getByTestId('input-agent-pincode').fill('110001');
   await waitForCity(page, 'New Delhi');
   await page.getByTestId('input-agent-addressLine1').fill('1 Example Street');
+  await page.getByTestId('input-agent-password').fill('a long agent password');
+  await page.getByTestId('input-agent-confirmPassword').fill('a different password');
   await page.getByTestId('input-agent-consent').check();
+  await page.getByTestId('button-register-agent').click();
+  await page.getByText('The two passwords do not match.').waitFor();
+  await page.getByTestId('button-agent-generate-password').click();
+  const password = await page.getByTestId('input-agent-password').inputValue();
+  assert.equal(password.length, 16);
+  assert.equal(await page.getByTestId('input-agent-confirmPassword').inputValue(), password);
+  assert.equal(await page.getByTestId('input-agent-password').getAttribute('type'), 'text', 'the generated password is visible');
 
   const addressLine = page.getByTestId('input-agent-addressLine1');
   await addressLine.press('Enter');
@@ -189,6 +213,15 @@ test('repeated Enter while agent registration is pending sends one request', asy
   assert.equal(registrationRequests.length, 1, 'only the first submission reaches the API');
 
   releaseRegistration();
+  await page.getByTestId('input-agent-code').fill('000000');
+  assert.equal(registrationRequests[0].password, undefined, 'the password is not sent until the code is');
+  await page.getByTestId('button-agent-verify').click();
+  await page.getByTestId('animation-code-error').waitFor({ state: 'attached' });
+  await page.getByTestId('input-agent-code').fill('123456');
+  await page.getByTestId('button-agent-verify').click();
+  await page.getByTestId('animation-code-success').waitFor({ state: 'attached' });
+  assert.equal(codes.at(-1).password, password);
+  assert.equal(await page.getByTestId('hablar-coin').count(), 0, 'agents get no coins');
   await page.getByTestId('text-agent-confirmation').waitFor({ state: 'visible' });
   assert.equal(
     await page.getByTestId('text-agent-confirmation').innerText(),
@@ -208,6 +241,7 @@ test('duplicate agent registration shows the API error and preserves applicant d
     contentType: 'application/json',
     body: JSON.stringify({ city: 'New Delhi', state: 'Delhi' }),
   }));
+  await page.route('**/api/agents/verification', codeSent);
   await page.route('**/api/agents/register', (route) => route.fulfill({
     status: 409,
     contentType: 'application/json',
@@ -237,17 +271,19 @@ test('duplicate agent registration shows the API error and preserves applicant d
   };
   await page.getByTestId('input-agent-addressLine1').fill(secondStepValues.addressLine1);
   await page.getByTestId('input-agent-addressLine2').fill(secondStepValues.addressLine2);
+  await choosePassword(page);
   await page.getByTestId('input-agent-consent').check();
 
   const responsePromise = page.waitForResponse((response) =>
     response.url().endsWith('/api/agents/register') && response.request().method() === 'POST',
   );
   await page.getByTestId('button-register-agent').click();
+  await enterCode(page);
   const response = await responsePromise;
 
   assert.equal(response.status(), 409);
   assert.deepEqual(await response.json(), { detail: duplicateMessage });
-  assert.equal(await page.getByTestId('text-agent-form-error').innerText(), duplicateMessage);
+  assert.equal(await page.getByTestId('text-agent-register-error').innerText(), duplicateMessage);
   assert.equal(await page.getByTestId('text-agent-confirmation').count(), 0);
   assert.equal(await page.getByRole('heading', { name: 'Register as an agent' }).count(), 1);
   for (const [field, value] of Object.entries(secondStepValues)) {
@@ -259,7 +295,7 @@ test('duplicate agent registration shows the API error and preserves applicant d
   for (const [field, value] of Object.entries(firstStepValues)) {
     assert.equal(await shown(page, field), value, `${field} should remain reviewable after the duplicate response`);
   }
-  assert.equal(await page.getByTestId('text-agent-form-error').innerText(), duplicateMessage);
+  assert.equal(await page.getByTestId('text-agent-register-error').innerText(), duplicateMessage);
 
   await page.getByTestId('button-agent-next').click();
   await page.getByTestId('text-agent-step').getByText('Step 2 of 2').waitFor();
@@ -286,7 +322,8 @@ test('failed registration can be deliberately retried without losing details or 
     contentType: 'application/json',
     body: JSON.stringify({ city: 'New Delhi', state: 'Delhi' }),
   }));
-  await page.route('**/api/agents/register', async (route) => {
+  await page.route('**/api/agents/register', (route) => route.fulfill(json({ message: 'Your agent registration has been received.' }, 201)));
+  await page.route('**/api/agents/verification', async (route) => {
     registrationRequests.push(JSON.parse(route.request().postData() || '{}'));
     if (registrationRequests.length === 1) {
       registrationStarted();
@@ -298,11 +335,7 @@ test('failed registration can be deliberately retried without losing details or 
       });
       return;
     }
-    await route.fulfill({
-      status: 201,
-      contentType: 'application/json',
-      body: JSON.stringify({ message: 'Your agent registration has been received.' }),
-    });
+    await codeSent(route);
   });
 
   await page.goto(`${appUrl}/portals/agent-registration`, { waitUntil: 'networkidle' });
@@ -328,6 +361,7 @@ test('failed registration can be deliberately retried without losing details or 
   };
   await page.getByTestId('input-agent-addressLine1').fill(secondStepValues.addressLine1);
   await page.getByTestId('input-agent-addressLine2').fill(secondStepValues.addressLine2);
+  await choosePassword(page);
   await page.getByTestId('input-agent-consent').check();
 
   const submit = page.getByTestId('button-register-agent');
@@ -342,7 +376,7 @@ test('failed registration can be deliberately retried without losing details or 
     const button = document.querySelector('[data-testid="button-register-agent"]');
     return button instanceof HTMLButtonElement && !button.disabled;
   });
-  assert.match(await page.getByTestId('text-agent-form-error').innerText(), /could not be saved/i);
+  assert.match(await page.getByTestId('text-agent-form-error').innerText(), /temporarily unavailable/i);
   for (const [field, value] of Object.entries(secondStepValues)) {
     assert.equal(await shown(page, field), value, `${field} should remain after failure`);
   }
@@ -362,6 +396,7 @@ test('failed registration can be deliberately retried without losing details or 
   assert.equal(await page.getByTestId('input-agent-consent').isChecked(), true, 'consent should remain checked after revisiting the address');
 
   await submit.click();
+  await enterCode(page);
   await page.getByTestId('text-agent-confirmation').waitFor({ state: 'visible' });
   assert.equal(registrationRequests.length, 2, 'the second request follows the deliberate retry');
   assert.equal(registrationRequests[1].consent, true, 'the retry retains consent');
@@ -382,6 +417,7 @@ test('keyboard users can complete public agent registration and recover from val
     contentType: 'application/json',
     body: JSON.stringify({ city: 'Bengaluru', state: 'Karnataka', country: 'India' }),
   }));
+  await page.route('**/api/agents/verification', codeSent);
   await page.route('**/api/agents/register', async (route) => {
     submittedBody = route.request().postDataJSON();
     await route.fulfill({
@@ -425,6 +461,9 @@ test('keyboard users can complete public agent registration and recover from val
   await page.getByTestId('input-agent-addressLine1').fill('42 Listener Lane');
   await page.getByTestId('input-agent-addressLine2').fill('Apartment 7');
 
+  await tabToTestId(page, 'button-agent-generate-password');
+  await page.keyboard.press('Enter');
+
   await tabToTestId(page, 'input-agent-consent');
   await page.keyboard.press('Space');
   assert.equal(await page.getByTestId('input-agent-consent').isChecked(), true);
@@ -440,6 +479,10 @@ test('keyboard users can complete public agent registration and recover from val
   assert.equal((await step.innerText()).trim(), 'Step 2 of 2 · Address');
 
   await tabToTestId(page, 'button-register-agent');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.tagName === 'H1');
+  await tabToTestId(page, 'input-agent-code');
+  await page.keyboard.type('123456');
   await page.keyboard.press('Enter');
   await page.getByTestId('text-agent-confirmation').waitFor();
   assert.equal(await page.getByTestId('text-agent-confirmation').innerText(), 'Your registration was received.');
@@ -466,6 +509,7 @@ test('registration card fits desktop, laptop, tablet, and phone layouts in every
         contentType: 'application/json',
         body: JSON.stringify({ city: 'New Delhi', state: 'Delhi' }),
       }));
+      await page.route('**/api/agents/verification', codeSent);
       await page.route('**/api/agents/register', (route) => {
         registrationAttempt += 1;
         return route.fulfill({
@@ -542,12 +586,17 @@ test('registration card fits desktop, laptop, tablet, and phone layouts in every
       await page.getByTestId('input-agent-pincode').fill('110001');
       await waitForCity(page, 'New Delhi');
       await page.getByTestId('input-agent-addressLine1').fill('1 Example Street');
+      await choosePassword(page);
+      await assertCardLayout('step 2 with a generated password');
       await page.getByTestId('input-agent-consent').check();
       await page.getByTestId('button-register-agent').click();
-      await page.getByTestId('text-agent-form-error').waitFor({ state: 'visible' });
+      await assertCardLayout('code step');
+      await enterCode(page);
+      await page.getByTestId('text-agent-register-error').waitFor({ state: 'visible' });
       await assertCardLayout('step 2 server error');
 
       await page.getByTestId('button-register-agent').click();
+      await enterCode(page);
       await page.getByTestId('text-agent-confirmation').waitFor({ state: 'visible' });
       await assertCardLayout('confirmation');
       assert.equal(registrationAttempt, 2, 'the confirmation follows a retry after the error');
@@ -565,6 +614,7 @@ async function openAddressStep(t, { place, viewport } = {}) {
     lookups.push(route.request().url().split('/').at(-1));
     return route.fulfill(json(place ?? { city: 'Bengaluru', state: 'Karnataka', country: 'India' }));
   });
+  await page.route('**/api/agents/verification', codeSent);
   await page.route('**/api/agents/register', (route) => {
     submitted.push(route.request().postDataJSON());
     return route.fulfill(json({ message: 'Received.' }, 201));
@@ -576,8 +626,10 @@ async function openAddressStep(t, { place, viewport } = {}) {
 
 async function submitAddress(page) {
   await page.getByTestId('input-agent-addressLine1').fill('1 Example Street');
+  await choosePassword(page);
   await page.getByTestId('input-agent-consent').check();
   await page.getByTestId('button-register-agent').click();
+  await enterCode(page);
 }
 
 test('an Indian pincode selects state and city, even with India Post names not in the list', async (t) => {
@@ -615,6 +667,7 @@ test('an address outside India uses the dropdowns, a typed city and no lookup', 
   await page.getByTestId('input-agent-pincode').fill('SW1A 1AA');
 
   await page.getByTestId('input-agent-addressLine1').fill('1 Example Street');
+  await choosePassword(page);
   await page.getByTestId('input-agent-consent').check();
   await page.getByTestId('button-register-agent').click();
   assert.equal(await page.getByTestId('text-agent-form-error').innerText(), 'Choose the state.');
@@ -636,6 +689,7 @@ test('an address outside India uses the dropdowns, a typed city and no lookup', 
     ['United Kingdom', 'Scotland', 'Little Nowhere', 'SW1A 1AA']);
 
   await page.getByTestId('button-register-agent').click();
+  await enterCode(page);
   await page.getByTestId('text-agent-confirmation').waitFor();
   assert.deepEqual(lookups, ['560001']);
   const [body] = submitted;

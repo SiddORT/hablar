@@ -35,7 +35,10 @@ export default function PortalsPage() {
           <span className="portal-card__icon" aria-hidden="true"><MessageCircle size={22} /></span>
           <h2><Rainbow>Caller</Rainbow></h2>
           <p>Register with your email to join HABLAR as a caller.</p>
-          <Link href="/portals/caller-registration" className="button-primary portal-card__action" data-testid="link-portal-caller">
+          <Link href="/portals/caller-login" className="button-primary portal-card__action" data-testid="link-portal-caller-login">
+            Caller sign in <ArrowUpRight size={17} aria-hidden="true" />
+          </Link>
+          <Link href="/portals/caller-registration" className="admin-back portal-card__more" data-testid="link-portal-caller">
             Register as a caller <ArrowUpRight size={17} aria-hidden="true" />
           </Link>
         </li>

@@ -71,6 +71,18 @@ async def call(method, path, body=None, *, token=TOKEN, intent=True, origin=ORIG
         return status, None
 
 
+async def verified(pool, registration):
+    """An agent registration as if its code had just been emailed."""
+    import agents
+    address = agents.verification_address(registration["email"])
+    await pool.execute(
+        "INSERT INTO agent_verifications(email_lookup_hash,code_digest,expires_at,window_started_at,sends) "
+        "VALUES($1,$2,now()+interval '5 minutes',now(),1) ON CONFLICT (email_lookup_hash) DO UPDATE "
+        "SET code_digest=$2,expires_at=now()+interval '5 minutes',attempts=0",
+        address, agents.verification_digest(address, "123456"))
+    return {**registration, "code": "123456", "password": "a long agent password"}
+
+
 @unittest.skipUnless(os.environ.get("COMMUNICATION_POSTGRES_TESTS") == "1",
                      "Set COMMUNICATION_POSTGRES_TESTS=1 for disposable database checks.")
 class CommunicationSettingsTests(unittest.IsolatedAsyncioTestCase):
@@ -439,7 +451,7 @@ class CommunicationSettingsTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(agents, "lookup_pincode", AsyncMock(return_value=place)), \
                 patch.object(agents, "send_email", AsyncMock(side_effect=OSError)) as send, \
                 patch.object(agents.limiter, "enabled", False):
-            self.assertEqual((await call("POST", "/api/agents/register", agent))[0], 201)
+            self.assertEqual((await call("POST", "/api/agents/register", await verified(self.pool, agent)))[0], 201)
         self.assertEqual(send.await_args.args[0].host, EMAIL["host"])
 
         token = "disposable-operator-token-32-bytes-long"

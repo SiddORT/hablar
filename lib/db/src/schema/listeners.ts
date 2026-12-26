@@ -60,3 +60,34 @@ export const callerWalletCreditsTable = pgTable("caller_wallet_credits", {
   check("caller_wallet_credits_kind_check", sql`${table.kind} IN ('signup')`),
   check("caller_wallet_credits_coins_check", sql`${table.coins} >= 0`),
 ]);
+
+// Emailed codes for agent registration and caller sign-in, shaped like listener_verifications.
+const emailCodeColumns = () => ({
+  emailLookupHash: bytea("email_lookup_hash").primaryKey(),
+  codeDigest: bytea("code_digest"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  attempts: smallint("attempts").notNull().default(0),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  windowStartedAt: timestamp("window_started_at", { withTimezone: true }).notNull(),
+  sends: smallint("sends").notNull(),
+});
+export const agentVerificationsTable = pgTable("agent_verifications", emailCodeColumns());
+export const callerSignInCodesTable = pgTable("caller_sign_in_codes", emailCodeColumns());
+
+// Caller sign-in. id is the caller's id; bytea values are made by the API.
+export const callerCredentialsTable = pgTable("caller_credentials", {
+  id: uuid("id").primaryKey().references(() => listenersTable.id, { onDelete: "cascade" }),
+  passwordAlgorithm: bytea("password_algorithm"),
+  passwordSalt: bytea("password_salt"),
+  passwordDigest: bytea("password_digest"),
+  keyVersion: smallint("key_version").notNull(),
+});
+export const callerSessionsTable = pgTable("caller_sessions", {
+  tokenHash: bytea("token_hash").primaryKey(),
+  listenerId: uuid("listener_id").notNull().references(() => listenersTable.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  idleExpiresAt: timestamp("idle_expires_at", { withTimezone: true }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (table) => [
+  index("caller_sessions_listener_idx").on(table.listenerId),
+]);

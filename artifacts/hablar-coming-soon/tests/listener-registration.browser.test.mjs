@@ -75,11 +75,14 @@ async function registerWithCredit(t, signupCoins) {
   await page.getByRole('option', { name: 'Female' }).click();
   await page.getByTestId('input-listener-languageId').click();
   await page.getByRole('option', { name: 'English' }).click();
+  await page.getByTestId('button-listener-generate-password').click();
   await page.getByTestId('input-listener-consent').check();
   await page.getByTestId('button-listener-send').click();
   await page.getByTestId('input-listener-code').fill('123456');
   await page.getByTestId('button-listener-verify').click();
   await page.getByTestId('text-listener-confirmation').waitFor({ state: 'visible' });
+  await page.getByTestId('animation-code-success').waitFor({ state: 'attached' });
+  assert.equal(await page.getByTestId('hablar-coin').count(), signupCoins > 0 ? 1 : 0, 'a coin only when coins were credited');
   return await page.getByTestId('text-listener-confirmation').innerText();
 }
 

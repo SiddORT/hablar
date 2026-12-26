@@ -1,0 +1,22 @@
+/* Never takes clicks or focus: the real result stays usable underneath. */
+.code-result { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; pointer-events: none; animation: code-result-fade 1.8s ease forwards; }
+.code-result__badge { position: relative; display: grid; place-items: center; width: 132px; height: 132px; border-radius: 50%; background: #fff; box-shadow: 0 20px 50px rgb(20 16 30 / 28%); animation: code-result-pop .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+.code-result--success { --result: #126b55; }
+.code-result--error { --result: #b3261e; }
+.code-result--error .code-result__badge { border-radius: 30px; animation: code-result-shake .6s ease both; }
+.code-result__ring, .code-result__mark { fill: none; stroke: var(--result); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100; }
+.code-result__ring { animation: code-result-draw .5s ease-out both; }
+.code-result--error .code-result__ring { stroke: transparent; fill: #fde8e6; animation: none; }
+.code-result__mark { animation: code-result-draw .4s .25s ease-out both; }
+.code-result__badge i { position: absolute; left: calc(50% - 4px); top: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: #e2a400; opacity: 0; animation: code-result-burst .8s .3s ease-out both; }
+.code-result__badge i:nth-of-type(3n) { background: #a9255a; }
+.code-result__badge i:nth-of-type(3n+1) { background: #24558c; }
+@keyframes code-result-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes code-result-pop { from { transform: scale(.3); } to { transform: scale(1); } }
+@keyframes code-result-shake { 0%, 100% { transform: translateX(0); } 15%, 55% { transform: translateX(-16px); } 35%, 75% { transform: translateX(16px); } }
+@keyframes code-result-burst { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-104px) scale(.4); } }
+@keyframes code-result-fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .code-result, .code-result__badge, .code-result--error .code-result__badge, .code-result__ring, .code-result__mark { animation: none; }
+  .code-result__badge i { display: none; }
+}

@@ -36,6 +36,7 @@ const TEMPLATE_NAMES: Record<string, string> = {
   waitlist_confirmation: 'Waitlist confirmation', admin_signup_notice: 'Admin new-signup notice',
   agent_registration: 'New agent registration notice', agent_invitation: 'Agent invitation',
   agent_sign_in_code: 'Agent sign-in code', listener_verification: 'Caller verification code',
+  agent_verification: 'Agent verification code', caller_sign_in_code: 'Caller sign-in code',
 };
 
 function exportDateRange(event: AdminLog['events'][number]) {

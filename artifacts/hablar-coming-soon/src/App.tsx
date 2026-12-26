@@ -14,6 +14,8 @@ import LegalPage from '@/pages/legal';
 import PortalsPage from '@/pages/portals';
 import { AgentHomePage, AgentLoginPage, AgentResetPasswordPage, AgentSetPasswordPage } from '@/pages/agent-portal';
 import AdminPage from '@/pages/admin';
+import { CallerHomePage, CallerLoginPage } from '@/pages/caller-portal';
+import { CodeResultHost } from '@/components/code-result';
 import AgentRegisterPage from '@/pages/agent-register';
 import ListenerRegisterPage from '@/pages/listener-register';
 import { usePageSeo } from '@/lib/use-page-seo';
@@ -568,6 +570,8 @@ function Router() {
             <Route path="/portals/agent-reset-password" component={AgentResetPasswordPage} />
             <Route path="/portals/agent-login" component={AgentLoginPage} />
             <Route path="/portals/agent" component={AgentHomePage} />
+            <Route path="/portals/caller-login" component={CallerLoginPage} />
+            <Route path="/portals/caller" component={CallerHomePage} />
             <Route path="/admin/masters/languages" component={AdminPage} />
             <Route path="/admin/*?" component={AdminPage} />
             <Route path="/privacy"><LegalPage footer={<Footer />} /></Route>
@@ -635,6 +639,7 @@ function App() {
           </WouterRouter>
         </ThemeProvider>
         <Toaster />
+        <CodeResultHost />
       </TooltipProvider>
     </QueryClientProvider>
   );

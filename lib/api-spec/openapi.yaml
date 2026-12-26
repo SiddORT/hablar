@@ -319,11 +319,31 @@ paths:
       responses:
         "204": {description: Session invalidated}
         "503": {description: Session invalidated but logout audit could not be saved}
+  /agents/verification:
+    post:
+      operationId: sendAgentCode
+      tags: [agents]
+      summary: Validate the details and email a one-time code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentCodeRequestInput"}
+      responses:
+        "202":
+          description: Code emailed. The same answer is given for registered and new addresses.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ListenerCodeSent"}
+        "413": {description: Request too large}
+        "422": {description: "Missing consent, under 18, invalid details or unknown pincode"}
+        "429": {description: Resend wait or request limit reached}
+        "503": {description: The code could not be emailed}
   /agents/register:
     post:
       operationId: registerAgent
       tags: [agents]
-      summary: Public agent self-registration; always stored as Inactive
+      summary: Verify the emailed code and save the agent, always as Inactive
       requestBody:
         required: true
         content:
@@ -335,9 +355,9 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/AgentRegistration"}
-        "409": {description: Email or mobile number already registered}
+        "409": {description: "Email or mobile number already registered (only after a correct code)"}
         "413": {description: Request too large}
-        "422": {description: "Missing consent, invalid details or unknown pincode"}
+        "422": {description: "Wrong, expired or locked code, unacceptable password, or invalid details"}
         "429": {description: Too many requests}
   /listeners/languages:
     get:
@@ -389,8 +409,91 @@ paths:
               schema: {$ref: "#/components/schemas/ListenerRegistration"}
         "409": {description: "Email or mobile number already registered (only after a correct code)"}
         "413": {description: Request too large}
-        "422": {description: "Wrong, expired or locked code, or invalid details"}
+        "422": {description: "Wrong, expired or locked code, unacceptable password, or invalid details"}
         "429": {description: Too many requests}
+  /caller/login:
+    post:
+      operationId: callerLogin
+      tags: [callers]
+      parameters:
+        - $ref: "#/components/parameters/CallerIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CallerLoginInput"}
+      responses:
+        "200":
+          description: Caller session started
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CallerSession"}
+        "401": {description: Invalid credentials}
+        "403": {description: Same-origin intent required}
+        "429": {description: Too many attempts}
+  /caller/sign-in-code-requests:
+    post:
+      operationId: requestCallerSignInCode
+      tags: [callers]
+      summary: Email a one-time sign-in code to a matching caller
+      parameters:
+        - $ref: "#/components/parameters/CallerIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CallerSignInCodeRequestInput"}
+      responses:
+        "202":
+          description: Account-neutral acknowledgment
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ListenerCodeSent"}
+        "403": {description: Same-origin intent required}
+        "422": {description: Invalid request}
+        "429": {description: Resend wait or request limit reached}
+        "503": {description: Sign-in codes cannot be emailed at present}
+  /caller/code-login:
+    post:
+      operationId: callerCodeLogin
+      tags: [callers]
+      parameters:
+        - $ref: "#/components/parameters/CallerIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CallerCodeLoginInput"}
+      responses:
+        "200":
+          description: Caller session started
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CallerSession"}
+        "401": {description: "Wrong, expired, used or locked code"}
+        "403": {description: Same-origin intent required}
+        "422": {description: Invalid request}
+        "429": {description: Too many attempts}
+  /caller/session:
+    get:
+      operationId: getCallerSession
+      tags: [callers]
+      responses:
+        "200":
+          description: Current caller session
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CallerSession"}
+        "401": {description: No active caller session}
+  /caller/logout:
+    post:
+      operationId: callerLogout
+      tags: [callers]
+      parameters:
+        - $ref: "#/components/parameters/CallerIntent"
+      responses:
+        "204": {description: Session invalidated}
+        "403": {description: Same-origin intent required}
   /auth/listeners:
     get:
       operationId: getListeners
@@ -1331,6 +1434,13 @@ components:
       schema:
         type: string
         enum: [agent]
+    CallerIntent:
+      in: header
+      name: X-Hablar-Intent
+      required: true
+      schema:
+        type: string
+        enum: [caller]
   responses:
     AdminSession:
       description: Authenticated superadmin session
@@ -1341,7 +1451,7 @@ components:
   schemas:
     TemplateEvent:
       type: string
-      enum: [waitlist_confirmation, admin_signup_notice, agent_registration, agent_invitation, agent_sign_in_code, listener_verification]
+      enum: [waitlist_confirmation, admin_signup_notice, agent_registration, agent_invitation, agent_sign_in_code, listener_verification, agent_verification, caller_sign_in_code]
     TemplateChannel:
       type: string
       enum: [email, sms]
@@ -1435,7 +1545,7 @@ components:
         mobileCountry: {type: string, pattern: "^[a-z]{2}$", description: ISO code chosen in the country code list}
         mobile: {type: string, pattern: "^\\+[1-9][0-9]{7,14}$"}
         about: {type: string, maxLength: 1000, default: "", description: "Why the applicant wants to be an agent. Public registration rejects a blank answer; the superadmin may leave it blank."}
-    AgentRegistrationInput:
+    AgentCodeRequestInput:
       type: object
       additionalProperties: false
       required: [name, dateOfBirth, pincode, addressLine1, email, mobileCountry, mobile, consent]
@@ -1453,6 +1563,26 @@ components:
         mobile: {type: string, pattern: "^\\+[1-9][0-9]{7,14}$"}
         about: {type: string, maxLength: 1000, default: "", description: "Why the applicant wants to be an agent. Public registration rejects a blank answer."}
         consent: {type: boolean, const: true, description: "The applicant accepted the Privacy Notice and consented to processing for the review of their application."}
+    AgentRegistrationInput:
+      type: object
+      additionalProperties: false
+      required: [name, dateOfBirth, pincode, addressLine1, email, mobileCountry, mobile, consent, code, password]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        dateOfBirth: {type: string, format: date}
+        country: {type: string, minLength: 1, maxLength: 100, default: India}
+        pincode: {type: string, maxLength: 20, description: "In India, a six-digit pincode is required. Elsewhere, an optional postal code; send an empty string if there is none."}
+        city: {type: string, maxLength: 100, description: "In India, a blank value is filled from the pincode."}
+        state: {type: string, maxLength: 100, description: "In India, a blank value is filled from the pincode."}
+        addressLine1: {type: string, minLength: 1, maxLength: 200}
+        addressLine2: {type: string, maxLength: 200, default: ""}
+        email: {type: string, format: email, maxLength: 254}
+        mobileCountry: {type: string, pattern: "^[a-z]{2}$", description: ISO code chosen in the country code list}
+        mobile: {type: string, pattern: "^\\+[1-9][0-9]{7,14}$"}
+        about: {type: string, maxLength: 1000, default: "", description: "Why the applicant wants to be an agent. Public registration rejects a blank answer."}
+        consent: {type: boolean, const: true, description: "The applicant accepted the Privacy Notice and consented to processing for the review of their application."}
+        code: {type: string, pattern: "^[0-9]{6}$"}
+        password: {type: string, minLength: 8, maxLength: 1024, format: password}
     AgentStatusInput:
       type: object
       additionalProperties: false
@@ -1655,7 +1785,7 @@ components:
     ListenerRegistrationInput:
       type: object
       additionalProperties: false
-      required: [firstName, lastName, email, gender, dateOfBirth, languageId, consent, code]
+      required: [firstName, lastName, email, gender, dateOfBirth, languageId, consent, code, password]
       properties:
         firstName: {type: string, minLength: 1, maxLength: 100}
         lastName: {type: string, minLength: 1, maxLength: 100}
@@ -1667,6 +1797,37 @@ components:
         languageId: {type: string, format: uuid}
         consent: {type: boolean, const: true}
         code: {type: string, pattern: "^[0-9]{6}$"}
+        password: {type: string, minLength: 8, maxLength: 1024, format: password}
+    CallerLoginInput:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: {type: string, minLength: 1, maxLength: 254}
+        password: {type: string, minLength: 1, maxLength: 1024, format: password}
+    CallerSignInCodeRequestInput:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: {type: string, minLength: 1, maxLength: 254}
+    CallerCodeLoginInput:
+      type: object
+      additionalProperties: false
+      required: [email, code]
+      properties:
+        email: {type: string, minLength: 1, maxLength: 254}
+        code: {type: string, pattern: "^[0-9]{6}$"}
+    CallerSession:
+      type: object
+      required: [authenticated, role, name, coins, idleExpiresAt, absoluteExpiresAt]
+      properties:
+        authenticated: {type: boolean}
+        role: {type: string, enum: [caller]}
+        name: {type: string}
+        coins: {type: integer, minimum: 0, description: HABLAR coins in the caller's wallet}
+        idleExpiresAt: {type: string, format: date-time}
+        absoluteExpiresAt: {type: string, format: date-time}
     ListenerCodeSent:
       type: object
       required: [message, resendAfterSeconds, expiresInMinutes]

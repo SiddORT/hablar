@@ -16,13 +16,16 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_validator, model_validator
 from slowapi import Limiter
 
-from admin_auth import actor_names, client_details, locked_session, require_intent, unauthorized
-from agent_auth import (create_invitation, end_agent_sessions, first_password_set,
-                        invitation_expiry_details, invalidate_invitation, last_invited, mark_sent)
+from admin_auth import (actor_names, client_details, locked_session, new_verifier, require_intent,
+                        unauthorized)
+from agent_auth import (check_new_password, create_invitation, end_agent_sessions, first_password_set,
+                        invitation_expiry_details, invalidate_invitation, last_invited, mark_sent,
+                        save_password)
 from auth_crypto import FIELDS, decrypt, decrypt_value, lookup
 from auth_store import audit, insert_record, now, stamp, update_record
 from communication_settings import load_email_configuration
 from display_settings import DisplaySettings, load_display_settings
+from email_codes import check_code, send_registration_code
 from email_delivery import (agent_registration_message, event_message, invitation_link, public_app_url,
                             send_email)
 from message_templates import load_delivery
@@ -107,6 +110,13 @@ class AgentRegistrationInput(AgentInput):
     consent: StrictBool = False
 
 
+class AgentVerifiedRegistrationInput(AgentRegistrationInput):
+    """The same details again, with the emailed code and the chosen password."""
+
+    code: str = Field(pattern=r"^[0-9]{6}$")
+    password: str = Field(min_length=1, max_length=1024)
+
+
 class AgentStatusInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: Status
@@ -133,7 +143,7 @@ async def resolved(payload: AgentInput) -> dict:
     # Birthdays are counted by the date in India, whatever the server's time zone.
     if age_on(payload.dateOfBirth, datetime.now(INDIA).date()) < MINIMUM_AGE:
         raise HTTPException(422, UNDER_AGE)
-    data = payload.model_dump(mode="json", exclude={"consent"})
+    data = payload.model_dump(mode="json", exclude={"consent", "code", "password"})
     if payload.country != "India":
         return data
     try:
@@ -404,20 +414,70 @@ async def notify_registration(mail_config, template=None, display=DisplaySetting
         logger.warning("Agent registration notice could not be sent.")
 
 
-@public_router.post("/agents/register", status_code=201)
-@limiter.limit("10/minute;60/hour")
-async def register_agent(request: Request, payload: AgentRegistrationInput, background_tasks: BackgroundTasks):
+def verification_address(email: str) -> bytes:
+    return lookup("agent-verification-email", email)
+
+
+def verification_digest(address: bytes, code: str) -> bytes:
+    return lookup("agent-verification-code", f"{address.hex()}:{code}")
+
+
+async def checked_registration(payload: AgentRegistrationInput) -> dict:
+    """Refuse what may not register, and return the fields to store."""
     if not payload.consent:
         raise HTTPException(422, MISSING_CONSENT)
     if not payload.about:
         raise HTTPException(422, MISSING_ABOUT)
-    data = await resolved(payload)
-    try:
-        async with request.app.state.db_pool.acquire() as conn:
-            await insert(conn, data, "self", "Inactive", consent_at=datetime.now(timezone.utc),
-                         privacy_notice_version=request.app.state.privacy_notice_version)
-    except asyncpg.UniqueViolationError:
-        raise HTTPException(409, DUPLICATE) from None
+    return await resolved(payload)
+
+
+@public_router.post("/agents/verification", status_code=202)
+@limiter.limit("5/minute;30/hour")
+async def send_agent_code(request: Request, payload: AgentRegistrationInput):
+    """Email a code. The answer is the same whether or not the agent is registered."""
+    await checked_registration(payload)
+    return await send_registration_code(
+        request.app.state.db_pool, table="agent_verifications", event="agent_verification",
+        recipient=payload.email, address=verification_address(payload.email),
+        digest_of=verification_digest, send=send_email, who="agent")
+
+
+@public_router.post("/agents/register", status_code=201)
+@limiter.limit("10/minute;60/hour")
+async def register_agent(request: Request, payload: AgentVerifiedRegistrationInput,
+                         background_tasks: BackgroundTasks):
+    check_new_password(payload.password)
+    data = await checked_registration(payload)
+    pool = request.app.state.db_pool
+    address = verification_address(payload.email)
+    digest = verification_digest(address, payload.code)
+    # The code is proven before paying for a password hash, and checked again when saving.
+    async with pool.acquire() as conn, conn.transaction():
+        refused = await check_code(conn, "agent_verifications", address, digest)
+    if refused:
+        raise HTTPException(422, refused)
+    verifier = await new_verifier(payload.password)
+    refusal = None
+    async with pool.acquire() as conn, conn.transaction():
+        refused = await check_code(conn, "agent_verifications", address, digest)
+        if refused:
+            refusal = 422, refused
+        else:
+            # A correct code works once, whatever happens next. A new one may be asked for at once.
+            await conn.execute(
+                "UPDATE agent_verifications SET code_digest=NULL,expires_at=NULL,sent_at=NULL "
+                "WHERE email_lookup_hash=$1", address)
+            try:
+                async with conn.transaction():
+                    row = await insert(conn, data, "self", "Inactive",
+                                       consent_at=datetime.now(timezone.utc),
+                                       privacy_notice_version=request.app.state.privacy_notice_version)
+                    await save_password(conn, row["id"], verifier)
+            except asyncpg.UniqueViolationError:
+                refusal = 409, DUPLICATE
+    # Raised after the transaction, so a counted attempt or a used code stays recorded.
+    if refusal:
+        raise HTTPException(*refusal)
     # Sent after the response: a mail problem must not fail a saved registration.
     template, blocked = await load_delivery(request.app.state.db_pool, "agent_registration")
     mail_config, _ = await load_email_configuration(request.app.state.db_pool)

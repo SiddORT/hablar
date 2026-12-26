@@ -1,14 +1,12 @@
-"""Caller registration (stored as "listeners") with an emailed one-time code, and the superadmin's list.
+"""Caller registration (stored as "listeners") with an emailed one-time code and a password,
+and the superadmin's list.
 
 Nothing about a person is saved as a caller until they enter the code. Until
 then only keyed digests of the address and the code are kept, and the browser
 sends the details again with the code, where they are validated again.
 """
-import hmac
-import logging
-import secrets
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from typing import Literal
 from uuid import UUID
 
@@ -17,38 +15,28 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_validator
 from slowapi import Limiter
 
-from admin_auth import client_details, locked_session, unauthorized
+from admin_auth import client_details, locked_session, new_verifier, unauthorized
+from agent_auth import check_new_password
 from agents import INDIA, MOBILE_PATTERN, age_on
 from auth_crypto import decrypt, lookup
-from auth_store import insert_record, now
-from communication_settings import load_email_configuration
-from email_delivery import event_message, send_email
-from message_templates import load_delivery
+from auth_store import insert_record
+# The limits and refusals are re-exported for the tests that describe caller registration.
+from email_codes import (CANNOT_SEND, CODE_LIFETIME, EXPIRED_CODE, LOCKED_CODE, MAX_ATTEMPTS,
+                         MAX_SENDS_PER_WINDOW, NOT_SENT, RESEND_AFTER, SEND_WINDOW, TOO_MANY_CODES,
+                         WRONG_CODE, check_code, send_registration_code)
+from email_delivery import send_email
 from signup_credit import load_signup_credit
 
-logger = logging.getLogger("hablar.listeners")
 router = APIRouter(prefix="/api/auth/listeners", tags=["auth"])
 public_router = APIRouter(prefix="/api/listeners", tags=["listeners"])
 # Behind a trusted proxy, limit the real client rather than the proxy itself.
 limiter = Limiter(key_func=lambda request: client_details(request)["ip"] or "unknown")
 
 MINIMUM_AGE = 18
-CODE_LIFETIME = timedelta(minutes=10)
-RESEND_AFTER = timedelta(seconds=60)
-SEND_WINDOW = timedelta(hours=1)
-MAX_SENDS_PER_WINDOW = 5
-MAX_ATTEMPTS = 5
 
 UNDER_AGE = f"Callers must be at least {MINIMUM_AGE} years old."
 MISSING_CONSENT = "Please consent to the processing of your personal details to register."
 UNKNOWN_LANGUAGE = "That language is not available. Choose another from the list."
-CANNOT_SEND = ("We cannot email verification codes right now, so no code was sent. "
-               "Please try again later.")
-NOT_SENT = "We could not send the code. Check your email address and try again."
-TOO_MANY_CODES = "Too many codes were requested for this email. Please try again in an hour."
-WRONG_CODE = "That code is not correct. Check the email and try again."
-EXPIRED_CODE = "That code has expired or was already used. Request a new one."
-LOCKED_CODE = "Too many wrong attempts. Request a new code."
 # Shown only to someone who has just proved they own the email address they entered.
 DUPLICATE_EMAIL = "This email address is already registered as a caller."
 DUPLICATE_MOBILE = ("This mobile number is already registered. Use another number or leave it blank, "
@@ -97,6 +85,7 @@ class ListenerInput(BaseModel):
 
 class ListenerRegistrationInput(ListenerInput):
     code: str = Field(pattern=r"^[0-9]{6}$")
+    password: str = Field(min_length=1, max_length=1024)
 
 
 def today() -> date:
@@ -134,33 +123,6 @@ async def registration_languages(request: Request):
     return {"items": [{"id": str(row["id"]), "name": row["name"]} for row in rows]}
 
 
-async def reserve_send(pool, address: bytes) -> None:
-    """Count one code request for an address, whether or not it is registered."""
-    at = now()
-    async with pool.acquire() as conn, conn.transaction():
-        # Finished records of other addresses are not needed once their hour is over.
-        await conn.execute(
-            "DELETE FROM listener_verifications WHERE email_lookup_hash<>$1 AND window_started_at<$2 "
-            "AND (expires_at IS NULL OR expires_at<$3)", address, at - SEND_WINDOW, at)
-        await conn.execute(
-            "INSERT INTO listener_verifications(email_lookup_hash,window_started_at,sends) "
-            "VALUES($1,$2,0) ON CONFLICT DO NOTHING", address, at)
-        row = await conn.fetchrow(
-            "SELECT * FROM listener_verifications WHERE email_lookup_hash=$1 FOR UPDATE", address)
-        if row["sent_at"] and at - row["sent_at"] < RESEND_AFTER:
-            wait = max(1, int((row["sent_at"] + RESEND_AFTER - at).total_seconds()))
-            raise HTTPException(429, f"Please wait {wait} seconds before asking for another code.",
-                                headers={"Retry-After": str(wait)})
-        started, sends = row["window_started_at"], row["sends"]
-        if at - started >= SEND_WINDOW:
-            started, sends = at, 0
-        if sends >= MAX_SENDS_PER_WINDOW:
-            raise HTTPException(429, TOO_MANY_CODES)
-        await conn.execute(
-            "UPDATE listener_verifications SET sent_at=$2,window_started_at=$3,sends=$4 "
-            "WHERE email_lookup_hash=$1", address, at, started, sends + 1)
-
-
 @public_router.post("/verification", status_code=202)
 @limiter.limit("5/minute;30/hour")
 async def send_code(request: Request, payload: ListenerInput):
@@ -168,36 +130,10 @@ async def send_code(request: Request, payload: ListenerInput):
     pool = request.app.state.db_pool
     async with pool.acquire() as conn:
         await checked_language(conn, payload)
-    template, blocked = await load_delivery(pool, "listener_verification")
-    config, missing = await load_email_configuration(pool)
-    if blocked or config is None or missing:
-        logger.warning("A caller code could not be sent: %s.", blocked or "email is not set up")
-        raise HTTPException(503, CANNOT_SEND)
-    address = email_hash(payload.email)
-    await reserve_send(pool, address)
-    code = f"{secrets.randbelow(1_000_000):06d}"
-    message = event_message("listener_verification", payload.email, template, {
-        "verification_code": code,
-        "expiry_minutes": str(int(CODE_LIFETIME.total_seconds() // 60)),
-    })
-    try:
-        await send_email(config, message)
-    except Exception:
-        # Exception text can include addresses, so it is neither logged nor returned.
-        logger.warning("A caller verification email could not be sent.")
-        async with pool.acquire() as conn:
-            # Nothing arrived, so a retry need not wait. It still counts towards the hourly limit.
-            await conn.execute(
-                "UPDATE listener_verifications SET sent_at=NULL WHERE email_lookup_hash=$1", address)
-        raise HTTPException(503, NOT_SENT) from None
-    # Only a code that was accepted for delivery replaces an earlier one.
-    async with pool.acquire() as conn:
-        await conn.execute(
-            "UPDATE listener_verifications SET code_digest=$2,expires_at=$3,attempts=0 "
-            "WHERE email_lookup_hash=$1", address, code_digest(address, code), now() + CODE_LIFETIME)
-    return {"message": "We have emailed you a six-digit code.",
-            "resendAfterSeconds": int(RESEND_AFTER.total_seconds()),
-            "expiresInMinutes": int(CODE_LIFETIME.total_seconds() // 60)}
+    return await send_registration_code(
+        pool, table="listener_verifications", event="listener_verification",
+        recipient=payload.email, address=email_hash(payload.email), digest_of=code_digest,
+        send=send_email, who="caller")
 
 
 async def insert(conn, payload: ListenerInput, language: str, notice_version: str):
@@ -231,24 +167,30 @@ async def open_wallet(conn, listener_id: UUID) -> int:
     return coins
 
 
+async def save_password(conn, listener_id: UUID, verifier: dict) -> None:
+    await insert_record(conn, "caller_credentials", listener_id, {"verifier": verifier}, id=listener_id)
+
+
 @public_router.post("", status_code=201)
 @limiter.limit("10/minute;60/hour")
 async def register_listener(request: Request, payload: ListenerRegistrationInput):
+    check_new_password(payload.password)
+    pool = request.app.state.db_pool
     address = email_hash(payload.email)
+    digest = code_digest(address, payload.code)
+    # The code is proven before paying for a password hash, and checked again when saving.
+    async with pool.acquire() as conn, conn.transaction():
+        await checked_language(conn, payload)
+        refused = await check_code(conn, "listener_verifications", address, digest)
+    if refused:
+        raise HTTPException(422, refused)
+    verifier = await new_verifier(payload.password)
     refusal = None
-    async with request.app.state.db_pool.acquire() as conn, conn.transaction():
+    async with pool.acquire() as conn, conn.transaction():
         language = await checked_language(conn, payload)
-        row = await conn.fetchrow(
-            "SELECT * FROM listener_verifications WHERE email_lookup_hash=$1 FOR UPDATE", address)
-        if row is None or row["code_digest"] is None or row["expires_at"] <= now():
-            refusal = 422, EXPIRED_CODE
-        elif row["attempts"] >= MAX_ATTEMPTS:
-            refusal = 422, LOCKED_CODE
-        elif not hmac.compare_digest(bytes(row["code_digest"]), code_digest(address, payload.code)):
-            await conn.execute(
-                "UPDATE listener_verifications SET attempts=attempts+1 WHERE email_lookup_hash=$1",
-                address)
-            refusal = 422, LOCKED_CODE if row["attempts"] + 1 >= MAX_ATTEMPTS else WRONG_CODE
+        refused = await check_code(conn, "listener_verifications", address, digest)
+        if refused:
+            refusal = 422, refused
         else:
             # A correct code works once, whatever happens next. A new one may be asked for at once.
             await conn.execute(
@@ -258,6 +200,7 @@ async def register_listener(request: Request, payload: ListenerRegistrationInput
                 async with conn.transaction():
                     listener_id = await insert(conn, payload, language,
                                                request.app.state.privacy_notice_version)
+                    await save_password(conn, listener_id, verifier)
                     signup_coins = await open_wallet(conn, listener_id)
             except asyncpg.UniqueViolationError as error:
                 refusal = 409, (DUPLICATE_MOBILE if error.constraint_name

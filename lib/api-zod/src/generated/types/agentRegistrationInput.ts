@@ -56,4 +56,11 @@ export interface AgentRegistrationInput {
   about?: string;
   /** The applicant accepted the Privacy Notice and consented to processing for the review of their application. */
   consent: true;
+  /** @pattern ^[0-9]{6}$ */
+  code: string;
+  /**
+     * @minLength 8
+     * @maxLength 1024
+     */
+  password: string;
 }

@@ -314,3 +314,24 @@ async def list_listeners(
     shown = found[(page - 1) * pageSize:page * pageSize]
     return {"items": shown if term else [read(row) for row in shown],
             "total": total, "page": page, "pageSize": pageSize, "totalPages": pages}
+
+
+@router.get("/{listener_id}/wallet-credits")
+async def list_listener_wallet_credits(request: Request, listener_id: UUID):
+    async with request.app.state.db_pool.acquire() as conn, conn.transaction():
+        current, _ = await locked_session(conn, request)
+        if not current:
+            return unauthorized()
+
+        exists = await conn.fetchval("SELECT 1 FROM listeners WHERE id=$1", listener_id)
+        if not exists:
+            raise HTTPException(404, "Caller not found.")
+
+        rows = await conn.fetch(
+            "SELECT kind,coins,created_at FROM caller_wallet_credits "
+            "WHERE listener_id=$1 ORDER BY created_at,id", listener_id)
+
+    return {"items": [
+        {"kind": row["kind"], "coins": row["coins"], "createdAt": row["created_at"].isoformat()}
+        for row in rows
+    ]}

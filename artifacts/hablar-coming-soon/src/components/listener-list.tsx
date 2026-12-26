@@ -4,6 +4,7 @@ import { Ear, RefreshCw, Search, X } from 'lucide-react';
 import { formatMobile } from '@/components/agent-form';
 import { TablePager } from '@/components/table-pager';
 import { Rainbow } from '@/components/rainbow-text';
+import { WalletCreditsDrawer } from '@/components/wallet-credits-drawer';
 
 type Props = {
   onAuthLost: (message: string) => void;
@@ -132,6 +133,7 @@ export function ListenerList({ onAuthLost, when, day }: Props) {
                   <th scope="col">Age</th>
                   <th scope="col">Language</th>
                   <th scope="col">Wallet balance</th>
+                  <th scope="col">Wallet history</th>
                   <th scope="col">Registered</th>
                 </tr>
               </thead>
@@ -149,6 +151,8 @@ export function ListenerList({ onAuthLost, when, day }: Props) {
                       <td>{item.age}</td>
                       <td>{item.language}</td>
                       <td data-testid={`text-wallet-balance-${item.id}`}>{item.walletBalance.toLocaleString('en-US')}</td>
+                      <td><WalletCreditsDrawer callerId={item.id} callerName={`${item.firstName} ${item.lastName}`}
+                        onAuthLost={onAuthLost} when={when} /></td>
                       <td>{when(item.createdAt)}</td>
                     </tr>
                   ))}

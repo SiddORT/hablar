@@ -71,6 +71,7 @@ import type {
   ListenerPage,
   ListenerRegistration,
   ListenerRegistrationInput,
+  ListenerWalletCreditList,
   MessageTemplate,
   MessageTemplateActive,
   MessageTemplateContent,
@@ -1816,6 +1817,83 @@ export function useGetListeners<TData = Awaited<ReturnType<typeof getListeners>>
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetListenersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetListenerWalletCreditsUrl = (listenerId: string,) => {
+
+
+
+
+  return `/api/auth/listeners/${listenerId}/wallet-credits`
+}
+
+/**
+ * @summary List wallet credits for a caller
+ */
+export const getListenerWalletCredits = async (listenerId: string, options?: Parameters<typeof customFetch>[1]): Promise<ListenerWalletCreditList> => {
+
+  return customFetch<ListenerWalletCreditList>(getGetListenerWalletCreditsUrl(listenerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetListenerWalletCreditsQueryKey = (listenerId: string,) => {
+    return [
+    `/api/auth/listeners/${listenerId}/wallet-credits`
+    ] as const;
+    }
+
+
+export const getGetListenerWalletCreditsQueryOptions = <TData = Awaited<ReturnType<typeof getListenerWalletCredits>>, TError = ErrorType<void>>(listenerId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getListenerWalletCredits>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetListenerWalletCreditsQueryKey(listenerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getListenerWalletCredits>>> = ({ signal }) => getListenerWalletCredits(listenerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: listenerId !== null && listenerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getListenerWalletCredits>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetListenerWalletCreditsQueryResult = NonNullable<Awaited<ReturnType<typeof getListenerWalletCredits>>>
+export type GetListenerWalletCreditsQueryError = ErrorType<void>
+
+
+/**
+ * @summary List wallet credits for a caller
+ */
+
+export function useGetListenerWalletCredits<TData = Awaited<ReturnType<typeof getListenerWalletCredits>>, TError = ErrorType<void>>(
+ listenerId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getListenerWalletCredits>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetListenerWalletCreditsQueryOptions(listenerId,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

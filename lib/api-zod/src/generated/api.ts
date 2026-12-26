@@ -635,6 +635,26 @@ export const GetListenersResponse = zod.object({
 
 
 /**
+ * @summary List wallet credits for a caller
+ */
+export const GetListenerWalletCreditsParams = zod.object({
+  "listenerId": zod.coerce.string().uuid()
+})
+
+export const getListenerWalletCreditsResponseItemsItemCoinsMin = 0;
+
+
+
+export const GetListenerWalletCreditsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "kind": zod.enum(['signup']),
+  "coins": zod.number().int().min(getListenerWalletCreditsResponseItemsItemCoinsMin).describe('HABLAR coins credited to the wallet'),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
  * @summary Look up an Indian pincode
  */
 export const getPincodePathPincodeRegExp = new RegExp('^[1-9][0-9]{5}$');

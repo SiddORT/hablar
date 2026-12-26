@@ -206,6 +206,33 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         await self.pool.execute("DELETE FROM languages")
         self.assertEqual((await self.list(""))[1]["items"][0]["language"], "Hindi")
 
+    async def test_admin_can_read_wallet_credit_history_and_legacy_empty_history(self):
+        await self.set_credit(35)
+        await self.register_person(0)
+        caller_id = await self.pool.fetchval("SELECT id FROM listeners WHERE email_lookup_hash=$1",
+                                             listeners.email_hash("caller0@example.com"))
+        history_path = f"{ADMIN}/{caller_id}/wallet-credits"
+        expected = await self.pool.fetchrow(
+            "SELECT kind,coins,created_at FROM caller_wallet_credits WHERE listener_id=$1", caller_id)
+
+        for token in (None, "wrong"):
+            self.assertEqual((await call("GET", history_path, token=token))[0], 401)
+
+        status, history = await call("GET", history_path)
+        self.assertEqual(status, 200)
+        self.assertEqual(history["items"], [{
+            "kind": "signup", "coins": 35, "createdAt": expected["created_at"].isoformat()
+        }])
+
+        legacy_id = await self.pool.fetchval(
+            "INSERT INTO listeners(key_version,email_lookup_hash,consent_at,privacy_notice_version) "
+            "VALUES(1,$1,now(),'v1') RETURNING id", listeners.email_hash("legacy@example.com"))
+        status, empty = await call("GET", f"{ADMIN}/{legacy_id}/wallet-credits")
+        self.assertEqual((status, empty), (200, {"items": []}))
+
+        status, missing = await call("GET", f"{ADMIN}/{uuid.uuid4()}/wallet-credits")
+        self.assertEqual((status, missing["detail"]), (404, "Caller not found."))
+
     async def set_credit(self, coins):
         status, _ = await call("PUT", "/api/auth/settings/signup-credit", {"coins": coins})
         self.assertEqual(status, 200)

@@ -388,6 +388,21 @@ paths:
               schema: {$ref: "#/components/schemas/ListenerPage"}
         "401": {description: No active superadmin session}
         "422": {description: Invalid pagination}
+  /auth/listeners/{listenerId}/wallet-credits:
+    get:
+      operationId: getListenerWalletCredits
+      tags: [auth]
+      summary: List wallet credits for a caller
+      parameters:
+        - {in: path, name: listenerId, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: The caller's wallet credits, oldest first or empty when no wallet credit exists
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ListenerWalletCreditList"}
+        "401": {description: No active superadmin session}
+        "404": {description: Caller not found}
   /pincodes/{pincode}:
     get:
       operationId: getPincode
@@ -1646,6 +1661,20 @@ components:
         page: {type: integer}
         pageSize: {type: integer}
         totalPages: {type: integer}
+    ListenerWalletCredit:
+      type: object
+      required: [kind, coins, createdAt]
+      properties:
+        kind: {type: string, enum: [signup]}
+        coins: {type: integer, minimum: 0, description: HABLAR coins credited to the wallet}
+        createdAt: {type: string, format: date-time}
+    ListenerWalletCreditList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/ListenerWalletCredit"}
     PincodePlace:
       type: object
       required: [city, state, country]

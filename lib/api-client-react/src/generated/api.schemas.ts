@@ -512,6 +512,27 @@ export interface ListenerPage {
   totalPages: number;
 }
 
+export type ListenerWalletCreditKind = typeof ListenerWalletCreditKind[keyof typeof ListenerWalletCreditKind];
+
+
+export const ListenerWalletCreditKind = {
+  signup: 'signup',
+} as const;
+
+export interface ListenerWalletCredit {
+  kind: ListenerWalletCreditKind;
+  /**
+     * HABLAR coins credited to the wallet
+     * @minimum 0
+     */
+  coins: number;
+  createdAt: string;
+}
+
+export interface ListenerWalletCreditList {
+  items: ListenerWalletCredit[];
+}
+
 export interface PincodePlace {
   city: string;
   state: string;

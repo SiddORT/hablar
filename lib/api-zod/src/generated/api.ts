@@ -901,105 +901,316 @@ export const UpdateSystemSettingsResponse = zod.object({
 
 
 /**
- * @summary Read saved SMTP settings; secrets are never returned
+ * @summary List saved SMTP configurations; secrets are never returned
  */
 export const GetEmailSettingsResponse = zod.object({
   "source": zod.enum(['saved', 'environment', 'none']),
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "isDefault": zod.boolean(),
+  "name": zod.string(),
   "host": zod.string(),
-  "port": zod.number().int().nullable(),
+  "port": zod.number().int(),
+  "security": zod.enum(['starttls', 'tls']),
   "username": zod.string(),
+  "senderName": zod.string(),
   "fromAddress": zod.string(),
   "adminAddress": zod.string(),
   "passwordSet": zod.boolean()
+}))
 })
 
 
 /**
- * @summary Save SMTP settings; a blank secret keeps the saved one; audited
+ * @summary Add an SMTP configuration; the first one becomes the default; audited
  */
-export const UpdateEmailSettingsHeader = zod.object({
+export const CreateEmailConfigurationHeader = zod.object({
   "X-Hablar-Intent": zod.enum(['admin'])
 })
 
-export const updateEmailSettingsBodyHostMax = 253;
+export const createEmailConfigurationBodyNameMax = 100;
 
-export const updateEmailSettingsBodyPortMax = 65535;
+export const createEmailConfigurationBodyHostMax = 253;
 
-export const updateEmailSettingsBodyUsernameMax = 254;
+export const createEmailConfigurationBodyPortMax = 65535;
 
-export const updateEmailSettingsBodyPasswordMax = 1024;
+export const createEmailConfigurationBodyUsernameMax = 254;
 
-export const updateEmailSettingsBodyFromAddressMax = 254;
+export const createEmailConfigurationBodyPasswordMax = 1024;
 
-export const updateEmailSettingsBodyAdminAddressMax = 254;
+export const createEmailConfigurationBodySenderNameMax = 100;
+
+export const createEmailConfigurationBodyFromAddressMax = 254;
+
+export const createEmailConfigurationBodyAdminAddressMax = 254;
 
 
 
-export const UpdateEmailSettingsBody = zod.object({
-  "host": zod.string().min(1).max(updateEmailSettingsBodyHostMax),
-  "port": zod.number().int().min(1).max(updateEmailSettingsBodyPortMax),
-  "username": zod.string().min(1).max(updateEmailSettingsBodyUsernameMax),
-  "password": zod.string().max(updateEmailSettingsBodyPasswordMax).optional(),
-  "fromAddress": zod.string().min(1).max(updateEmailSettingsBodyFromAddressMax),
-  "adminAddress": zod.string().max(updateEmailSettingsBodyAdminAddressMax).optional()
+export const CreateEmailConfigurationBody = zod.object({
+  "name": zod.string().min(1).max(createEmailConfigurationBodyNameMax),
+  "host": zod.string().min(1).max(createEmailConfigurationBodyHostMax),
+  "port": zod.number().int().min(1).max(createEmailConfigurationBodyPortMax),
+  "security": zod.enum(['starttls', 'tls']),
+  "username": zod.string().min(1).max(createEmailConfigurationBodyUsernameMax),
+  "password": zod.string().max(createEmailConfigurationBodyPasswordMax).optional(),
+  "senderName": zod.string().min(1).max(createEmailConfigurationBodySenderNameMax),
+  "fromAddress": zod.string().min(1).max(createEmailConfigurationBodyFromAddressMax),
+  "adminAddress": zod.string().max(createEmailConfigurationBodyAdminAddressMax).optional()
 })
 
-export const UpdateEmailSettingsResponse = zod.object({
+export const CreateEmailConfigurationResponse = zod.object({
   "source": zod.enum(['saved', 'environment', 'none']),
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "isDefault": zod.boolean(),
+  "name": zod.string(),
   "host": zod.string(),
-  "port": zod.number().int().nullable(),
+  "port": zod.number().int(),
+  "security": zod.enum(['starttls', 'tls']),
   "username": zod.string(),
+  "senderName": zod.string(),
   "fromAddress": zod.string(),
   "adminAddress": zod.string(),
   "passwordSet": zod.boolean()
+}))
 })
 
 
 /**
- * @summary Read saved SMS settings; secrets are never returned
+ * @summary Change an SMTP configuration; a blank secret keeps the saved one; audited
+ */
+export const updateEmailConfigurationPathIdMax = 32767;
+
+
+
+export const UpdateEmailConfigurationParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(updateEmailConfigurationPathIdMax)
+})
+
+export const UpdateEmailConfigurationHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const updateEmailConfigurationBodyNameMax = 100;
+
+export const updateEmailConfigurationBodyHostMax = 253;
+
+export const updateEmailConfigurationBodyPortMax = 65535;
+
+export const updateEmailConfigurationBodyUsernameMax = 254;
+
+export const updateEmailConfigurationBodyPasswordMax = 1024;
+
+export const updateEmailConfigurationBodySenderNameMax = 100;
+
+export const updateEmailConfigurationBodyFromAddressMax = 254;
+
+export const updateEmailConfigurationBodyAdminAddressMax = 254;
+
+
+
+export const UpdateEmailConfigurationBody = zod.object({
+  "name": zod.string().min(1).max(updateEmailConfigurationBodyNameMax),
+  "host": zod.string().min(1).max(updateEmailConfigurationBodyHostMax),
+  "port": zod.number().int().min(1).max(updateEmailConfigurationBodyPortMax),
+  "security": zod.enum(['starttls', 'tls']),
+  "username": zod.string().min(1).max(updateEmailConfigurationBodyUsernameMax),
+  "password": zod.string().max(updateEmailConfigurationBodyPasswordMax).optional(),
+  "senderName": zod.string().min(1).max(updateEmailConfigurationBodySenderNameMax),
+  "fromAddress": zod.string().min(1).max(updateEmailConfigurationBodyFromAddressMax),
+  "adminAddress": zod.string().max(updateEmailConfigurationBodyAdminAddressMax).optional()
+})
+
+export const UpdateEmailConfigurationResponse = zod.object({
+  "source": zod.enum(['saved', 'environment', 'none']),
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "isDefault": zod.boolean(),
+  "name": zod.string(),
+  "host": zod.string(),
+  "port": zod.number().int(),
+  "security": zod.enum(['starttls', 'tls']),
+  "username": zod.string(),
+  "senderName": zod.string(),
+  "fromAddress": zod.string(),
+  "adminAddress": zod.string(),
+  "passwordSet": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Make this the only default SMTP configuration; audited
+ */
+export const setDefaultEmailConfigurationPathIdMax = 32767;
+
+
+
+export const SetDefaultEmailConfigurationParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(setDefaultEmailConfigurationPathIdMax)
+})
+
+export const SetDefaultEmailConfigurationHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const SetDefaultEmailConfigurationResponse = zod.object({
+  "source": zod.enum(['saved', 'environment', 'none']),
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "isDefault": zod.boolean(),
+  "name": zod.string(),
+  "host": zod.string(),
+  "port": zod.number().int(),
+  "security": zod.enum(['starttls', 'tls']),
+  "username": zod.string(),
+  "senderName": zod.string(),
+  "fromAddress": zod.string(),
+  "adminAddress": zod.string(),
+  "passwordSet": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary List saved SMS configurations; secrets are never returned
  */
 export const GetSmsSettingsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "isDefault": zod.boolean(),
+  "name": zod.string(),
   "providerName": zod.string(),
   "apiUrl": zod.string(),
   "senderId": zod.string(),
   "apiKeySet": zod.boolean(),
   "apiSecretSet": zod.boolean()
+}))
 })
 
 
 /**
- * @summary Save SMS settings; a blank secret keeps the saved one; audited
+ * @summary Add an SMS configuration; the first one becomes the default; audited
  */
-export const UpdateSmsSettingsHeader = zod.object({
+export const CreateSmsConfigurationHeader = zod.object({
   "X-Hablar-Intent": zod.enum(['admin'])
 })
 
-export const updateSmsSettingsBodyProviderNameMax = 100;
+export const createSmsConfigurationBodyNameMax = 100;
 
-export const updateSmsSettingsBodyApiUrlMax = 500;
+export const createSmsConfigurationBodyProviderNameMax = 100;
 
-export const updateSmsSettingsBodyApiKeyMax = 1024;
+export const createSmsConfigurationBodyApiUrlMax = 500;
 
-export const updateSmsSettingsBodyApiSecretMax = 1024;
+export const createSmsConfigurationBodyApiKeyMax = 1024;
 
-export const updateSmsSettingsBodySenderIdMax = 64;
+export const createSmsConfigurationBodyApiSecretMax = 1024;
+
+export const createSmsConfigurationBodySenderIdMax = 64;
 
 
 
-export const UpdateSmsSettingsBody = zod.object({
-  "providerName": zod.string().min(1).max(updateSmsSettingsBodyProviderNameMax),
-  "apiUrl": zod.string().min(1).max(updateSmsSettingsBodyApiUrlMax),
-  "apiKey": zod.string().max(updateSmsSettingsBodyApiKeyMax).optional(),
-  "apiSecret": zod.string().max(updateSmsSettingsBodyApiSecretMax).optional(),
-  "senderId": zod.string().min(1).max(updateSmsSettingsBodySenderIdMax)
+export const CreateSmsConfigurationBody = zod.object({
+  "name": zod.string().min(1).max(createSmsConfigurationBodyNameMax),
+  "providerName": zod.string().min(1).max(createSmsConfigurationBodyProviderNameMax),
+  "apiUrl": zod.string().min(1).max(createSmsConfigurationBodyApiUrlMax),
+  "apiKey": zod.string().max(createSmsConfigurationBodyApiKeyMax).optional(),
+  "apiSecret": zod.string().max(createSmsConfigurationBodyApiSecretMax).optional(),
+  "senderId": zod.string().min(1).max(createSmsConfigurationBodySenderIdMax)
 })
 
-export const UpdateSmsSettingsResponse = zod.object({
+export const CreateSmsConfigurationResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "isDefault": zod.boolean(),
+  "name": zod.string(),
   "providerName": zod.string(),
   "apiUrl": zod.string(),
   "senderId": zod.string(),
   "apiKeySet": zod.boolean(),
   "apiSecretSet": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Change an SMS configuration; a blank secret keeps the saved one; audited
+ */
+export const updateSmsConfigurationPathIdMax = 32767;
+
+
+
+export const UpdateSmsConfigurationParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(updateSmsConfigurationPathIdMax)
+})
+
+export const UpdateSmsConfigurationHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const updateSmsConfigurationBodyNameMax = 100;
+
+export const updateSmsConfigurationBodyProviderNameMax = 100;
+
+export const updateSmsConfigurationBodyApiUrlMax = 500;
+
+export const updateSmsConfigurationBodyApiKeyMax = 1024;
+
+export const updateSmsConfigurationBodyApiSecretMax = 1024;
+
+export const updateSmsConfigurationBodySenderIdMax = 64;
+
+
+
+export const UpdateSmsConfigurationBody = zod.object({
+  "name": zod.string().min(1).max(updateSmsConfigurationBodyNameMax),
+  "providerName": zod.string().min(1).max(updateSmsConfigurationBodyProviderNameMax),
+  "apiUrl": zod.string().min(1).max(updateSmsConfigurationBodyApiUrlMax),
+  "apiKey": zod.string().max(updateSmsConfigurationBodyApiKeyMax).optional(),
+  "apiSecret": zod.string().max(updateSmsConfigurationBodyApiSecretMax).optional(),
+  "senderId": zod.string().min(1).max(updateSmsConfigurationBodySenderIdMax)
+})
+
+export const UpdateSmsConfigurationResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "isDefault": zod.boolean(),
+  "name": zod.string(),
+  "providerName": zod.string(),
+  "apiUrl": zod.string(),
+  "senderId": zod.string(),
+  "apiKeySet": zod.boolean(),
+  "apiSecretSet": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Make this the only default SMS configuration; audited
+ */
+export const setDefaultSmsConfigurationPathIdMax = 32767;
+
+
+
+export const SetDefaultSmsConfigurationParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(setDefaultSmsConfigurationPathIdMax)
+})
+
+export const SetDefaultSmsConfigurationHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const SetDefaultSmsConfigurationResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "isDefault": zod.boolean(),
+  "name": zod.string(),
+  "providerName": zod.string(),
+  "apiUrl": zod.string(),
+  "senderId": zod.string(),
+  "apiKeySet": zod.boolean(),
+  "apiSecretSet": zod.boolean()
+}))
 })
 
 

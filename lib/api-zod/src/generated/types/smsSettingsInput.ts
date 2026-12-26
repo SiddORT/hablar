@@ -11,6 +11,11 @@ export interface SmsSettingsInput {
      * @minLength 1
      * @maxLength 100
      */
+  name: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
   providerName: string;
   /**
      * @minLength 1

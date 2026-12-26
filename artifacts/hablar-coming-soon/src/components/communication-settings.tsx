@@ -1,59 +1,87 @@
-import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes } from 'react';
+import { useLocation } from 'wouter';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import * as TabsPrimitive from '@radix-ui/react-tabs';
+import { X } from 'lucide-react';
 import {
-  getEmailSettings, getSmsSettings, updateEmailSettings, updateSmsSettings,
-  type EmailSettings, type SmsSettings,
+  createEmailConfiguration, createSmsConfiguration, getEmailSettings, getSmsSettings,
+  setDefaultEmailConfiguration, setDefaultSmsConfiguration, updateEmailConfiguration, updateSmsConfiguration,
+  type EmailConfiguration, type EmailSettings, type EmailSettingsInput,
+  type SmsConfiguration, type SmsSettings, type SmsSettingsInput,
 } from '@workspace/api-client-react';
+import { ThemedSelect } from '@/components/themed-select';
 import { notify } from '@/hooks/use-toast';
 
 type Props = { onAuthLost: (message: string) => void };
+type Channel = 'email' | 'sms';
 
 const WRITE = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' } as const;
+const PATHS: Record<Channel, string> = {
+  email: '/admin/settings/communication/email',
+  sms: '/admin/settings/communication/sms',
+};
+const LABELS: Record<Channel, string> = { email: 'Email', sms: 'SMS' };
+const SECURITY = [
+  { value: 'starttls', label: 'STARTTLS' },
+  { value: 'tls', label: 'SSL/TLS' },
+] as const;
 
 function statusOf(error: unknown): number | undefined {
   const s = (error as { status?: unknown } | null)?.status;
   return typeof s === 'number' ? s : undefined;
 }
 
-/** Load one settings record and save it, reporting sign-out and failures. */
-function useSettings<T>(load: (signal: AbortSignal) => Promise<T>, onLoaded: (data: T) => void, onAuthLost: Props['onAuthLost']) {
+/** One channel's configurations: loading, reloading and writing, reporting sign-out and failures. */
+function useChannel<T>(load: (signal: AbortSignal) => Promise<T>, onAuthLost: Props['onAuthLost']) {
   const [data, setData] = useState<T | null>(null);
-  const [loadError, setLoadError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
-  const [saving, setSaving] = useState(false);
+  const loaded = useRef(false);
 
   useEffect(() => {
     const ctrl = new AbortController();
-    setLoadError(false);
+    setLoading(true);
+    setFailed(false);
     load(ctrl.signal)
-      .then((next) => { if (!ctrl.signal.aborted) { setData(next); onLoaded(next); } })
+      .then((next) => {
+        if (ctrl.signal.aborted) return;
+        loaded.current = true;
+        setData(next);
+        setLoading(false);
+      })
       .catch((err) => {
         if (ctrl.signal.aborted) return;
+        setLoading(false);
         if (statusOf(err) === 401) onAuthLost('You were signed out. Please sign in again.');
-        else setLoadError(true);
+        else if (loaded.current) notify('error', 'The latest settings could not be loaded. Please try again.');
+        else setFailed(true);
       });
     return () => ctrl.abort();
     // One load per attempt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tick]);
 
-  async function save(write: () => Promise<T>, done: string) {
-    if (saving) return;
-    setSaving(true);
+  async function write(request: () => Promise<T>, done: string): Promise<boolean> {
+    if (busy) return false;
+    setBusy(true);
     try {
-      const next = await write();
-      setData(next);
-      onLoaded(next);
+      setData(await request());
       notify('success', done);
+      return true;
     } catch (err) {
-      if (statusOf(err) === 401) { onAuthLost('Your session ended. Please sign in again.'); return; }
+      const status = statusOf(err);
+      if (status === 401) { onAuthLost('Your session ended. Please sign in again.'); return false; }
       const detail = (err as { data?: { detail?: unknown } } | null)?.data?.detail;
-      notify('error', statusOf(err) === 422 && typeof detail === 'string' ? detail : 'Settings could not be saved. Please try again.');
+      notify('error', (status === 422 || status === 404) && typeof detail === 'string' ? detail : 'Settings could not be saved. Please try again.');
+      return false;
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   }
 
-  return { data, loadError, saving, save, retry: () => setTick((t) => t + 1) };
+  return { data, loading, failed, busy, write, reload: () => setTick((t) => t + 1) };
 }
 
 function Field({ id, label, hint, ...input }: { id: string; label: string; hint?: string } & InputHTMLAttributes<HTMLInputElement>) {
@@ -66,6 +94,158 @@ function Field({ id, label, hint, ...input }: { id: string; label: string; hint?
   );
 }
 
+/** The popup shared by both channels. Nothing is sent until Save is pressed. */
+function ConfigurationDialog({ channel, editing, saving, onSubmit, onClose, onCloseFocus, children }: {
+  channel: Channel; editing: boolean; saving: boolean;
+  onSubmit: () => void; onClose: () => void; onCloseFocus: () => void; children: React.ReactNode;
+}) {
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    onSubmit();
+  }
+  return (
+    <DialogPrimitive.Root open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="lm-overlay" />
+        <DialogPrimitive.Content className="lm-dialog cm-dialog" data-testid="dialog-configuration"
+          onCloseAutoFocus={(e) => { e.preventDefault(); onCloseFocus(); }}>
+          <header className="cm-dialog-head">
+            <span className="section-kicker">{LABELS[channel]}</span>
+            <DialogPrimitive.Title className="lm-dialog-title">{editing ? 'View / edit configuration' : 'Add configuration'}</DialogPrimitive.Title>
+          </header>
+          <DialogPrimitive.Description className="aw-muted lm-dialog-text">
+            Encrypted settings. Saving does not connect or send.
+          </DialogPrimitive.Description>
+          <form onSubmit={submit}>
+            <div className="cm-fields">{children}</div>
+            <div className="lm-dialog-actions">
+              <DialogPrimitive.Close asChild>
+                <button type="button" className="aw-btn" disabled={saving} data-testid="button-cancel-configuration">Cancel</button>
+              </DialogPrimitive.Close>
+              <button type="submit" className="aw-btn aw-btn--primary" disabled={saving} data-testid="button-save-configuration">
+                {saving ? 'Saving…' : editing ? 'Save changes' : 'Save'}
+              </button>
+            </div>
+          </form>
+          <DialogPrimitive.Close className="lm-close" aria-label="Close" disabled={saving}><X size={18} aria-hidden="true" /></DialogPrimitive.Close>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
+type DialogProps<T> = {
+  saved: T | null; saving: boolean; onClose: () => void; onCloseFocus: () => void;
+};
+
+function EmailDialog({ saved, saving, onSave, ...dialog }: DialogProps<EmailConfiguration> & { onSave: (input: EmailSettingsInput) => void }) {
+  const [draft, setDraft] = useState({
+    name: saved?.name ?? '', host: saved?.host ?? '', port: saved ? String(saved.port) : '',
+    security: saved?.security ?? 'starttls' as EmailSettingsInput['security'], username: saved?.username ?? '',
+    senderName: saved?.senderName ?? 'HABLAR', fromAddress: saved?.fromAddress ?? '',
+    adminAddress: saved?.adminAddress ?? '', password: '',
+  });
+  const change = (key: keyof typeof draft) => (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [key]: e.target.value }));
+  const newHost = !!saved && draft.host.trim().toLowerCase() !== saved.host.toLowerCase();
+
+  return (
+    <ConfigurationDialog channel="email" editing={!!saved} saving={saving} {...dialog}
+      onSubmit={() => onSave({ ...draft, port: Number(draft.port) })}>
+      <div className="aw-settings-field cm-wide">
+        <label htmlFor="smtp-type">Connection type</label>
+        <ThemedSelect id="smtp-type" value="smtp" data-testid="select-smtp-type" options={[{ value: 'smtp', label: 'SMTP' }]} onChange={() => { /* SMTP is the only type */ }} />
+      </div>
+      <Field id="smtp-name" label="Configuration name" value={draft.name} onChange={change('name')} required maxLength={100} />
+      <Field id="smtp-host" label="SMTP host" value={draft.host} onChange={change('host')} required maxLength={253} />
+      <Field id="smtp-port" label="SMTP port" type="number" min={1} max={65535} step={1} value={draft.port} onChange={change('port')} required />
+      <div className="aw-settings-field">
+        <label htmlFor="smtp-security">TLS / security</label>
+        <ThemedSelect id="smtp-security" value={draft.security} data-testid="select-smtp-security" options={SECURITY}
+          onChange={(security) => setDraft((d) => ({ ...d, security }))} />
+      </div>
+      <Field id="smtp-username" label="SMTP username" value={draft.username} onChange={change('username')} required maxLength={254} />
+      <Field id="smtp-sender-name" label="Sender / from name" value={draft.senderName} onChange={change('senderName')} required maxLength={100} />
+      <Field id="smtp-from" label="Sender / from email" type="email" value={draft.fromAddress} onChange={change('fromAddress')} required maxLength={254} />
+      <Field id="smtp-admin" label="Administrator notification address (optional)" type="email" value={draft.adminAddress} onChange={change('adminAddress')} maxLength={254}
+        hint="If blank, no administrator notices are sent." />
+      <div className="cm-secret cm-wide">
+        <Field id="smtp-password" label={saved ? 'Replacement password' : 'Password'} type="password" autoComplete="new-password"
+          value={draft.password} onChange={change('password')} required={!saved || newHost} maxLength={1024}
+          hint={!saved ? 'Saved encrypted and never shown again.'
+            : newHost ? 'The host changed, so enter the password again.'
+              : 'Saved encrypted and never returned. Leave blank to keep the saved password.'} />
+      </div>
+    </ConfigurationDialog>
+  );
+}
+
+function SmsDialog({ saved, saving, onSave, ...dialog }: DialogProps<SmsConfiguration> & { onSave: (input: SmsSettingsInput) => void }) {
+  const [draft, setDraft] = useState({
+    name: saved?.name ?? '', providerName: saved?.providerName ?? '', apiUrl: saved?.apiUrl ?? '',
+    senderId: saved?.senderId ?? '', apiKey: '', apiSecret: '',
+  });
+  const change = (key: keyof typeof draft) => (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [key]: e.target.value }));
+  const newUrl = !!saved && draft.apiUrl.trim() !== saved.apiUrl;
+
+  return (
+    <ConfigurationDialog channel="sms" editing={!!saved} saving={saving} {...dialog} onSubmit={() => onSave(draft)}>
+      <Field id="sms-name" label="Configuration name" value={draft.name} onChange={change('name')} required maxLength={100} />
+      <Field id="sms-provider" label="Provider name" value={draft.providerName} onChange={change('providerName')} required maxLength={100} />
+      <Field id="sms-url" label="API URL" type="url" value={draft.apiUrl} onChange={change('apiUrl')} required maxLength={500}
+        hint="Must start with https://" />
+      <Field id="sms-sender" label="Sender ID" value={draft.senderId} onChange={change('senderId')} required maxLength={64} />
+      <div className="cm-secret cm-wide cm-fields">
+        <Field id="sms-key" label={saved ? 'Replacement API key' : 'API key'} type="password" autoComplete="new-password" value={draft.apiKey} onChange={change('apiKey')}
+          required={!saved || newUrl} maxLength={1024}
+          hint={!saved ? undefined : newUrl ? 'The API address changed, so enter the key again.' : 'Leave blank to keep the saved key.'} />
+        <Field id="sms-secret" label={saved?.apiSecretSet ? 'Replacement API secret' : 'API secret (optional)'} type="password" autoComplete="new-password"
+          value={draft.apiSecret} onChange={change('apiSecret')} required={!!saved?.apiSecretSet && newUrl} maxLength={1024}
+          hint={!saved?.apiSecretSet ? undefined : newUrl ? 'The API address changed, so enter the secret again.' : 'Leave blank to keep the saved secret.'} />
+        <p className="aw-muted cm-wide">Credentials are saved encrypted and never returned.</p>
+      </div>
+    </ConfigurationDialog>
+  );
+}
+
+type CardData = { id: number; isDefault: boolean; name: string; details: [string, string][] };
+
+function Cards({ channel, items, disabled, onEdit, onDefault }: {
+  channel: Channel; items: CardData[]; disabled: boolean;
+  onEdit: (id: number, opener: HTMLElement) => void; onDefault: (id: number) => Promise<boolean>;
+}) {
+  const edits = useRef(new Map<number, HTMLButtonElement>());
+  return (
+    <ul className="cm-cards">
+      {items.map((item) => (
+        <li key={item.id} className={`cm-card${item.isDefault ? ' is-default' : ''}`} data-testid={`card-${channel}-${item.id}`}>
+          <div className="cm-card-body">
+            <div className="cm-badges">
+              {item.isDefault && <span className="cm-badge cm-badge--default">Default</span>}
+              <span className="cm-badge">{channel === 'email' ? 'SMTP' : 'SMS'}</span>
+              <span className="cm-badge">Encrypted storage</span>
+            </div>
+            <h3>{item.name}</h3>
+            <dl>
+              {item.details.map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}
+            </dl>
+            <p className="aw-muted">Credential saved. Connection status not checked.</p>
+          </div>
+          <div className="cm-card-actions">
+            <button type="button" ref={(el) => { if (el) edits.current.set(item.id, el); else edits.current.delete(item.id); }}
+              disabled={disabled} onClick={(e) => onEdit(item.id, e.currentTarget)}
+              aria-label={`Edit ${item.name}`} data-testid={`button-edit-${channel}-${item.id}`}>Edit</button>
+            <button type="button" disabled={disabled || item.isDefault}
+              // This button is disabled once it succeeds, so focus moves to Edit.
+              onClick={() => { void onDefault(item.id).then((done) => { if (done) requestAnimationFrame(() => edits.current.get(item.id)?.focus()); }); }}
+              aria-label={item.isDefault ? `${item.name} is the default` : `Set ${item.name} as default`}
+              data-testid={`button-default-${channel}-${item.id}`}>{item.isDefault ? 'Default' : 'Set as default'}</button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function LoadState({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
   return failed ? (
     <div className="aw-state" role="alert">
@@ -75,82 +255,109 @@ function LoadState({ failed, onRetry }: { failed: boolean; onRetry: () => void }
   ) : <p className="aw-muted" role="status">Loading settings…</p>;
 }
 
-const SOURCES: Record<EmailSettings['source'], string> = {
-  saved: 'Email is using the settings saved here.',
-  environment: 'Email is using the environment secrets. Saving here replaces all of them, including the administrator notification address.',
-  none: 'No email is being sent: nothing is saved here and the environment secrets are missing or invalid.',
-};
-
-const NO_EMAIL = { host: '', port: '', username: '', password: '', fromAddress: '', adminAddress: '' };
-
-export function EmailSettingsForm({ onAuthLost }: Props) {
-  const [draft, setDraft] = useState(NO_EMAIL);
-  const { data, loadError, saving, save, retry } = useSettings<EmailSettings>(
-    (signal) => getEmailSettings({ credentials: 'same-origin', signal }),
-    (next) => setDraft({
-      host: next.host, port: next.port ? String(next.port) : '', username: next.username,
-      password: '', fromAddress: next.fromAddress, adminAddress: next.adminAddress,
-    }),
-    onAuthLost,
-  );
-  if (!data) return <LoadState failed={loadError} onRetry={retry} />;
-
-  const change = (key: keyof typeof NO_EMAIL) => (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [key]: e.target.value }));
-  const newHost = data.passwordSet && draft.host.trim().toLowerCase() !== data.host.toLowerCase();
-
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    void save(() => updateEmailSettings({ ...draft, port: Number(draft.port) }, WRITE), 'Email settings saved.');
-  }
-
-  return (
-    <form className="aw-settings" onSubmit={submit}>
-      <p className="aw-settings-note" data-testid="text-email-source">{SOURCES[data.source]}</p>
-      <Field id="smtp-host" label="SMTP host" value={draft.host} onChange={change('host')} required maxLength={253} />
-      <Field id="smtp-port" label="SMTP port" type="number" min={1} max={65535} step={1} value={draft.port} onChange={change('port')} required
-        hint="465 uses TLS from the start; other ports use STARTTLS." />
-      <Field id="smtp-username" label="Username" value={draft.username} onChange={change('username')} required maxLength={254} />
-      <Field id="smtp-password" label="Password" type="password" autoComplete="new-password" value={draft.password} onChange={change('password')}
-        required={!data.passwordSet || newHost} maxLength={1024}
-        hint={!data.passwordSet ? undefined : newHost ? 'The host changed, so enter the password again.' : 'A password is saved. Leave blank to keep it.'} />
-      <Field id="smtp-from" label="From address" type="email" value={draft.fromAddress} onChange={change('fromAddress')} required maxLength={254} />
-      <Field id="smtp-admin" label="Administrator notification address (optional)" type="email" value={draft.adminAddress} onChange={change('adminAddress')} maxLength={254}
-        hint="If blank, no administrator notices are sent." />
-      <button type="submit" className="aw-btn aw-btn--primary" disabled={saving} data-testid="button-save-email">{saving ? 'Saving…' : 'Save email settings'}</button>
-    </form>
-  );
+function emailNote(source: EmailSettings['source']) {
+  if (source === 'environment') return 'No configuration is saved, so email is using the environment secrets. The first one you add becomes the default and replaces all of them, including the administrator notification address.';
+  if (source === 'none') return 'No email is being sent: nothing is saved here and the environment secrets are missing or invalid.';
+  return 'All email is sent using the default configuration.';
 }
 
-const NO_SMS = { providerName: '', apiUrl: '', apiKey: '', apiSecret: '', senderId: '' };
+export function CommunicationSettings({ channel, onAuthLost }: Props & { channel: Channel }) {
+  const [, navigate] = useLocation();
+  const email = useChannel<EmailSettings>((signal) => getEmailSettings({ credentials: 'same-origin', signal }), onAuthLost);
+  const sms = useChannel<SmsSettings>((signal) => getSmsSettings({ credentials: 'same-origin', signal }), onAuthLost);
+  // The configuration open in the popup; a null id adds a new one.
+  const [open, setOpen] = useState<{ channel: Channel; id: number | null } | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const active = channel === 'email' ? email : sms;
 
-export function SmsSettingsForm({ onAuthLost }: Props) {
-  const [draft, setDraft] = useState(NO_SMS);
-  const { data, loadError, saving, save, retry } = useSettings<SmsSettings>(
-    (signal) => getSmsSettings({ credentials: 'same-origin', signal }),
-    (next) => setDraft({ providerName: next.providerName, apiUrl: next.apiUrl, apiKey: '', apiSecret: '', senderId: next.senderId }),
-    onAuthLost,
-  );
-  if (!data) return <LoadState failed={loadError} onRetry={retry} />;
+  useEffect(() => { setOpen(null); }, [channel]);
 
-  const change = (key: keyof typeof NO_SMS) => (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [key]: e.target.value }));
+  function show(id: number | null, from: HTMLElement) {
+    opener.current = from;
+    setOpen({ channel, id });
+  }
+  const restoreFocus = () => { if (opener.current?.isConnected) opener.current.focus(); };
+  const close = () => setOpen(null);
 
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    void save(() => updateSmsSettings(draft, WRITE), 'SMS settings saved.');
+  function saveEmail(input: EmailSettingsInput) {
+    const id = open?.id;
+    void email.write(() => (id == null ? createEmailConfiguration(input, WRITE) : updateEmailConfiguration(id, input, WRITE)), 'Email configuration saved.')
+      .then((done) => { if (done) close(); });
   }
 
+  function saveSms(input: SmsSettingsInput) {
+    const id = open?.id;
+    void sms.write(() => (id == null ? createSmsConfiguration(input, WRITE) : updateSmsConfiguration(id, input, WRITE)), 'SMS configuration saved.')
+      .then((done) => { if (done) close(); });
+  }
+
+  const emailCards: CardData[] = (email.data?.items ?? []).map((c) => ({
+    id: c.id, isDefault: c.isDefault, name: c.name,
+    details: [
+      ['Host', `${c.host}:${c.port}`],
+      ['Sender', `${c.senderName} <${c.fromAddress}>`],
+    ],
+  }));
+  const smsCards: CardData[] = (sms.data?.items ?? []).map((c) => ({
+    id: c.id, isDefault: c.isDefault, name: c.name,
+    details: [['Provider', c.providerName], ['API address', c.apiUrl], ['Sender', c.senderId]],
+  }));
+
   return (
-    <form className="aw-settings" onSubmit={submit}>
-      <p className="aw-settings-note">These settings are stored for later. The app does not send SMS yet.</p>
-      <Field id="sms-provider" label="Provider name" value={draft.providerName} onChange={change('providerName')} required maxLength={100} />
-      <Field id="sms-url" label="API URL" type="url" value={draft.apiUrl} onChange={change('apiUrl')} required maxLength={500}
-        hint="Must start with https://" />
-      <Field id="sms-key" label="API key" type="password" autoComplete="new-password" value={draft.apiKey} onChange={change('apiKey')}
-        required={!data.apiKeySet} maxLength={1024} hint={data.apiKeySet ? 'A key is saved. Leave blank to keep it.' : undefined} />
-      <Field id="sms-secret" label="API secret (optional)" type="password" autoComplete="new-password" value={draft.apiSecret} onChange={change('apiSecret')}
-        maxLength={1024} hint={data.apiSecretSet ? 'A secret is saved. Leave blank to keep it.' : undefined} />
-      <Field id="sms-sender" label="Sender ID" value={draft.senderId} onChange={change('senderId')} required maxLength={64} />
-      <button type="submit" className="aw-btn aw-btn--primary" disabled={saving} data-testid="button-save-sms">{saving ? 'Saving…' : 'Save SMS settings'}</button>
-    </form>
+    <>
+      <header className="aw-settings-content-head cm-head">
+        <div>
+          <h2 id="aw-settings-content-heading">Communication</h2>
+          <p className="aw-muted">Encrypted sender configurations for Email and SMS.</p>
+        </div>
+        <div className="cm-head-actions">
+          <button type="button" className="aw-btn" disabled={email.loading || sms.loading || email.busy || sms.busy}
+            onClick={() => { email.reload(); sms.reload(); }} data-testid="button-load-latest">Load latest settings</button>
+          <button type="button" className="aw-btn aw-btn--primary" disabled={!active.data || active.loading || active.busy}
+            onClick={(e) => show(null, e.currentTarget)} data-testid="button-add-configuration">Add configuration</button>
+        </div>
+      </header>
+
+      <TabsPrimitive.Root className="cm-channels" value={channel} onValueChange={(next) => navigate(PATHS[next as Channel])}>
+        <TabsPrimitive.List className="cm-tabs" aria-label="Communication channel">
+          {(['email', 'sms'] as const).map((tab) => (
+            <TabsPrimitive.Trigger key={tab} value={tab} className="cm-tab" data-testid={`tab-communication-${tab}`}>{LABELS[tab]}</TabsPrimitive.Trigger>
+          ))}
+        </TabsPrimitive.List>
+
+        <TabsPrimitive.Content value="email" className="cm-panel">
+          {!email.data ? <LoadState failed={email.failed} onRetry={email.reload} /> : (
+            <>
+              <p className="aw-settings-note" data-testid="text-email-source">{emailNote(email.data.source)}</p>
+              <Cards channel="email" items={emailCards} disabled={email.loading || email.busy}
+                onEdit={show}
+                onDefault={(id) => email.write(() => setDefaultEmailConfiguration(id, WRITE), 'Default email configuration changed.')} />
+            </>
+          )}
+        </TabsPrimitive.Content>
+
+        <TabsPrimitive.Content value="sms" className="cm-panel">
+          {!sms.data ? <LoadState failed={sms.failed} onRetry={sms.reload} /> : (
+            <>
+              <p className="aw-settings-note">
+                {sms.data.items.length ? 'One configuration is the default.' : 'No SMS configuration is saved.'} These settings are stored for later. The app does not send SMS yet.
+              </p>
+              <Cards channel="sms" items={smsCards} disabled={sms.loading || sms.busy}
+                onEdit={show}
+                onDefault={(id) => sms.write(() => setDefaultSmsConfiguration(id, WRITE), 'Default SMS configuration changed.')} />
+            </>
+          )}
+        </TabsPrimitive.Content>
+      </TabsPrimitive.Root>
+
+      {open?.channel === 'email' && (
+        <EmailDialog saved={email.data?.items.find((c) => c.id === open.id) ?? null} saving={email.busy}
+          onSave={saveEmail} onClose={close} onCloseFocus={restoreFocus} />
+      )}
+      {open?.channel === 'sms' && (
+        <SmsDialog saved={sms.data?.items.find((c) => c.id === open.id) ?? null} saving={sms.busy}
+          onSave={saveSms} onClose={close} onCloseFocus={restoreFocus} />
+      )}
+    </>
   );
 }

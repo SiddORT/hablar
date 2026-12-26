@@ -636,7 +636,20 @@ export interface SystemSettings {
   timezones: string[];
 }
 
+export type EmailSettingsInputSecurity = typeof EmailSettingsInputSecurity[keyof typeof EmailSettingsInputSecurity];
+
+
+export const EmailSettingsInputSecurity = {
+  starttls: 'starttls',
+  tls: 'tls',
+} as const;
+
 export interface EmailSettingsInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
   /**
      * @minLength 1
      * @maxLength 253
@@ -647,6 +660,7 @@ export interface EmailSettingsInput {
      * @maximum 65535
      */
   port: number;
+  security: EmailSettingsInputSecurity;
   /**
      * @minLength 1
      * @maxLength 254
@@ -656,11 +670,38 @@ export interface EmailSettingsInput {
   password?: string;
   /**
      * @minLength 1
+     * @maxLength 100
+     */
+  senderName: string;
+  /**
+     * @minLength 1
      * @maxLength 254
      */
   fromAddress: string;
   /** @maxLength 254 */
   adminAddress?: string;
+}
+
+export type EmailConfigurationSecurity = typeof EmailConfigurationSecurity[keyof typeof EmailConfigurationSecurity];
+
+
+export const EmailConfigurationSecurity = {
+  starttls: 'starttls',
+  tls: 'tls',
+} as const;
+
+export interface EmailConfiguration {
+  id: number;
+  isDefault: boolean;
+  name: string;
+  host: string;
+  port: number;
+  security: EmailConfigurationSecurity;
+  username: string;
+  senderName: string;
+  fromAddress: string;
+  adminAddress: string;
+  passwordSet: boolean;
 }
 
 export type EmailSettingsSource = typeof EmailSettingsSource[keyof typeof EmailSettingsSource];
@@ -674,16 +715,15 @@ export const EmailSettingsSource = {
 
 export interface EmailSettings {
   source: EmailSettingsSource;
-  host: string;
-  /** @nullable */
-  port: number | null;
-  username: string;
-  fromAddress: string;
-  adminAddress: string;
-  passwordSet: boolean;
+  items: EmailConfiguration[];
 }
 
 export interface SmsSettingsInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
   /**
      * @minLength 1
      * @maxLength 100
@@ -705,12 +745,19 @@ export interface SmsSettingsInput {
   senderId: string;
 }
 
-export interface SmsSettings {
+export interface SmsConfiguration {
+  id: number;
+  isDefault: boolean;
+  name: string;
   providerName: string;
   apiUrl: string;
   senderId: string;
   apiKeySet: boolean;
   apiSecretSet: boolean;
+}
+
+export interface SmsSettings {
+  items: SmsConfiguration[];
 }
 
 export interface AdminLogEvent {

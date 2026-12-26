@@ -22,6 +22,8 @@ const EVENTS: Record<string, string> = {
   login: 'Signed in', logout: 'Signed out', contacts_viewed: 'Viewed waitlist contacts',
   contacts_exported_csv: 'Exported waitlist contacts (CSV)', contacts_exported_xlsx: 'Exported waitlist contacts (Excel)',
   email_settings_updated: 'Updated email settings', sms_settings_updated: 'Updated SMS settings',
+  email_configuration_created: 'Added email configuration', sms_configuration_created: 'Added SMS configuration',
+  email_default_changed: 'Changed default email configuration', sms_default_changed: 'Changed default SMS configuration',
 };
 
 const TEMPLATE_ACTIONS: Record<string, string> = {

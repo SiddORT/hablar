@@ -84,6 +84,12 @@ class EmailSettings:
     sender: str
     admin_recipient: str | None
     admin_recipient_invalid: bool = False
+    sender_name: str = "HABLAR"
+    security: str | None = None  # "tls" or "starttls"; None follows the port
+
+
+def default_security(port: int) -> str:
+    return "tls" if port == 465 else "starttls"
 
 
 def valid_email(value: str) -> bool:
@@ -524,9 +530,9 @@ def agent_password_reset_message(recipient: str, link: str) -> EmailMessage:
 
 
 def _send_smtp(settings: EmailSettings, message: EmailMessage) -> None:
-    message["From"] = formataddr(("HABLAR", settings.sender))
+    message["From"] = formataddr((settings.sender_name, settings.sender))
     context = ssl.create_default_context()
-    if settings.port == 465:
+    if (settings.security or default_security(settings.port)) == "tls":
         with smtplib.SMTP_SSL(
             settings.host, settings.port, timeout=10, context=context
         ) as server:

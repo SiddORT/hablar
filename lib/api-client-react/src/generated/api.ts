@@ -2698,7 +2698,7 @@ export const getGetEmailSettingsUrl = () => {
 }
 
 /**
- * @summary Read saved SMTP settings; secrets are never returned
+ * @summary List saved SMTP configurations; secrets are never returned
  */
 export const getEmailSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<EmailSettings> => {
 
@@ -2745,7 +2745,7 @@ export type GetEmailSettingsQueryError = ErrorType<void>
 
 
 /**
- * @summary Read saved SMTP settings; secrets are never returned
+ * @summary List saved SMTP configurations; secrets are never returned
  */
 
 export function useGetEmailSettings<TData = Awaited<ReturnType<typeof getEmailSettings>>, TError = ErrorType<void>>(
@@ -2766,7 +2766,7 @@ export function useGetEmailSettings<TData = Awaited<ReturnType<typeof getEmailSe
 
 
 
-export const getUpdateEmailSettingsUrl = () => {
+export const getCreateEmailConfigurationUrl = () => {
 
 
 
@@ -2775,9 +2775,9 @@ export const getUpdateEmailSettingsUrl = () => {
 }
 
 /**
- * @summary Save SMTP settings; a blank secret keeps the saved one; audited
+ * @summary Add an SMTP configuration; the first one becomes the default; audited
  */
-export const updateEmailSettings = async (emailSettingsInput: EmailSettingsInput, options?: Parameters<typeof customFetch>[1]): Promise<EmailSettings> => {
+export const createEmailConfiguration = async (emailSettingsInput: EmailSettingsInput, options?: Parameters<typeof customFetch>[1]): Promise<EmailSettings> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -2793,7 +2793,96 @@ export const updateEmailSettings = async (emailSettingsInput: EmailSettingsInput
     }
     return headers;
   };
-return customFetch<EmailSettings>(getUpdateEmailSettingsUrl(),
+return customFetch<EmailSettings>(getCreateEmailConfigurationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(emailSettingsInput)
+  }
+);}
+
+
+
+
+
+export const getCreateEmailConfigurationMutationKey = () => ['createEmailConfiguration'] as const;
+
+export const getCreateEmailConfigurationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEmailConfiguration>>, TError,CreateEmailConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createEmailConfiguration>>, TError,CreateEmailConfigurationMutationVariables, TContext> => {
+
+const mutationKey = getCreateEmailConfigurationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createEmailConfiguration>>, CreateEmailConfigurationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createEmailConfiguration(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateEmailConfigurationMutationResult = NonNullable<Awaited<ReturnType<typeof createEmailConfiguration>>>
+    export type CreateEmailConfigurationMutationBody = BodyType<EmailSettingsInput>
+    export type CreateEmailConfigurationMutationError = ErrorType<void>
+    export type CreateEmailConfigurationMutationVariables = {data: BodyType<EmailSettingsInput>}
+
+    /**
+ * @summary Add an SMTP configuration; the first one becomes the default; audited
+ */
+export const useCreateEmailConfiguration = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createEmailConfiguration>>, TError,CreateEmailConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createEmailConfiguration>>,
+        TError,
+        CreateEmailConfigurationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateEmailConfigurationMutationOptions(options));
+    }
+
+export const getUpdateEmailConfigurationUrl = (id: number,) => {
+
+
+
+
+  return `/api/auth/settings/email/${id}`
+}
+
+/**
+ * @summary Change an SMTP configuration; a blank secret keeps the saved one; audited
+ */
+export const updateEmailConfiguration = async (id: number,
+    emailSettingsInput: EmailSettingsInput, options?: Parameters<typeof customFetch>[1]): Promise<EmailSettings> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<EmailSettings>(getUpdateEmailConfigurationUrl(id),
   {
     ...options,
     method: 'PUT',
@@ -2806,13 +2895,13 @@ return customFetch<EmailSettings>(getUpdateEmailSettingsUrl(),
 
 
 
-export const getUpdateEmailSettingsMutationKey = () => ['updateEmailSettings'] as const;
+export const getUpdateEmailConfigurationMutationKey = () => ['updateEmailConfiguration'] as const;
 
-export const getUpdateEmailSettingsMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEmailSettings>>, TError,UpdateEmailSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateEmailSettings>>, TError,UpdateEmailSettingsMutationVariables, TContext> => {
+export const getUpdateEmailConfigurationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEmailConfiguration>>, TError,UpdateEmailConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateEmailConfiguration>>, TError,UpdateEmailConfigurationMutationVariables, TContext> => {
 
-const mutationKey = getUpdateEmailSettingsMutationKey();
+const mutationKey = getUpdateEmailConfigurationMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -2822,10 +2911,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateEmailSettings>>, UpdateEmailSettingsMutationVariables> = (props) => {
-          const {data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateEmailConfiguration>>, UpdateEmailConfigurationMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  updateEmailSettings(data,requestOptions)
+          return  updateEmailConfiguration(id,data,requestOptions)
         }
 
 
@@ -2835,23 +2924,97 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type UpdateEmailSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateEmailSettings>>>
-    export type UpdateEmailSettingsMutationBody = BodyType<EmailSettingsInput>
-    export type UpdateEmailSettingsMutationError = ErrorType<void>
-    export type UpdateEmailSettingsMutationVariables = {data: BodyType<EmailSettingsInput>}
+    export type UpdateEmailConfigurationMutationResult = NonNullable<Awaited<ReturnType<typeof updateEmailConfiguration>>>
+    export type UpdateEmailConfigurationMutationBody = BodyType<EmailSettingsInput>
+    export type UpdateEmailConfigurationMutationError = ErrorType<void>
+    export type UpdateEmailConfigurationMutationVariables = {id: number;data: BodyType<EmailSettingsInput>}
 
     /**
- * @summary Save SMTP settings; a blank secret keeps the saved one; audited
+ * @summary Change an SMTP configuration; a blank secret keeps the saved one; audited
  */
-export const useUpdateEmailSettings = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEmailSettings>>, TError,UpdateEmailSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useUpdateEmailConfiguration = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateEmailConfiguration>>, TError,UpdateEmailConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
-        Awaited<ReturnType<typeof updateEmailSettings>>,
+        Awaited<ReturnType<typeof updateEmailConfiguration>>,
         TError,
-        UpdateEmailSettingsMutationVariables,
+        UpdateEmailConfigurationMutationVariables,
         TContext
       > => {
-      return useMutation(getUpdateEmailSettingsMutationOptions(options));
+      return useMutation(getUpdateEmailConfigurationMutationOptions(options));
+    }
+
+export const getSetDefaultEmailConfigurationUrl = (id: number,) => {
+
+
+
+
+  return `/api/auth/settings/email/${id}/default`
+}
+
+/**
+ * @summary Make this the only default SMTP configuration; audited
+ */
+export const setDefaultEmailConfiguration = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<EmailSettings> => {
+
+  return customFetch<EmailSettings>(getSetDefaultEmailConfigurationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSetDefaultEmailConfigurationMutationKey = () => ['setDefaultEmailConfiguration'] as const;
+
+export const getSetDefaultEmailConfigurationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDefaultEmailConfiguration>>, TError,SetDefaultEmailConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setDefaultEmailConfiguration>>, TError,SetDefaultEmailConfigurationMutationVariables, TContext> => {
+
+const mutationKey = getSetDefaultEmailConfigurationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setDefaultEmailConfiguration>>, SetDefaultEmailConfigurationMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  setDefaultEmailConfiguration(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetDefaultEmailConfigurationMutationResult = NonNullable<Awaited<ReturnType<typeof setDefaultEmailConfiguration>>>
+
+    export type SetDefaultEmailConfigurationMutationError = ErrorType<void>
+    export type SetDefaultEmailConfigurationMutationVariables = {id: number}
+
+    /**
+ * @summary Make this the only default SMTP configuration; audited
+ */
+export const useSetDefaultEmailConfiguration = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDefaultEmailConfiguration>>, TError,SetDefaultEmailConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setDefaultEmailConfiguration>>,
+        TError,
+        SetDefaultEmailConfigurationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetDefaultEmailConfigurationMutationOptions(options));
     }
 
 export const getGetSmsSettingsUrl = () => {
@@ -2863,7 +3026,7 @@ export const getGetSmsSettingsUrl = () => {
 }
 
 /**
- * @summary Read saved SMS settings; secrets are never returned
+ * @summary List saved SMS configurations; secrets are never returned
  */
 export const getSmsSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<SmsSettings> => {
 
@@ -2910,7 +3073,7 @@ export type GetSmsSettingsQueryError = ErrorType<void>
 
 
 /**
- * @summary Read saved SMS settings; secrets are never returned
+ * @summary List saved SMS configurations; secrets are never returned
  */
 
 export function useGetSmsSettings<TData = Awaited<ReturnType<typeof getSmsSettings>>, TError = ErrorType<void>>(
@@ -2931,7 +3094,7 @@ export function useGetSmsSettings<TData = Awaited<ReturnType<typeof getSmsSettin
 
 
 
-export const getUpdateSmsSettingsUrl = () => {
+export const getCreateSmsConfigurationUrl = () => {
 
 
 
@@ -2940,9 +3103,9 @@ export const getUpdateSmsSettingsUrl = () => {
 }
 
 /**
- * @summary Save SMS settings; a blank secret keeps the saved one; audited
+ * @summary Add an SMS configuration; the first one becomes the default; audited
  */
-export const updateSmsSettings = async (smsSettingsInput: SmsSettingsInput, options?: Parameters<typeof customFetch>[1]): Promise<SmsSettings> => {
+export const createSmsConfiguration = async (smsSettingsInput: SmsSettingsInput, options?: Parameters<typeof customFetch>[1]): Promise<SmsSettings> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -2958,7 +3121,96 @@ export const updateSmsSettings = async (smsSettingsInput: SmsSettingsInput, opti
     }
     return headers;
   };
-return customFetch<SmsSettings>(getUpdateSmsSettingsUrl(),
+return customFetch<SmsSettings>(getCreateSmsConfigurationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(smsSettingsInput)
+  }
+);}
+
+
+
+
+
+export const getCreateSmsConfigurationMutationKey = () => ['createSmsConfiguration'] as const;
+
+export const getCreateSmsConfigurationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSmsConfiguration>>, TError,CreateSmsConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSmsConfiguration>>, TError,CreateSmsConfigurationMutationVariables, TContext> => {
+
+const mutationKey = getCreateSmsConfigurationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSmsConfiguration>>, CreateSmsConfigurationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSmsConfiguration(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSmsConfigurationMutationResult = NonNullable<Awaited<ReturnType<typeof createSmsConfiguration>>>
+    export type CreateSmsConfigurationMutationBody = BodyType<SmsSettingsInput>
+    export type CreateSmsConfigurationMutationError = ErrorType<void>
+    export type CreateSmsConfigurationMutationVariables = {data: BodyType<SmsSettingsInput>}
+
+    /**
+ * @summary Add an SMS configuration; the first one becomes the default; audited
+ */
+export const useCreateSmsConfiguration = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSmsConfiguration>>, TError,CreateSmsConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createSmsConfiguration>>,
+        TError,
+        CreateSmsConfigurationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateSmsConfigurationMutationOptions(options));
+    }
+
+export const getUpdateSmsConfigurationUrl = (id: number,) => {
+
+
+
+
+  return `/api/auth/settings/sms/${id}`
+}
+
+/**
+ * @summary Change an SMS configuration; a blank secret keeps the saved one; audited
+ */
+export const updateSmsConfiguration = async (id: number,
+    smsSettingsInput: SmsSettingsInput, options?: Parameters<typeof customFetch>[1]): Promise<SmsSettings> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SmsSettings>(getUpdateSmsConfigurationUrl(id),
   {
     ...options,
     method: 'PUT',
@@ -2971,13 +3223,13 @@ return customFetch<SmsSettings>(getUpdateSmsSettingsUrl(),
 
 
 
-export const getUpdateSmsSettingsMutationKey = () => ['updateSmsSettings'] as const;
+export const getUpdateSmsConfigurationMutationKey = () => ['updateSmsConfiguration'] as const;
 
-export const getUpdateSmsSettingsMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSmsSettings>>, TError,UpdateSmsSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updateSmsSettings>>, TError,UpdateSmsSettingsMutationVariables, TContext> => {
+export const getUpdateSmsConfigurationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSmsConfiguration>>, TError,UpdateSmsConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSmsConfiguration>>, TError,UpdateSmsConfigurationMutationVariables, TContext> => {
 
-const mutationKey = getUpdateSmsSettingsMutationKey();
+const mutationKey = getUpdateSmsConfigurationMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -2987,10 +3239,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSmsSettings>>, UpdateSmsSettingsMutationVariables> = (props) => {
-          const {data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSmsConfiguration>>, UpdateSmsConfigurationMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  updateSmsSettings(data,requestOptions)
+          return  updateSmsConfiguration(id,data,requestOptions)
         }
 
 
@@ -3000,23 +3252,97 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type UpdateSmsSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateSmsSettings>>>
-    export type UpdateSmsSettingsMutationBody = BodyType<SmsSettingsInput>
-    export type UpdateSmsSettingsMutationError = ErrorType<void>
-    export type UpdateSmsSettingsMutationVariables = {data: BodyType<SmsSettingsInput>}
+    export type UpdateSmsConfigurationMutationResult = NonNullable<Awaited<ReturnType<typeof updateSmsConfiguration>>>
+    export type UpdateSmsConfigurationMutationBody = BodyType<SmsSettingsInput>
+    export type UpdateSmsConfigurationMutationError = ErrorType<void>
+    export type UpdateSmsConfigurationMutationVariables = {id: number;data: BodyType<SmsSettingsInput>}
 
     /**
- * @summary Save SMS settings; a blank secret keeps the saved one; audited
+ * @summary Change an SMS configuration; a blank secret keeps the saved one; audited
  */
-export const useUpdateSmsSettings = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSmsSettings>>, TError,UpdateSmsSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useUpdateSmsConfiguration = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSmsConfiguration>>, TError,UpdateSmsConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
-        Awaited<ReturnType<typeof updateSmsSettings>>,
+        Awaited<ReturnType<typeof updateSmsConfiguration>>,
         TError,
-        UpdateSmsSettingsMutationVariables,
+        UpdateSmsConfigurationMutationVariables,
         TContext
       > => {
-      return useMutation(getUpdateSmsSettingsMutationOptions(options));
+      return useMutation(getUpdateSmsConfigurationMutationOptions(options));
+    }
+
+export const getSetDefaultSmsConfigurationUrl = (id: number,) => {
+
+
+
+
+  return `/api/auth/settings/sms/${id}/default`
+}
+
+/**
+ * @summary Make this the only default SMS configuration; audited
+ */
+export const setDefaultSmsConfiguration = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<SmsSettings> => {
+
+  return customFetch<SmsSettings>(getSetDefaultSmsConfigurationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSetDefaultSmsConfigurationMutationKey = () => ['setDefaultSmsConfiguration'] as const;
+
+export const getSetDefaultSmsConfigurationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDefaultSmsConfiguration>>, TError,SetDefaultSmsConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setDefaultSmsConfiguration>>, TError,SetDefaultSmsConfigurationMutationVariables, TContext> => {
+
+const mutationKey = getSetDefaultSmsConfigurationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setDefaultSmsConfiguration>>, SetDefaultSmsConfigurationMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  setDefaultSmsConfiguration(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetDefaultSmsConfigurationMutationResult = NonNullable<Awaited<ReturnType<typeof setDefaultSmsConfiguration>>>
+
+    export type SetDefaultSmsConfigurationMutationError = ErrorType<void>
+    export type SetDefaultSmsConfigurationMutationVariables = {id: number}
+
+    /**
+ * @summary Make this the only default SMS configuration; audited
+ */
+export const useSetDefaultSmsConfiguration = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setDefaultSmsConfiguration>>, TError,SetDefaultSmsConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setDefaultSmsConfiguration>>,
+        TError,
+        SetDefaultSmsConfigurationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetDefaultSmsConfigurationMutationOptions(options));
     }
 
 export const getViewWaitlistContactsUrl = () => {

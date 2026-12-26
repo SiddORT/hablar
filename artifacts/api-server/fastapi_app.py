@@ -426,10 +426,10 @@ async def validation_error_handler(
     # Do not echo Pydantic's `input` field: it can contain contact information.
     return JSONResponse(
         status_code=422,
-        content={"detail": "Check the email settings: host, port (1–65535), username, password and email addresses."
-                 if _request.url.path == "/api/auth/settings/email"
-                 else "Check the SMS settings: provider name, an https:// API URL, API key and sender ID."
-                 if _request.url.path == "/api/auth/settings/sms"
+        content={"detail": "Check the email settings: name, host, port (1–65535), security, username, password, sender name and email addresses."
+                 if _request.url.path.startswith("/api/auth/settings/email")
+                 else "Check the SMS settings: name, provider name, an https:// API URL, API key and sender ID."
+                 if _request.url.path.startswith("/api/auth/settings/sms")
                  else "Check the template: a subject of up to 200 characters, HTML up to 50,000, plain text up to 10,000, and a valid email address."
                  if _request.url.path.startswith("/api/auth/templates")
                  else "Check your details and try again."

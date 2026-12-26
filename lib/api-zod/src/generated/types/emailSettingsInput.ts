@@ -5,8 +5,14 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { EmailSettingsInputSecurity } from './emailSettingsInputSecurity';
 
 export interface EmailSettingsInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
   /**
      * @minLength 1
      * @maxLength 253
@@ -17,6 +23,7 @@ export interface EmailSettingsInput {
      * @maximum 65535
      */
   port: number;
+  security: EmailSettingsInputSecurity;
   /**
      * @minLength 1
      * @maxLength 254
@@ -24,6 +31,11 @@ export interface EmailSettingsInput {
   username: string;
   /** @maxLength 1024 */
   password?: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  senderName: string;
   /**
      * @minLength 1
      * @maxLength 254

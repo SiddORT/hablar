@@ -150,7 +150,7 @@ class TemplateApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.pool.fetchval("SELECT count(*) FROM message_templates"), 0)
 
     async def test_test_send_uses_saved_settings_reports_failure_and_is_limited(self):
-        await call("PUT", "/api/auth/settings/email", settings_tests.EMAIL)
+        await call("POST", "/api/auth/settings/email", settings_tests.EMAIL)
         path, body = CONFIRMATION + "/test", {**EDIT, "recipient": "tester@example.com"}
         self.assertEqual((await call("POST", path, {**body, "recipient": "a@b.co\nx"}))[0], 422)
         with patch.object(message_templates, "send_email", AsyncMock()) as send:

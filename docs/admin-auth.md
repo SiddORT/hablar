@@ -6,7 +6,7 @@ available. `/admin` is the superadmin workspace.
 
 ## Agents
 
-Apply all migrations, through `0014_agent_consent.sql`, before starting the
+Apply all migrations, through `0016_communication_configurations.sql`, before starting the
 new API. Each personal field is encrypted in its own column (see
 [Encrypted columns](#encrypted-columns)), with keyed lookup hashes for email and
 mobile (both unique), using the authentication derivation; contact-data
@@ -251,40 +251,76 @@ encryption and audit protection. No migration is needed.
 
 `/admin/settings` (from the profile menu) has three sections; the third,
 **Templates**, is described [below](#message-templates). **General** holds the
-system timezone, date format and time format. **Communication** holds **SMS**
-and **Email**.
+system timezone, date format and time format. **Communication** is one screen with
+**Email** and **SMS** tabs.
 
-Apply `0010_communication_settings.sql` through the migration process above
-before starting this API version. Without its `smtp_settings` table the API
-cannot tell what is saved, so it sends no email at all.
+Apply `0010_communication_settings.sql` and
+`0016_communication_configurations.sql` through the migration process above
+before starting this API version. Without them the API cannot tell what is
+saved, so it sends no email at all.
 
-`GET`/`PUT /api/auth/settings/email` and `/api/auth/settings/sms` require an
-active superadmin session; saves also require the same Origin and intent checks
-as other writes. Each save appends `email_settings_updated` or
-`sms_settings_updated`, with no setting values, in the same transaction, so
-nothing is saved if the audit entry cannot be written.
+### Configurations
+
+Each tab lists its saved configurations as cards. **Add configuration** and
+**Edit** open a popup; **Load latest settings** reads them again. A channel can
+hold several configurations with exactly one default. The first one added
+becomes the default, and **Set as default** moves it. Configurations cannot be
+deleted or disabled. Saving never connects to a server or sends a message, so a
+card does not say whether a connection works.
+
+An Email configuration has a name, SMTP host and port, security (STARTTLS or
+SSL/TLS), username, password, sender name, sender email and an optional
+administrator notification address. SMTP is the only connection type. An SMS
+configuration has a name, provider name, API URL, API key, optional API secret
+and sender ID.
+
+The settings saved before this version are the first, default configuration on
+each tab, named "Email (SMTP)" and "SMS", with sender name HABLAR. The rows are
+unchanged, so their encrypted values need no conversion. An email configuration
+with no stored security mode uses TLS on port 465 and STARTTLS otherwise, as
+before. Column defaults alone carry the old row over, so this also holds where
+the production schema is applied by Replit Publish instead of `migrate.py`.
+
+### API
+
+Every operation needs an active superadmin session, and every write also needs
+the same Origin and intent checks as other writes. Replace `{channel}` with
+`email` or `sms`:
+
+| Request | Activity Logs event |
+| --- | --- |
+| `GET /api/auth/settings/{channel}` | none |
+| `POST /api/auth/settings/{channel}` | `{channel}_configuration_created` |
+| `PUT /api/auth/settings/{channel}/{id}` | `{channel}_settings_updated` |
+| `POST /api/auth/settings/{channel}/{id}/default` | `{channel}_default_changed` |
+
+The event holds no setting values and is written in the same transaction, so
+nothing is saved if it cannot be written.
 
 SMTP username, password, from address and administrator address, and the SMS API
 key, API secret and sender ID, are encrypted with the authentication derivation
-(they depend on the same unchanged `SESSION_SECRET`). SMTP host and port, and
-the SMS provider name and API URL, are ordinary columns.
+(they depend on the same unchanged `SESSION_SECRET`). Each value is bound to
+its table, row id and column. Names, sender name, SMTP host, port and security,
+and the SMS provider name and API URL, are ordinary columns.
 
 Passwords, keys and secrets are write-only: responses only say whether one is
 saved, and a blank field keeps it. Changing the SMTP host requires the password
-again. A saved API secret can be replaced but not removed from this screen.
+again. Changing the SMS API URL requires the key again, and the secret if one is
+saved. A saved API secret can be replaced but not removed from this screen.
 
 ### Which email settings are used
 
-- Nothing saved: the `SMTP_*` and `ADMIN_NOTIFICATION_EMAIL` environment
-  secrets, as before. The Email page says so, without showing their values.
-- Saved: only the saved values, for every email, from the next send without a
-  restart. Nothing is taken from the environment, so a blank administrator
-  address means no administrator notices.
-- Saved values that cannot be read: no email is sent and there is no fallback.
+- No Email configuration saved: the `SMTP_*` and `ADMIN_NOTIFICATION_EMAIL`
+  environment secrets, as before. The Email tab says so, without showing their
+  values.
+- Saved: only the default configuration, for every email, from the next send
+  without a restart. Nothing is taken from the environment or another
+  configuration, so a blank administrator address means no administrator notices.
+- A default that cannot be read: no email is sent and there is no fallback.
   Signups and agent registrations are still saved.
 
 SMS settings are stored only. The app does not send SMS; SMS sending, when
-added, is to use these saved settings.
+added, is to use the default SMS configuration.
 
 Disposable-schema checks with test data and no real email:
 `COMMUNICATION_POSTGRES_TESTS=1 uv run --locked python -m unittest discover -s artifacts/api-server/tests -p test_communication_settings.py -v`.

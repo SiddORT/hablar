@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, customType, integer, pgTable, primaryKey, smallint, text, timestamp, varchar } from "drizzle-orm/pg-core";
+import { boolean, check, customType, integer, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
   dataType: () => "bytea",
@@ -17,32 +17,43 @@ export const systemSettingsTable = pgTable("system_settings", {
   check("system_settings_time_check", sql`${table.timeFormat} IN ('12h', '24h')`),
 ]);
 
-// SMTP and SMS settings. bytea columns are encrypted by the API.
+// Named SMTP and SMS configurations, one default each. bytea columns are encrypted by the API.
 export const smtpSettingsTable = pgTable("smtp_settings", {
-  id: smallint("id").primaryKey().default(1),
+  id: smallint("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull().default("Email (SMTP)"),
   host: varchar("host", { length: 253 }).notNull(),
   port: integer("port").notNull(),
+  // NULL: TLS on port 465, otherwise STARTTLS.
+  security: varchar("security", { length: 8 }),
   username: bytea("username").notNull(),
   password: bytea("password").notNull(),
+  senderName: varchar("sender_name", { length: 100 }).notNull().default("HABLAR"),
   fromAddress: bytea("from_address").notNull(),
   adminAddress: bytea("admin_address"),
+  // Defaults to true so the one row saved before configurations existed stays in use.
+  isDefault: boolean("is_default").notNull().default(true),
   keyVersion: smallint("key_version").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
-  check("smtp_settings_single_check", sql`${table.id} = 1`),
+  uniqueIndex("smtp_settings_default_unique").on(table.isDefault).where(sql`${table.isDefault}`),
   check("smtp_settings_port_check", sql`${table.port} BETWEEN 1 AND 65535`),
+  check("smtp_settings_security_check", sql`${table.security} IN ('starttls', 'tls')`),
 ]);
 
 export const smsSettingsTable = pgTable("sms_settings", {
-  id: smallint("id").primaryKey().default(1),
+  id: smallint("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull().default("SMS"),
   providerName: varchar("provider_name", { length: 100 }).notNull(),
   apiUrl: varchar("api_url", { length: 500 }).notNull(),
   apiKey: bytea("api_key").notNull(),
   apiSecret: bytea("api_secret"),
   senderId: bytea("sender_id").notNull(),
+  isDefault: boolean("is_default").notNull().default(true),
   keyVersion: smallint("key_version").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (table) => [check("sms_settings_single_check", sql`${table.id} = 1`)]);
+}, (table) => [
+  uniqueIndex("sms_settings_default_unique").on(table.isDefault).where(sql`${table.isDefault}`),
+]);
 
 // Superadmin changes to email and SMS templates; a null body means the default wording.
 export const messageTemplatesTable = pgTable("message_templates", {

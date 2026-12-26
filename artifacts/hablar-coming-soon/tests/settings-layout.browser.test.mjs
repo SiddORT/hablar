@@ -49,13 +49,19 @@ const baseDisplay = {
   timezone: 'UTC', dateFormat: 'DD MMM YYYY', timeFormat: '12h',
   timezones: ['UTC', 'America/New_York'],
 };
+const emailItem = {
+  id: 1, isDefault: true, name: 'Email (SMTP)', host: 'smtp.example.com', port: 587, security: 'starttls',
+  username: 'mailer', senderName: 'HABLAR', fromAddress: 'hello@example.com', adminAddress: '', passwordSet: true,
+};
 const emailSettings = {
-  source: 'saved', host: 'smtp.example.com', port: 587, username: 'mailer',
-  fromAddress: 'hello@example.com', adminAddress: '', passwordSet: true,
+  source: 'saved',
+  items: [emailItem, { ...emailItem, id: 2, isDefault: false, name: 'Backup server', host: 'backup.example.com' }],
 };
 const smsSettings = {
-  providerName: 'Example SMS', apiUrl: 'https://sms.example.com',
-  senderId: 'HABLAR', apiKeySet: true, apiSecretSet: false,
+  items: [{
+    id: 1, isDefault: true, name: 'SMS', providerName: 'Example SMS', apiUrl: 'https://sms.example.com',
+    senderId: 'HABLAR', apiKeySet: true, apiSecretSet: false,
+  }],
 };
 const templateSummary = {
   event: 'waitlist_confirmation', channel: 'email', name: 'Waitlist confirmation',
@@ -105,7 +111,7 @@ async function openSettings({
       } else {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(emailSettings) });
       }
-    } else if (pathname === '/api/auth/settings/email' && method === 'PUT') {
+    } else if (pathname.startsWith('/api/auth/settings/email') && method !== 'GET') {
       requests.push({ pathname, method, body });
       emailSaveAttempts += 1;
       await route.fulfill({ status: failEmailSave && emailSaveAttempts === 1 ? 500 : 200,
@@ -114,7 +120,7 @@ async function openSettings({
       smsLoadAttempts += 1;
       await route.fulfill({ status: failSmsLoad && smsLoadAttempts === 1 ? 500 : 200,
         contentType: 'application/json', body: JSON.stringify(smsSettings) });
-    } else if (pathname === '/api/auth/settings/sms' && method === 'PUT') {
+    } else if (pathname.startsWith('/api/auth/settings/sms') && method !== 'GET') {
       requests.push({ pathname, method, body });
       smsSaveAttempts += 1;
       await route.fulfill({ status: failSmsSave && smsSaveAttempts === 1 ? 500 : 200,
@@ -191,12 +197,13 @@ test('settings navigation, General save errors, and narrow-screen layout work', 
 
   await page.getByTestId('link-settings-communication').click();
   await page.getByRole('heading', { name: 'Communication', exact: true }).waitFor();
-  await page.getByTestId('link-communication-email').click();
-  await page.getByRole('heading', { name: 'Email', exact: true }).waitFor();
-  await page.getByTestId('text-email-source').waitFor();
-  await page.getByTestId('link-settings-sms').click();
-  await page.getByRole('heading', { name: 'SMS', exact: true }).waitFor();
-  await page.getByTestId('input-sms-provider').waitFor();
+  await page.getByTestId('card-email-1').waitFor();
+  await page.getByTestId('tab-communication-sms').click();
+  await page.getByTestId('card-sms-1').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/admin/settings/communication/sms');
+  await page.getByTestId('link-settings-email').click();
+  await page.getByTestId('card-email-1').waitFor();
+  assert.equal(await page.getByTestId('tab-communication-email').getAttribute('aria-selected'), 'true');
 
   await page.setViewportSize({ width: 390, height: 844 });
   const phoneLayout = await page.evaluate(() => {
@@ -221,23 +228,36 @@ test('Email, SMS, and template settings retain save and error feedback', async (
   t.after(() => page.close());
 
   await page.goto(`${appUrl}/admin/settings/communication/email`, { waitUntil: 'networkidle' });
-  await page.getByTestId('text-email-source').waitFor();
+  await page.getByTestId('button-edit-email-1').click();
+  assert.equal(await page.getByTestId('input-smtp-password').inputValue(), '', 'the password is never prefilled');
   await page.getByTestId('input-smtp-host').fill('mail.example.com');
+  assert.equal(await page.getByTestId('input-smtp-password').getAttribute('required'), '');
   await page.getByTestId('input-smtp-password').fill('example-password-for-test');
-  await page.getByTestId('button-save-email').click();
+  await page.getByTestId('button-save-configuration').click();
   await page.getByText('Settings could not be saved. Please try again.').waitFor();
-  await page.getByTestId('button-save-email').click();
-  await page.getByText('Email settings saved.').waitFor();
-  assert.equal(requests.find((request) => request.pathname.endsWith('/email'))?.body.host, 'mail.example.com');
+  await page.getByTestId('button-save-configuration').click();
+  await page.getByText('Email configuration saved.').waitFor();
+  await page.getByTestId('dialog-configuration').waitFor({ state: 'detached' });
+  const emailSave = requests.find((request) => request.pathname.endsWith('/email/1'));
+  assert.equal(emailSave?.method, 'PUT');
+  assert.equal(emailSave?.body.host, 'mail.example.com');
+  assert.equal(emailSave?.body.security, 'starttls');
+
+  await page.getByTestId('button-default-email-2').click();
+  await page.getByText('Default email configuration changed.').waitFor();
+  assert.ok(requests.some((request) => request.method === 'POST' && request.pathname.endsWith('/email/2/default')));
 
   await page.goto(`${appUrl}/admin/settings/communication/sms`, { waitUntil: 'networkidle' });
-  await page.getByTestId('input-sms-provider').waitFor();
-  await page.getByTestId('input-sms-provider').fill('Updated SMS');
-  await page.getByTestId('button-save-sms').click();
+  await page.getByTestId('button-add-configuration').click();
+  for (const [id, value] of [['name', 'Second SMS'], ['provider', 'Updated SMS'], ['url', 'https://sms.example.com/v2'],
+    ['sender', 'HABLAR'], ['key', 'example-key-for-test']]) await page.getByTestId(`input-sms-${id}`).fill(value);
+  await page.getByTestId('button-save-configuration').click();
   await page.getByText('Settings could not be saved. Please try again.').waitFor();
-  await page.getByTestId('button-save-sms').click();
-  await page.getByText('SMS settings saved.').waitFor();
-  assert.equal(requests.find((request) => request.pathname.endsWith('/sms'))?.body.providerName, 'Updated SMS');
+  await page.getByTestId('button-save-configuration').click();
+  await page.getByText('SMS configuration saved.').waitFor();
+  const smsSave = requests.find((request) => request.pathname.endsWith('/sms'));
+  assert.equal(smsSave?.method, 'POST');
+  assert.equal(smsSave?.body.providerName, 'Updated SMS');
 
   await page.goto(`${appUrl}/admin/settings/templates`, { waitUntil: 'networkidle' });
   await page.getByTestId('button-template-waitlist_confirmation-email').click();
@@ -261,12 +281,70 @@ test('Email, SMS, and template load failures remain retryable', async (t) => {
   await page.getByTestId('text-email-source').waitFor();
 
   await page.goto(`${appUrl}/admin/settings/communication/sms`, { waitUntil: 'networkidle' });
-  await page.getByRole('alert').getByText('We could not load settings.').waitFor();
-  await page.getByRole('button', { name: 'Try again' }).click();
-  await page.getByTestId('input-sms-provider').waitFor();
+  await page.getByTestId('button-load-latest').click();
+  await page.getByTestId('card-sms-1').waitFor();
 
   await page.goto(`${appUrl}/admin/settings/templates`, { waitUntil: 'networkidle' });
   await page.getByRole('alert').getByText('We could not load templates.').waitFor();
   await page.getByRole('button', { name: 'Try again' }).click();
   await page.getByTestId('button-template-waitlist_confirmation-email').waitFor();
+});
+
+test('the configuration popup works by keyboard and stays within a phone screen', async (t) => {
+  const { page, requests } = await openSettings();
+  t.after(() => page.close());
+  const shots = process.env.SCREENSHOT_DIR;
+  const shot = async (name) => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`) }); };
+  const columns = () => page.evaluate(() => getComputedStyle(document.querySelector('.cm-dialog .cm-fields')).gridTemplateColumns.split(' ').length);
+
+  await page.goto(`${appUrl}/admin/settings/communication`, { waitUntil: 'networkidle' });
+  await page.getByTestId('card-email-1').waitFor();
+  await shot('list-desktop');
+  await page.getByTestId('tab-communication-email').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.getByTestId('card-sms-1').waitFor();
+  await page.keyboard.press('ArrowLeft');
+  await page.getByTestId('card-email-1').waitFor();
+
+  await page.getByTestId('button-edit-email-1').focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog', { name: 'View / edit configuration' }).waitFor();
+  assert.equal(await columns(), 2);
+  await shot('popup-desktop');
+  await page.getByTestId('select-smtp-security').focus();
+  await page.keyboard.press('Enter');
+  // The list moves focus to the selected option just after opening.
+  await page.waitForFunction(() => document.activeElement?.textContent === 'STARTTLS');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(() => document.activeElement?.textContent === 'SSL/TLS');
+  await page.keyboard.press('Enter');
+  await page.getByRole('listbox').waitFor({ state: 'detached' });
+  assert.equal(await page.getByTestId('select-smtp-security').getAttribute('data-value'), 'tls');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('dialog-configuration').waitFor({ state: 'detached' });
+  // Focus returns a moment after the popup is removed.
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'button-edit-email-1');
+  assert.equal(requests.length, 0, 'closing the popup saves nothing');
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  assert.ok(await fits(), 'the card list has no horizontal overflow');
+  await page.locator('.aw-side').waitFor({ state: 'hidden' });
+  await shot('list-phone');
+  await page.getByTestId('card-email-1').scrollIntoViewIfNeeded();
+  await shot('cards-phone');
+  for (const tab of ['email', 'sms']) {
+    await page.getByTestId(`tab-communication-${tab}`).click();
+    await page.getByTestId('button-add-configuration').click();
+    await page.getByTestId('dialog-configuration').waitFor();
+    assert.equal(await columns(), 1);
+    const box = await page.getByTestId('dialog-configuration').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, overflow: el.scrollWidth - el.clientWidth };
+    });
+    assert.ok(box.left >= 0 && box.right <= 360 && box.overflow <= 0, `popup fits: ${JSON.stringify(box)}`);
+    await shot(`popup-phone-${tab}`);
+    await page.getByTestId('button-cancel-configuration').click();
+    await page.getByTestId('dialog-configuration').waitFor({ state: 'detached' });
+  }
 });

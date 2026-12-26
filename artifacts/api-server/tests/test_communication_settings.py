@@ -4,7 +4,7 @@ import os
 import unittest
 import uuid
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import asyncpg
 
@@ -12,8 +12,9 @@ os.environ.setdefault("SESSION_SECRET", "test-only-session-secret-32-bytes-long"
 
 import admin_auth
 import communication_settings
+import email_delivery
 import fastapi_app
-from auth_crypto import decrypt, lookup
+from auth_crypto import decrypt, encrypt_value, lookup
 from auth_store import insert_record, now, stamp
 from migrate import CONVERSIONS
 
@@ -25,11 +26,14 @@ ENVIRONMENT = {
     "SMTP_PASSWORD": "env-password", "SMTP_FROM_EMAIL": "env@example.com",
     "ADMIN_NOTIFICATION_EMAIL": "env-admin@example.com",
 }
-EMAIL = {"host": "smtp.saved.example.com", "port": 465, "username": "saved-user",
+EMAIL = {"name": "Primary", "host": "smtp.saved.example.com", "port": 465, "security": "tls",
+         "username": "saved-user", "senderName": "HABLAR Team",
          "password": " saved password ", "fromAddress": "hello@saved.example.com",
          "adminAddress": "admin@saved.example.com"}
-SMS = {"providerName": "Example SMS", "apiUrl": "https://sms.example.com/v1/send",
+SMS = {"name": "Primary SMS", "providerName": "Example SMS", "apiUrl": "https://sms.example.com/v1/send",
        "apiKey": "saved-api-key", "apiSecret": "saved-api-secret", "senderId": "HABLAR"}
+EMAILS, TEXTS = "/api/auth/settings/email", "/api/auth/settings/sms"
+CONFIGURATIONS = "0016_communication_configurations.sql"
 
 
 async def call(method, path, body=None, *, token=TOKEN, intent=True, origin=ORIGIN):
@@ -118,34 +122,46 @@ class CommunicationSettingsTests(unittest.IsolatedAsyncioTestCase):
     async def configuration(self):
         return await communication_settings.load_email_configuration(self.pool)
 
+    async def names(self, table):
+        rows = await self.pool.fetch(f"SELECT name,is_default FROM {table} ORDER BY id")
+        return [(row["name"], row["is_default"]) for row in rows]
+
+    async def event_names(self):
+        return sorted(e["event"] for e in await self.events())
+
     async def test_access_control(self):
-        for path, body in (("/api/auth/settings/email", EMAIL), ("/api/auth/settings/sms", SMS)):
-            self.assertEqual((await call("GET", path, token=None))[0], 401)
-            self.assertEqual((await call("GET", path, token="wrong"))[0], 401)
-            self.assertEqual((await call("PUT", path, body, token=None))[0], 401)
-            self.assertEqual((await call("PUT", path, body, intent=False))[0], 403)
-            self.assertEqual((await call("PUT", path, body, origin="https://elsewhere.example"))[0], 403)
+        for base, body in ((EMAILS, EMAIL), (TEXTS, SMS)):
+            writes = (("POST", base, body), ("PUT", f"{base}/1", body), ("POST", f"{base}/1/default", None))
+            self.assertEqual((await call("GET", base, token=None))[0], 401)
+            self.assertEqual((await call("GET", base, token="wrong"))[0], 401)
+            for method, path, payload in writes:
+                self.assertEqual((await call(method, path, payload, token=None))[0], 401)
+                self.assertEqual((await call(method, path, payload, token="wrong"))[0], 401)
+                self.assertEqual((await call(method, path, payload, intent=False))[0], 403)
+                self.assertEqual((await call(method, path, payload,
+                                             origin="https://elsewhere.example"))[0], 403)
         self.assertEqual(await self.events(), [])
         for table in ("smtp_settings", "sms_settings"):
             self.assertEqual(await self.pool.fetchval(f"SELECT count(*) FROM {table}"), 0)
 
     async def test_email_secrets_are_write_only_encrypted_and_retained(self):
-        path = "/api/auth/settings/email"
-        status, before = await call("GET", path)
-        self.assertEqual((status, before["source"], before["passwordSet"]), (200, "environment", False))
-        self.assertNotIn("env", json.dumps(before).replace("environment", ""))
-        self.assertEqual((await call("PUT", path, {**EMAIL, "password": ""}))[0], 422)
+        status, before = await call("GET", EMAILS)
+        self.assertEqual((status, before), (200, {"source": "environment", "items": []}))
+        self.assertEqual((await call("POST", EMAILS, {**EMAIL, "password": ""}))[0], 422)
 
-        status, saved = await call("PUT", path, EMAIL)
-        self.assertEqual((status, saved["source"], saved["passwordSet"]), (200, "saved", True))
-        self.assertNotIn("password", saved)
-        self.assertNotIn(EMAIL["password"], json.dumps(saved) + json.dumps((await call("GET", path))[1]))
+        status, saved = await call("POST", EMAILS, EMAIL)
+        item = saved["items"][0]
+        self.assertEqual((status, saved["source"], item["passwordSet"], item["isDefault"]),
+                         (200, "saved", True, True))
+        self.assertNotIn("password", item)
+        self.assertNotIn(EMAIL["password"], json.dumps(saved) + json.dumps((await call("GET", EMAILS))[1]))
 
         row = await self.pool.fetchrow("SELECT * FROM smtp_settings")
         stored = b" ".join(bytes(v) for v in row.values() if isinstance(v, bytes))
         for value in (b"saved-user", b"saved password", b"hello@", b"admin@"):
             self.assertNotIn(value, stored)
 
+        path = f"{EMAILS}/{item['id']}"
         status, _ = await call("PUT", path, {**EMAIL, "password": "", "port": 587,
                                              "host": EMAIL["host"].upper()})
         self.assertEqual(status, 200)
@@ -157,60 +173,200 @@ class CommunicationSettingsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await call("PUT", path, {**EMAIL, "host": "other.example.com",
                                                    "password": "next"}))[0], 200)
         self.assertEqual((await self.configuration())[0].password, "next")
+        self.assertEqual((await call("PUT", f"{EMAILS}/99", EMAIL))[0], 404)
 
         events = await self.events()
-        self.assertEqual([e["event"] for e in events], ["email_settings_updated"] * 3)
+        self.assertEqual(await self.event_names(),
+                         ["email_configuration_created"] + ["email_settings_updated"] * 2)
         for secret in (EMAIL["password"], "saved-user", "saved.example.com"):
             self.assertNotIn(secret, json.dumps(events))
 
     async def test_sms_secrets_are_write_only_encrypted_and_retained(self):
-        path = "/api/auth/settings/sms"
-        self.assertEqual((await call("GET", path))[1]["apiKeySet"], False)
-        self.assertEqual((await call("PUT", path, {**SMS, "apiKey": ""}))[0], 422)
-        status, saved = await call("PUT", path, {**SMS, "apiSecret": ""})
-        self.assertEqual((status, saved["apiKeySet"], saved["apiSecretSet"]), (200, True, False))
-        self.assertEqual((await call("PUT", path, SMS))[1]["apiSecretSet"], True)
+        self.assertEqual((await call("GET", TEXTS))[1], {"items": []})
+        self.assertEqual((await call("POST", TEXTS, {**SMS, "apiKey": ""}))[0], 422)
+        status, saved = await call("POST", TEXTS, {**SMS, "apiSecret": ""})
+        item = saved["items"][0]
+        self.assertEqual((status, item["apiKeySet"], item["apiSecretSet"]), (200, True, False))
+        path = f"{TEXTS}/{item['id']}"
+        self.assertEqual((await call("PUT", path, SMS))[1]["items"][0]["apiSecretSet"], True)
         first = await self.pool.fetchrow("SELECT * FROM sms_settings")
         status, kept = await call("PUT", path, {**SMS, "apiKey": "", "apiSecret": "", "providerName": "Other"})
-        self.assertEqual((status, kept["providerName"], kept["apiSecretSet"]), (200, "Other", True))
+        self.assertEqual((status, kept["items"][0]["providerName"], kept["items"][0]["apiSecretSet"]),
+                         (200, "Other", True))
         row = await self.pool.fetchrow("SELECT * FROM sms_settings")
         self.assertEqual((row["api_key"], row["api_secret"]), (first["api_key"], first["api_secret"]))
+
+        # A new API address never receives a saved secret.
+        moved = {**SMS, "apiUrl": "https://other.example.com/send"}
+        for blank in ({"apiKey": ""}, {"apiSecret": ""}):
+            self.assertEqual((await call("PUT", path, {**moved, **blank}))[0], 422, blank)
+        self.assertEqual((await self.pool.fetchval("SELECT api_url FROM sms_settings")), SMS["apiUrl"])
+        self.assertEqual((await call("PUT", path, moved))[0], 200)
+
+        row = await self.pool.fetchrow("SELECT * FROM sms_settings")
         stored = b" ".join(bytes(v) for v in row.values() if isinstance(v, bytes))
         for value in (b"saved-api", b"HABLAR"):
             self.assertNotIn(value, stored)
-        for response in (kept, (await call("GET", path))[1]):
+        for response in (kept, (await call("GET", TEXTS))[1]):
             self.assertNotIn("saved-api", json.dumps(response))
         events = await self.events()
-        self.assertEqual([e["event"] for e in events], ["sms_settings_updated"] * 3)
+        self.assertEqual(await self.event_names(),
+                         ["sms_configuration_created"] + ["sms_settings_updated"] * 3)
         self.assertNotIn("saved-api", json.dumps(events))
+
+    async def test_each_channel_has_exactly_one_default(self):
+        for base, table, body, channel in ((EMAILS, "smtp_settings", EMAIL, "email"),
+                                           (TEXTS, "sms_settings", SMS, "sms")):
+            await call("POST", base, {**body, "name": "First"})
+            status, saved = await call("POST", base, {**body, "name": "Second"})
+            self.assertEqual([(c["name"], c["isDefault"]) for c in saved["items"]],
+                             [("First", True), ("Second", False)])
+            second = saved["items"][1]["id"]
+            self.assertEqual((await call("POST", f"{base}/99/default"))[0], 404)
+            self.assertEqual(await self.names(table), [("First", True), ("Second", False)])
+            for _ in range(2):  # repeating it changes and records nothing
+                self.assertEqual((await call("POST", f"{base}/{second}/default"))[0], 200)
+            self.assertEqual(await self.names(table), [("First", False), ("Second", True)])
+            self.assertEqual((await self.event_names()).count(f"{channel}_default_changed"), 1)
+            with self.assertRaises(asyncpg.UniqueViolationError):
+                await self.pool.execute(f"UPDATE {table} SET is_default=true")
+
+    async def test_delivery_uses_only_the_default_configuration(self):
+        await call("POST", EMAILS, EMAIL)
+        other = {**EMAIL, "name": "Backup", "host": "backup.example.com", "port": 2525,
+                 "security": "starttls", "senderName": "HABLAR Support", "password": "backup-password",
+                 "fromAddress": "support@backup.example.com", "adminAddress": ""}
+        second = (await call("POST", EMAILS, other))[1]["items"][1]["id"]
+        self.assertEqual((await self.configuration())[0].host, EMAIL["host"])
+
+        # The change applies to the next send, without a restart.
+        await call("POST", f"{EMAILS}/{second}/default")
+        settings, _ = await self.configuration()
+        self.assertEqual((settings.host, settings.password, settings.sender_name, settings.security,
+                          settings.admin_recipient),
+                         ("backup.example.com", "backup-password", "HABLAR Support", "starttls", None))
+
+        # An unreadable default never falls back to another configuration or the environment.
+        await self.pool.execute("UPDATE smtp_settings SET password=$1 WHERE id=$2", b"x" * 40, second)
+        with self.assertLogs("hablar.settings", level="ERROR"):
+            self.assertEqual(await self.configuration(), (None, ["saved email settings"]))
+        await self.pool.execute("UPDATE smtp_settings SET is_default=false")
+        with self.assertLogs("hablar.settings", level="ERROR"):
+            self.assertEqual(await self.configuration(), (None, ["saved email settings"]))
+
+    def test_sending_follows_the_security_mode_and_sender_name(self):
+        for security, port, used, unused in (("tls", 2465, "SMTP_SSL", "SMTP"),
+                                             ("starttls", 465, "SMTP", "SMTP_SSL"),
+                                             (None, 465, "SMTP_SSL", "SMTP"),
+                                             (None, 587, "SMTP", "SMTP_SSL")):
+            settings = email_delivery.EmailSettings(
+                "smtp.example.com", port, "user", "password", "from@example.com", None,
+                sender_name="HABLAR Support", security=security)
+            message = email_delivery.launch_update_message("person@example.com")
+            fake = {"SMTP": MagicMock(), "SMTP_SSL": MagicMock()}
+            for server in fake.values():
+                server.return_value.__enter__.return_value.send_message.return_value = {}
+            with patch.multiple(email_delivery.smtplib, **fake):
+                email_delivery._send_smtp(settings, message)
+            fake[used].assert_called_once()
+            fake[unused].assert_not_called()
+            self.assertEqual(fake[used].return_value.__enter__.return_value.starttls.called,
+                             used == "SMTP")
+            self.assertEqual(message["From"], "HABLAR Support <from@example.com>")
+
+    async def test_saving_never_connects_or_sends(self):
+        with patch.object(email_delivery.smtplib, "SMTP") as plain, \
+                patch.object(email_delivery.smtplib, "SMTP_SSL") as secure:
+            saved = (await call("POST", EMAILS, EMAIL))[1]["items"][0]["id"]
+            await call("PUT", f"{EMAILS}/{saved}", EMAIL)
+            await call("POST", f"{EMAILS}/{saved}/default")
+        plain.assert_not_called()
+        secure.assert_not_called()
 
     async def test_validation_never_echoes_input(self):
         cases = [("email", EMAIL, change) for change in (
             {"host": "https://smtp.example.com"}, {"host": "two words"}, {"port": 0}, {"port": 65536},
             {"username": " "}, {"username": "a\nb"}, {"fromAddress": "nope"},
-            {"adminAddress": "Name <a@example.com>"}, {"extra": "x"})]
+            {"adminAddress": "Name <a@example.com>"}, {"extra": "x"}, {"name": " "}, {"security": "none"},
+            {"senderName": " "}, {"senderName": "a\r\nBcc: x@example.com"})]
         cases += [("sms", SMS, change) for change in (
             {"providerName": " "}, {"apiUrl": "http://sms.example.com"}, {"apiUrl": "not a url"},
             {"apiUrl": "https://user:pw@sms.example.com"}, {"apiUrl": "https://sms.example.com:99999"},
-            {"senderId": ""}, {"apiKey": "x" * 1025})]
+            {"senderId": ""}, {"apiKey": "x" * 1025}, {"name": ""})]
         for kind, base, change in cases:
-            status, body = await call("PUT", f"/api/auth/settings/{kind}", {**base, **change})
+            status, body = await call("POST", f"/api/auth/settings/{kind}", {**base, **change})
             self.assertEqual(status, 422, change)
             self.assertEqual(list(body), ["detail"])
-            self.assertNotIn("saved", json.dumps(body))
+            self.assertNotIn("saved-", json.dumps(body))
         self.assertEqual(await self.events(), [])
 
     async def test_audit_failure_saves_nothing(self):
         with patch.object(communication_settings, "audit", AsyncMock(side_effect=OSError)):
-            self.assertEqual((await call("PUT", "/api/auth/settings/email", EMAIL))[0], 500)
-            self.assertEqual((await call("PUT", "/api/auth/settings/sms", SMS))[0], 500)
+            self.assertEqual((await call("POST", EMAILS, EMAIL))[0], 500)
+            self.assertEqual((await call("POST", TEXTS, SMS))[0], 500)
         for table in ("smtp_settings", "sms_settings"):
             self.assertEqual(await self.pool.fetchval(f"SELECT count(*) FROM {table}"), 0)
+        await call("POST", EMAILS, EMAIL)
+        second = (await call("POST", EMAILS, {**EMAIL, "name": "Second"}))[1]["items"][1]["id"]
+        with patch.object(communication_settings, "audit", AsyncMock(side_effect=OSError)):
+            self.assertEqual((await call("POST", f"{EMAILS}/{second}/default"))[0], 500)
+        self.assertEqual(await self.names("smtp_settings"), [("Primary", True), ("Second", False)])
+
+    async def test_settings_saved_before_configurations_become_the_default(self):
+        schema = self.schema + "_upgrade"
+        await self.admin.execute(f'CREATE SCHEMA "{schema}"')
+        args = fastapi_app._database_connection_args(os.environ["DATABASE_URL"])
+        args["server_settings"]["search_path"] = schema
+        pool = await asyncpg.create_pool(**args, min_size=1, max_size=2)
+
+        async def drop():
+            await pool.close()
+            await self.admin.execute(f'DROP SCHEMA "{schema}" CASCADE')
+
+        paths = sorted(MIGRATIONS.glob("*.sql"))
+        sealed = lambda table, column, value: encrypt_value(table, 1, column, value)
+        try:
+            async with pool.acquire() as conn:
+                for path in paths:
+                    if path.name == CONFIGURATIONS:
+                        break
+                    await conn.execute(path.read_text())
+                    if path.name in CONVERSIONS:
+                        await CONVERSIONS[path.name](conn)
+                # The single rows exactly as the earlier version stored them.
+                await conn.execute(
+                    "INSERT INTO smtp_settings (id,host,port,username,password,from_address,"
+                    "admin_address,key_version) VALUES (1,'old.example.com',465,$1,$2,$3,$4,1)",
+                    *(sealed("smtp_settings", column, value) for column, value in (
+                        ("username", "old-user"), ("password", "old-password"),
+                        ("from_address", "old@example.com"), ("admin_address", "boss@example.com"))))
+                await conn.execute(
+                    "INSERT INTO sms_settings (id,provider_name,api_url,api_key,api_secret,sender_id,"
+                    "key_version) VALUES (1,'Old SMS','https://sms.example.com',$1,$2,$3,1)",
+                    *(sealed("sms_settings", column, value) for column, value in (
+                        ("api_key", "old-key"), ("api_secret", "old-secret"), ("sender_id", "OLD"))))
+                await conn.execute((MIGRATIONS / CONFIGURATIONS).read_text())
+                settings, missing = await communication_settings.load_email_configuration(pool)
+                self.assertEqual(
+                    (settings.host, settings.username, settings.password, settings.sender,
+                     settings.admin_recipient, settings.sender_name, settings.security, missing),
+                    ("old.example.com", "old-user", "old-password", "old@example.com",
+                     "boss@example.com", "HABLAR", "tls", []))
+                email = (await communication_settings._list(conn, "email"))["items"]
+                sms = (await communication_settings._list(conn, "sms"))["items"]
+                self.assertEqual([(c["name"], c["isDefault"]) for c in email], [("Email (SMTP)", True)])
+                self.assertEqual([(c["name"], c["isDefault"], c["senderId"]) for c in sms], [("SMS", True, "OLD")])
+                row = await conn.fetchrow("SELECT * FROM sms_settings")
+                self.assertEqual(
+                    [communication_settings._open("sms_settings", row, c) for c in ("api_key", "api_secret")],
+                    ["old-key", "old-secret"])
+        finally:
+            await drop()
 
     async def test_source_is_saved_or_environment_and_never_mixed(self):
         settings, _ = await self.configuration()
         self.assertEqual((settings.host, settings.admin_recipient), ("env.example.com", "env-admin@example.com"))
-        await call("PUT", "/api/auth/settings/email", {**EMAIL, "adminAddress": ""})
+        await call("POST", EMAILS, {**EMAIL, "adminAddress": ""})
         settings, missing = await self.configuration()
         self.assertEqual((settings.host, settings.sender, settings.admin_recipient, missing),
                          (EMAIL["host"], EMAIL["fromAddress"], None, []))
@@ -224,7 +380,7 @@ class CommunicationSettingsTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone((await self.configuration())[0])
 
     async def test_every_email_path_uses_saved_settings_and_failures_keep_records(self):
-        await call("PUT", "/api/auth/settings/email", EMAIL)
+        await call("POST", EMAILS, EMAIL)
         signup = {"email": "person@example.com", "consent": True, "termsAccepted": True}
         with patch.object(fastapi_app, "send_email", AsyncMock(side_effect=OSError)) as send:
             self.assertEqual((await call("POST", "/api/waitlist", signup))[0], 201)

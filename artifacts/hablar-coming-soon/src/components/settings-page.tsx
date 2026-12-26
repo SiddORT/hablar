@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { getSystemSettings, updateSystemSettings, type SystemSettings } from '@workspace/api-client-react';
 import { ThemedSelect } from '@/components/themed-select';
-import { EmailSettingsForm, SmsSettingsForm } from '@/components/communication-settings';
+import { CommunicationSettings } from '@/components/communication-settings';
 import { TemplatesPage } from '@/components/templates-page';
 import { notify } from '@/hooks/use-toast';
 import { formatDateTime, type DisplaySettings } from '@/lib/display-settings';
@@ -141,13 +141,9 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
   const showEmail = !normalizedSearch || matches('Communication') || matches('Email');
   const showSms = !normalizedSearch || matches('Communication') || matches('SMS');
   const hasResults = showGeneral || showCommunication || showTemplates;
-  const content = useMemo(() => {
-    if (templates) return { title: 'Message templates', description: '' };
-    if (sms) return { title: 'SMS', description: 'Configure the SMS provider settings stored for future use.' };
-    if (email) return { title: 'Email', description: 'Configure how the system sends email.' };
-    if (communication) return { title: 'Communication', description: 'Manage the email and SMS connection settings.' };
-    return { title: 'General', description: 'Set how dates and times appear across the system.' };
-  }, [communication, email, sms, templates]);
+  const content = templates
+    ? { title: 'Message templates', description: '' }
+    : { title: 'General', description: 'Set how dates and times appear across the system.' };
 
   return (
     <section className="aw-logs" aria-labelledby="aw-settings-heading">
@@ -179,28 +175,18 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
           {!hasResults && <p className="aw-settings-search-empty" role="status" data-testid="text-settings-search-empty">No settings match “{search.trim()}”.</p>}
         </nav>
         <section className="aw-settings-content" aria-labelledby="aw-settings-content-heading">
-          <header className="aw-settings-content-head">
-            <h2 id="aw-settings-content-heading">{content.title}</h2>
-            {content.description && <p className="aw-muted">{content.description}</p>}
-          </header>
-          <div className="aw-settings-content-body">
-            {templates ? <TemplatesPage onAuthLost={onAuthLost} />
-              : sms ? <SmsSettingsForm onAuthLost={onAuthLost} />
-              : email ? <EmailSettingsForm onAuthLost={onAuthLost} />
-              : communication ? (
-                <div className="aw-settings-communication-overview">
-                  <p>Choose a communication setting to manage its connection details.</p>
-                  <div>
-                    <Link href={EMAIL_PATH} className="aw-settings-quick-link" data-testid="link-communication-email">
-                      <strong>Email</strong><span className="aw-muted">SMTP connection and sender details</span>
-                    </Link>
-                    <Link href={SMS_PATH} className="aw-settings-quick-link" data-testid="link-communication-sms">
-                      <strong>SMS</strong><span className="aw-muted">SMS provider details stored for later</span>
-                    </Link>
-                  </div>
-                </div>
-              ) : <GeneralSettings onAuthLost={onAuthLost} onSaved={onSaved} />}
-          </div>
+          {communication ? <CommunicationSettings channel={sms ? 'sms' : 'email'} onAuthLost={onAuthLost} /> : (
+            <>
+              <header className="aw-settings-content-head">
+                <h2 id="aw-settings-content-heading">{content.title}</h2>
+                {content.description && <p className="aw-muted">{content.description}</p>}
+              </header>
+              <div className="aw-settings-content-body">
+                {templates ? <TemplatesPage onAuthLost={onAuthLost} />
+                  : <GeneralSettings onAuthLost={onAuthLost} onSaved={onSaved} />}
+              </div>
+            </>
+          )}
         </section>
       </div>
     </section>

@@ -5,15 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { EmailConfiguration } from './emailConfiguration';
 import type { EmailSettingsSource } from './emailSettingsSource';
 
 export interface EmailSettings {
   source: EmailSettingsSource;
-  host: string;
-  /** @nullable */
-  port: number | null;
-  username: string;
-  fromAddress: string;
-  adminAddress: string;
-  passwordSet: boolean;
+  items: EmailConfiguration[];
 }

@@ -614,18 +614,18 @@ paths:
     get:
       operationId: getEmailSettings
       tags: [auth]
-      summary: Read saved SMTP settings; secrets are never returned
+      summary: List saved SMTP configurations; secrets are never returned
       responses:
         "200":
-          description: Settings without any secret value
+          description: Configurations without any secret value
           content:
             application/json:
               schema: {$ref: "#/components/schemas/EmailSettings"}
         "401": {description: No active superadmin session}
-    put:
-      operationId: updateEmailSettings
+    post:
+      operationId: createEmailConfiguration
       tags: [auth]
-      summary: Save SMTP settings; a blank secret keeps the saved one; audited
+      summary: Add an SMTP configuration; the first one becomes the default; audited
       parameters:
         - $ref: "#/components/parameters/AuthIntent"
       requestBody:
@@ -635,29 +635,69 @@ paths:
             schema: {$ref: "#/components/schemas/EmailSettingsInput"}
       responses:
         "200":
-          description: Settings saved
+          description: All configurations after saving
           content:
             application/json:
               schema: {$ref: "#/components/schemas/EmailSettings"}
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
         "422": {description: Invalid setting or a required secret is missing}
+  /auth/settings/email/{id}:
+    put:
+      operationId: updateEmailConfiguration
+      tags: [auth]
+      summary: Change an SMTP configuration; a blank secret keeps the saved one; audited
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+        - {name: id, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 32767}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/EmailSettingsInput"}
+      responses:
+        "200":
+          description: All configurations after saving
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/EmailSettings"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: No such configuration}
+        "422": {description: Invalid setting or a required secret is missing}
+  /auth/settings/email/{id}/default:
+    post:
+      operationId: setDefaultEmailConfiguration
+      tags: [auth]
+      summary: Make this the only default SMTP configuration; audited
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+        - {name: id, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 32767}}
+      responses:
+        "200":
+          description: All configurations after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/EmailSettings"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: No such configuration}
   /auth/settings/sms:
     get:
       operationId: getSmsSettings
       tags: [auth]
-      summary: Read saved SMS settings; secrets are never returned
+      summary: List saved SMS configurations; secrets are never returned
       responses:
         "200":
-          description: Settings without any secret value
+          description: Configurations without any secret value
           content:
             application/json:
               schema: {$ref: "#/components/schemas/SmsSettings"}
         "401": {description: No active superadmin session}
-    put:
-      operationId: updateSmsSettings
+    post:
+      operationId: createSmsConfiguration
       tags: [auth]
-      summary: Save SMS settings; a blank secret keeps the saved one; audited
+      summary: Add an SMS configuration; the first one becomes the default; audited
       parameters:
         - $ref: "#/components/parameters/AuthIntent"
       requestBody:
@@ -667,13 +707,53 @@ paths:
             schema: {$ref: "#/components/schemas/SmsSettingsInput"}
       responses:
         "200":
-          description: Settings saved
+          description: All configurations after saving
           content:
             application/json:
               schema: {$ref: "#/components/schemas/SmsSettings"}
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
         "422": {description: Invalid setting or a required secret is missing}
+  /auth/settings/sms/{id}:
+    put:
+      operationId: updateSmsConfiguration
+      tags: [auth]
+      summary: Change an SMS configuration; a blank secret keeps the saved one; audited
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+        - {name: id, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 32767}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SmsSettingsInput"}
+      responses:
+        "200":
+          description: All configurations after saving
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SmsSettings"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: No such configuration}
+        "422": {description: Invalid setting or a required secret is missing}
+  /auth/settings/sms/{id}/default:
+    post:
+      operationId: setDefaultSmsConfiguration
+      tags: [auth]
+      summary: Make this the only default SMS configuration; audited
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+        - {name: id, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 32767}}
+      responses:
+        "200":
+          description: All configurations after the change
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SmsSettings"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: No such configuration}
   /auth/waitlist/view:
     post:
       operationId: viewWaitlistContacts
@@ -1411,44 +1491,70 @@ components:
     EmailSettingsInput:
       type: object
       additionalProperties: false
-      required: [host, port, username, fromAddress]
+      required: [name, host, port, security, username, senderName, fromAddress]
       properties:
+        name: {type: string, minLength: 1, maxLength: 100}
         host: {type: string, minLength: 1, maxLength: 253}
         port: {type: integer, minimum: 1, maximum: 65535}
+        security: {type: string, enum: [starttls, tls]}
         username: {type: string, minLength: 1, maxLength: 254}
         password: {type: string, maxLength: 1024, writeOnly: true}
+        senderName: {type: string, minLength: 1, maxLength: 100}
         fromAddress: {type: string, minLength: 1, maxLength: 254}
         adminAddress: {type: string, maxLength: 254}
-    EmailSettings:
+    EmailConfiguration:
       type: object
-      required: [source, host, port, username, fromAddress, adminAddress, passwordSet]
+      required: [id, isDefault, name, host, port, security, username, senderName, fromAddress, adminAddress, passwordSet]
       properties:
-        source: {type: string, enum: [saved, environment, none]}
+        id: {type: integer}
+        isDefault: {type: boolean}
+        name: {type: string}
         host: {type: string}
-        port: {type: [integer, "null"]}
+        port: {type: integer}
+        security: {type: string, enum: [starttls, tls]}
         username: {type: string}
+        senderName: {type: string}
         fromAddress: {type: string}
         adminAddress: {type: string}
         passwordSet: {type: boolean}
+    EmailSettings:
+      type: object
+      required: [source, items]
+      properties:
+        source: {type: string, enum: [saved, environment, none]}
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/EmailConfiguration"}
     SmsSettingsInput:
       type: object
       additionalProperties: false
-      required: [providerName, apiUrl, senderId]
+      required: [name, providerName, apiUrl, senderId]
       properties:
+        name: {type: string, minLength: 1, maxLength: 100}
         providerName: {type: string, minLength: 1, maxLength: 100}
         apiUrl: {type: string, minLength: 1, maxLength: 500}
         apiKey: {type: string, maxLength: 1024, writeOnly: true}
         apiSecret: {type: string, maxLength: 1024, writeOnly: true}
         senderId: {type: string, minLength: 1, maxLength: 64}
-    SmsSettings:
+    SmsConfiguration:
       type: object
-      required: [providerName, apiUrl, senderId, apiKeySet, apiSecretSet]
+      required: [id, isDefault, name, providerName, apiUrl, senderId, apiKeySet, apiSecretSet]
       properties:
+        id: {type: integer}
+        isDefault: {type: boolean}
+        name: {type: string}
         providerName: {type: string}
         apiUrl: {type: string}
         senderId: {type: string}
         apiKeySet: {type: boolean}
         apiSecretSet: {type: boolean}
+    SmsSettings:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/SmsConfiguration"}
     AdminLogs:
       type: object
       required: [items, nextCursor]

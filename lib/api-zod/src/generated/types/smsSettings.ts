@@ -5,11 +5,8 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { SmsConfiguration } from './smsConfiguration';
 
 export interface SmsSettings {
-  providerName: string;
-  apiUrl: string;
-  senderId: string;
-  apiKeySet: boolean;
-  apiSecretSet: boolean;
+  items: SmsConfiguration[];
 }

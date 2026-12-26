@@ -55,9 +55,10 @@ configuration includes credentials.
 | `WEBSITE_IMAGE`, `API_IMAGE` | Compose `.env` / shell | Local image names by default; replace with GHCR references to pull published images. |
 | `SITE_ORIGIN` | Website build argument / Compose `.env` / GitHub repository variable | Verified public HTTPS origin, without a path or trailing route. Used for canonical URLs, social URLs and the sitemap. Blank produces a noindex build with crawling disabled and an empty sitemap; no preview hostname is substituted. |
 
-The superadmin can instead save SMTP settings in the app (Settings →
-Communication → Email). Once saved, they replace all of the SMTP and
-administrator-address variables above; see `docs/admin-auth.md`.
+The superadmin can instead save SMTP configurations in the app (Settings →
+Communication → Email). Once one is saved, the default configuration replaces all
+of the SMTP and administrator-address variables above and chooses STARTTLS or
+SSL/TLS itself; see `docs/admin-auth.md`.
 
 Only nginx is exposed on the host. It serves the SPA at `/`, serves
 route-specific HTML heads for `/privacy` and `/terms`, and proxies `/api` without stripping

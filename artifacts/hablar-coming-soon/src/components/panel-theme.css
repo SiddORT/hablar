@@ -265,3 +265,22 @@ html .aw-shell .aw-side :is(.aw-side-item, .aw-side-link):hover:not(.is-active),
 html .aw-shell .aw-body.aw-body--collapsed .aw-side :is(.aw-side-item, .aw-side-link):hover:not(.is-active) {
   background: linear-gradient(90deg, #ffe6c7, #ffd9e7 28%, #eadcff 52%, #d8e8ff 76%, #d2f4ea);
 }
+
+/* Menu bar and sidebar join into one seamless white frame, with a curved inner corner. */
+@media (min-width: 901px) {
+  .aw-shell .aw-nav { border: 0; border-radius: 28px 28px 28px 0; background: #fff; box-shadow: none; }
+  .aw-shell .aw-nav::after { content: ''; position: absolute; left: var(--aw-rail); top: 100%; width: 20px; height: 20px; pointer-events: none; background: radial-gradient(circle at 100% 100%, transparent 19.5px, #fff 20px); }
+  .aw-shell .aw-side { top: calc(var(--aw-bar) + var(--aw-gap)); height: calc(100dvh - var(--aw-bar) - var(--aw-gap) * 2); margin-top: 0; border: 0; border-radius: 0 0 28px 28px; box-shadow: none; }
+}
+@media (min-width: 901px) {
+  /* Page-coloured strips keep scrolling rows from showing above the frame or merging into it. */
+  .aw-shell .aw-nav::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--aw-gap); background: var(--theme-page); }
+  .aw-shell .aw-nav-left::after { content: ''; position: absolute; left: var(--aw-rail); right: 0; top: 100%; height: var(--aw-gap); background: var(--theme-page); pointer-events: none; }
+}
+
+/* Frame depth: soft shadows and a short divider between the menu bar and sidebar. */
+@media (min-width: 901px) {
+  /* The bar's shadow is the gradient strip below, so it stays even while rows scroll under it. */
+  .aw-shell .aw-side { box-shadow: 0 14px 32px rgb(30 24 45 / 14%); background: linear-gradient(#d9d5e0, #d9d5e0) top center / calc(100% - 28px) 1px no-repeat, var(--theme-surface); }
+  .aw-shell .aw-nav-left::after { background: linear-gradient(rgb(30 24 45 / 12%), rgb(30 24 45 / 4%) 45%, transparent), var(--theme-page); }
+}

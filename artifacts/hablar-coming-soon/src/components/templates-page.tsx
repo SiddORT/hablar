@@ -4,15 +4,15 @@ import { RotateCcw } from 'lucide-react';
 import {
   getMessageTemplate, getMessageTemplates, previewMessageTemplate, restoreMessageTemplate,
   saveMessageTemplate, sendTestMessageTemplate, setMessageTemplateActive,
-  type MessageTemplate, type MessageTemplatePreview, type MessageTemplateSummary,
+  type MessageTemplate, type MessageTemplateSummary,
   type TemplateChannel, type TemplateEvent,
 } from '@workspace/api-client-react';
 import { DialogHeading } from '@/components/admin-dialogs';
+import { TemplatePreviewDrawer, type TemplateDraft as Draft, type TemplatePreviewState } from '@/components/template-preview-drawer';
 import { ThemedSelect } from '@/components/themed-select';
 import { notify } from '@/hooks/use-toast';
 
 type Props = { onAuthLost: (message: string) => void };
-type Draft = { subject: string; html: string; text: string };
 
 const WRITE = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' } as const;
 const CHANNEL_NAMES: Record<TemplateChannel, string> = { email: 'Email', sms: 'SMS' };
@@ -40,8 +40,13 @@ function statusOf(error: unknown): number | undefined {
 function report(error: unknown, fallback: string, onAuthLost: Props['onAuthLost']) {
   const status = statusOf(error);
   if (status === 401) { onAuthLost('Your session ended. Please sign in again.'); return; }
+  notify('error', explain(error, fallback));
+}
+
+function explain(error: unknown, fallback: string): string {
+  const status = statusOf(error);
   const detail = (error as { data?: { detail?: unknown } } | null)?.data?.detail;
-  notify('error', (status === 422 || status === 429) && typeof detail === 'string' ? detail : fallback);
+  return (status === 422 || status === 429) && typeof detail === 'string' ? detail : fallback;
 }
 
 function LoadState({ failed, what, onRetry }: { failed: boolean; what: string; onRetry: () => void }) {
@@ -89,12 +94,15 @@ function TemplateEditor({ event, channel, onAuthLost, onChanged, onDirty }: Edit
     onAuthLost,
   );
   const [busy, setBusy] = useState<'' | 'save' | 'toggle' | 'preview' | 'restore' | 'test'>('');
-  const [preview, setPreview] = useState<{ result: MessageTemplatePreview; from: Draft } | null>(null);
+  const [preview, setPreview] = useState<TemplatePreviewState | null>(null);
   const [recipient, setRecipient] = useState('');
   const [testResult, setTestResult] = useState<{ sent: boolean; message: string } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const restoreButton = useRef<HTMLButtonElement>(null);
+  const previewButton = useRef<HTMLButtonElement>(null);
+  const subjectInput = useRef<HTMLInputElement>(null);
+  const editing = useRef(false);
   const loaded = !!data;
   const dirty = !!data && !same(draft, draftOf(data));
 
@@ -141,6 +149,7 @@ function TemplateEditor({ event, channel, onAuthLost, onChanged, onDirty }: Edit
 
   const showPreview = () => run('preview', async () => {
     const from = draft;
+    editing.current = false;
     setPreview({ result: await previewMessageTemplate(event, channel, from, WRITE), from });
   }, 'The preview could not be shown. Please try again.');
 
@@ -150,6 +159,15 @@ function TemplateEditor({ event, channel, onAuthLost, onChanged, onDirty }: Edit
     void run('test', async () => {
       setTestResult(await sendTestMessageTemplate(event, { ...draft, recipient: recipient.trim() }, WRITE));
     }, 'The test email could not be sent. Please try again.');
+  }
+
+  async function sendFromPreview(content: Draft, to: string) {
+    try {
+      return await sendTestMessageTemplate(event, { ...content, recipient: to }, WRITE);
+    } catch (err) {
+      if (statusOf(err) === 401) { report(err, '', onAuthLost); return null; }
+      return { sent: false, message: explain(err, 'The test email could not be sent. Please try again.') };
+    }
   }
 
   const change = (key: keyof Draft) => (e: { target: { value: string } }) => {
@@ -178,7 +196,7 @@ function TemplateEditor({ event, channel, onAuthLost, onChanged, onDirty }: Edit
           {email && (
             <div className="aw-settings-field">
               <label htmlFor="template-subject">Subject</label>
-              <input id="template-subject" className="lm-input" value={draft.subject} onChange={change('subject')} readOnly={writing}
+              <input ref={subjectInput} id="template-subject" className="lm-input" value={draft.subject} onChange={change('subject')} readOnly={writing}
                 required maxLength={200} data-testid="input-template-subject" />
             </div>
           )}
@@ -206,26 +224,33 @@ function TemplateEditor({ event, channel, onAuthLost, onChanged, onDirty }: Edit
           {dirty && <p className="aw-settings-note" role="status">You have unsaved changes.</p>}
           <div className="aw-template-actions">
             <button type="submit" className="aw-btn aw-btn--primary" disabled={!!busy} data-testid="button-save-template">{busy === 'save' ? 'Saving…' : 'Save template'}</button>
-            <button type="button" className="aw-btn" disabled={!!busy} onClick={showPreview} data-testid="button-preview-template">{busy === 'preview' ? 'Preparing…' : 'Preview'}</button>
+            <button ref={previewButton} type="button" className="aw-btn" disabled={!!busy} onClick={showPreview} data-testid="button-preview-template">{busy === 'preview' ? 'Preparing…' : 'Preview'}</button>
             <button ref={restoreButton} type="button" className="aw-btn" disabled={!!busy || (!data.customized && !dirty)}
               onClick={() => setConfirming(true)} data-testid="button-restore-template">Restore default</button>
           </div>
         </form>
       </div>
 
-      {preview && (
+      {!email && preview && (
         <section className="aw-settings aw-template-card" aria-labelledby="template-preview-heading" data-testid="panel-template-preview">
           <h3 id="template-preview-heading">Preview with sample data</h3>
           {!same(preview.from, draft) && <p className="aw-settings-note" role="status">Edited since this preview. Select Preview again.</p>}
-          {email && <p className="aw-settings-note"><strong>Subject:</strong> {preview.result.subject}</p>}
-          {email && (preview.result.html.trim() ? (
-            // An empty sandbox: scripts, forms and navigation of this page are all blocked.
-            <iframe className="aw-template-frame" title="HTML version preview" sandbox="" referrerPolicy="no-referrer" srcDoc={preview.result.html} />
-          ) : <p className="aw-settings-note">No HTML version: this email is sent as plain text only.</p>)}
-          <h4>{email ? 'Plain text version' : 'Message'}</h4>
+          <h4>Message</h4>
           <pre className="aw-template-text" tabIndex={0}>{preview.result.text}</pre>
           <p className="aw-muted" data-testid="text-preview-count">{preview.result.characters} characters</p>
         </section>
+      )}
+
+      {email && (
+        <TemplatePreviewDrawer preview={preview} name={data.name}
+          unsaved={!!preview && !same(preview.from, draftOf(data))}
+          onClose={() => setPreview(null)}
+          onEdit={() => { editing.current = true; setPreview(null); }}
+          returnFocus={() => {
+            const target = editing.current ? subjectInput.current : previewButton.current;
+            (target && !target.matches(':disabled') ? target : heading.current)?.focus();
+          }}
+          onSendTest={sendFromPreview} />
       )}
 
       {email && (

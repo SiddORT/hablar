@@ -409,3 +409,39 @@ html .aw-shell .aw-body.aw-body--collapsed .aw-side :is(.aw-side-item, .aw-side-
 .aw-template-frame { width: 100%; height: 520px; border: 1px solid var(--theme-border); border-radius: 14px; background: #fff; }
 .aw-template-text { margin: 0; max-height: 320px; overflow: auto; padding: 14px; border: 1px solid var(--theme-border); border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
 @media (prefers-reduced-motion: reduce) { .aw-switch-track::after { transition: none; } }
+
+/* Email template preview drawer. It renders on <body>, outside .aw-shell. */
+.aw-preview-drawer { width: min(100vw, 720px) !important; font-size: 13px; }
+.aw-preview-drawer > button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--theme-border); border-radius: 999px; background: var(--theme-surface); opacity: 1; }
+.aw-preview-drawer > button:focus-visible, .aw-preview-drawer .aw-btn:focus-visible, .aw-preview-drawer .aw-template-text:focus-visible, .aw-preview-panel:focus-visible, .aw-preview-foot:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.aw-drawer-head.aw-preview-head { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin: 0; padding: 16px 72px 16px 24px; }
+.aw-preview-head > * { margin: 0 !important; }
+.aw-preview-title { min-width: 0; overflow-wrap: anywhere; }
+.aw-preview-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.aw-preview-actions .aw-btn { min-height: 44px; }
+.aw-drawer-body.aw-preview-body { display: flex; flex-direction: column; gap: 14px; min-height: 0; padding-block: 16px; }
+.aw-preview-test { display: grid; grid-template-columns: minmax(0, 1fr); flex-shrink: 0; gap: 8px; padding: 14px; border: 1px solid var(--theme-border); border-radius: 14px; background: var(--theme-surface); }
+.aw-preview-test[hidden] { display: none; }
+.aw-preview-test label { font-weight: 700; }
+.aw-preview-test-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.aw-preview-test-row .lm-input { flex: 1 1 200px; min-width: 0; min-height: 44px; }
+.aw-preview-test-row .aw-btn { min-height: 44px; }
+.aw-preview-test .form-status:not(.visually-hidden) { margin: 0; padding: 10px 12px; }
+.aw-preview-views { display: flex; flex-direction: column; flex: 1 0 auto; gap: 10px; min-width: 0; }
+.aw-preview-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.aw-preview-bar .lm-seg-btn { min-height: 36px; }
+.aw-preview-bar .lm-seg-btn[data-state="active"] { background: var(--theme-accent-soft); color: var(--theme-accent); }
+.aw-preview-tokens { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.aw-preview-tokens code { padding: 2px 7px; border-radius: 6px; background: var(--theme-accent-soft); color: var(--theme-text); overflow-wrap: anywhere; }
+.aw-preview-subject { margin: 2px 0 0; font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
+.aw-preview-panel { display: flex; flex-direction: column; flex: 1 0 320px; min-width: 0; }
+.aw-preview-panel[data-state="inactive"] { display: none; }
+.aw-preview-panel .aw-template-frame { flex: 1; height: auto; min-height: 320px; }
+.aw-preview-panel .aw-template-text { flex: 1 1 0; max-height: none; min-height: 320px; background: var(--theme-surface); }
+.aw-preview-foot { padding: 10px 24px; border-top: 1px solid var(--theme-border); }
+@media (max-width: 560px) {
+  .aw-drawer-head.aw-preview-head { padding: 16px; }
+  .aw-preview-title { padding-right: 52px; }
+  .aw-drawer-body.aw-preview-body { padding-inline: 16px; }
+  .aw-preview-foot { padding-inline: 16px; }
+}

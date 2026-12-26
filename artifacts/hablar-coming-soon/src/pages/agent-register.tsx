@@ -47,7 +47,7 @@ export default function AgentRegisterPage() {
             </>
           )}
         </div>
-        <div className="agent-card">
+        <div className={`agent-card${confirmation ? ' agent-card--confirmed' : ''}`}>
           {confirmation ? (
             <div role="status">
               <div className="admin-check" aria-hidden="true"><Check size={24} /></div>

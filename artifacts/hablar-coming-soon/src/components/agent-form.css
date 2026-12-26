@@ -83,6 +83,7 @@ html .agent-form--stepped textarea.agent-input { min-height: 84px; }
 @media (min-width: 901px) {
   .register-intro { display: flex; flex-direction: column; justify-content: center; }
   .register-intro h1:last-child { margin-bottom: 0; }
+  .agent-card--confirmed { display: flex; flex-direction: column; justify-content: center; }
 }
 
 @media (max-width: 900px) {

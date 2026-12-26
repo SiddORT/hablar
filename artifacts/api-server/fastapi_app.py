@@ -53,7 +53,7 @@ from email_delivery import (
 
 
 CONSENT_VERSION = "waitlist-launch-email-v2"
-PRIVACY_NOTICE_VERSION = "draft-2026-12-26"
+PRIVACY_NOTICE_VERSION = "draft-v2-2026-12-26"
 TERMS_VERSION = "draft-2026-10-27"
 ENCRYPTION_KEY_VERSION = 1
 PHONE_PATTERN = re.compile(r"^\+[1-9][0-9]{7,14}$")
@@ -401,6 +401,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.state.limiter = limiter
+app.state.privacy_notice_version = PRIVACY_NOTICE_VERSION
 app.include_router(auth_router)
 app.include_router(languages_router)
 app.include_router(issues_router)

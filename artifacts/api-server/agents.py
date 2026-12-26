@@ -13,7 +13,7 @@ from uuid import UUID
 
 import asyncpg
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_validator
 from slowapi import Limiter
 
 from admin_auth import actor_names, client_details, locked_session, require_intent, unauthorized
@@ -40,6 +40,7 @@ MOBILE_PATTERN = re.compile(r"^\+[1-9][0-9]{7,14}$")
 MINIMUM_AGE = 18
 UNDER_AGE = f"Agents must be at least {MINIMUM_AGE} years old."
 MISSING_ABOUT = "Tell us about yourself and why you want to be an agent."
+MISSING_CONSENT = "Please consent to the processing of your personal details to register."
 INDIA = timezone(timedelta(hours=5, minutes=30))
 
 
@@ -93,6 +94,12 @@ class AgentInput(BaseModel):
         return value
 
 
+class AgentRegistrationInput(AgentInput):
+    """Public registration. The admin's create and update do not take consent."""
+
+    consent: StrictBool = False
+
+
 class AgentStatusInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: Status
@@ -107,7 +114,7 @@ async def resolved(payload: AgentInput) -> dict:
     # Birthdays are counted by the date in India, whatever the server's time zone.
     if age_on(payload.dateOfBirth, datetime.now(INDIA).date()) < MINIMUM_AGE:
         raise HTTPException(422, UNDER_AGE)
-    data = payload.model_dump(mode="json")
+    data = payload.model_dump(mode="json", exclude={"consent"})
     try:
         place = await lookup_pincode(payload.pincode)
     except LookupUnavailable:
@@ -138,10 +145,10 @@ def lookups(data):
             "mobile_lookup_hash": lookup("agent-mobile", data["mobile"])}
 
 
-async def insert(conn, data, source, status, created_by=None):
+async def insert(conn, data, source, status, created_by=None, **plain):
     agent_id = uuid.uuid4()
     return await insert_record(conn, "agents", agent_id, data, id=agent_id, **lookups(data),
-                               source=source, status=status, created_by=created_by)
+                               source=source, status=status, created_by=created_by, **plain)
 
 
 SEARCHED = ("name", "email", "mobile", "pincode", "city", "state")
@@ -317,13 +324,16 @@ async def notify_registration(mail_config, template=None, display=DisplaySetting
 
 @public_router.post("/agents/register", status_code=201)
 @limiter.limit("10/minute;60/hour")
-async def register_agent(request: Request, payload: AgentInput, background_tasks: BackgroundTasks):
+async def register_agent(request: Request, payload: AgentRegistrationInput, background_tasks: BackgroundTasks):
+    if not payload.consent:
+        raise HTTPException(422, MISSING_CONSENT)
     if not payload.about:
         raise HTTPException(422, MISSING_ABOUT)
     data = await resolved(payload)
     try:
         async with request.app.state.db_pool.acquire() as conn:
-            await insert(conn, data, "self", "Inactive")
+            await insert(conn, data, "self", "Inactive", consent_at=datetime.now(timezone.utc),
+                         privacy_notice_version=request.app.state.privacy_notice_version)
     except asyncpg.UniqueViolationError:
         raise HTTPException(409, DUPLICATE) from None
     # Sent after the response: a mail problem must not fail a saved registration.

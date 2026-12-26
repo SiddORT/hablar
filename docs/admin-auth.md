@@ -6,13 +6,15 @@ available. `/admin` is the superadmin workspace.
 
 ## Agents
 
-Apply all migrations, through `0011_agent_about.sql`, before starting the
+Apply all migrations, through `0014_agent_consent.sql`, before starting the
 new API. Each personal field is encrypted in its own column (see
 [Encrypted columns](#encrypted-columns)), with keyed lookup hashes for email and
 mobile (both unique), using the authentication derivation; contact-data
 encryption and `SESSION_SECRET` are unchanged. Search decrypts rows before
 paging. Public registrations (`POST /api/agents/register`) are always stored as
-self-registered and Inactive; admin-added agents are Active. There is no delete.
+self-registered and Inactive, require `consent: true`
+and store the consent time and privacy notice version (both empty for admin-added
+and earlier agents); admin-added agents are Active. There is no delete.
 
 `GET /api/pincodes/{pincode}` and both save paths call India Post's public
 service (`api.postalpincode.in`), so the API needs outbound HTTPS to it. If it

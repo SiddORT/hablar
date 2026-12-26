@@ -13,6 +13,11 @@ html .agent-form textarea.agent-input { height: auto; min-height: 120px; line-he
 .agent-hint { margin: -4px 0 0; font-size: 12px; color: var(--theme-muted); }
 .agent-hint.is-error { color: #a1261b; font-weight: 700; }
 .agent-form .form-status { margin: 0; }
+.agent-form .agent-consent { margin: 4px 0 0; cursor: pointer; }
+.agent-consent input { flex: none; width: 18px; height: 18px; }
+.agent-consent input:focus-visible, .agent-consent a:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.agent-consent input[aria-invalid="true"] { outline: 2px solid #c0392b; outline-offset: 1px; }
+.agent-consent a { color: var(--theme-accent); font-weight: 700; text-decoration: underline; }
 .agent-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 @media (max-width: 560px) {
   .agent-form { grid-template-columns: minmax(0, 1fr); }

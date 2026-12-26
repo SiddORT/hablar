@@ -335,7 +335,8 @@ export const RegisterAgentBody = zod.object({
   "email": zod.string().email().max(registerAgentBodyEmailMax),
   "mobileCountry": zod.string().regex(registerAgentBodyMobileCountryRegExp).describe('ISO code chosen in the country code list'),
   "mobile": zod.string().regex(registerAgentBodyMobileRegExp),
-  "about": zod.string().max(registerAgentBodyAboutMax).default(registerAgentBodyAboutDefault).describe('Why the applicant wants to be an agent. Public registration rejects a blank answer; the superadmin may leave it blank.')
+  "about": zod.string().max(registerAgentBodyAboutMax).default(registerAgentBodyAboutDefault).describe('Why the applicant wants to be an agent. Public registration rejects a blank answer.'),
+  "consent": zod.literal(true).describe('The applicant accepted the Privacy Notice and consented to processing for the review of their application.')
 })
 
 export const RegisterAgentResponse = zod.object({

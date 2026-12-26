@@ -183,7 +183,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/AgentInput"}
+            schema: {$ref: "#/components/schemas/AgentRegistrationInput"}
       responses:
         "201":
           description: Registration received for review
@@ -192,7 +192,7 @@ paths:
               schema: {$ref: "#/components/schemas/AgentRegistration"}
         "409": {description: Email or mobile number already registered}
         "413": {description: Request too large}
-        "422": {description: Invalid details or unknown pincode}
+        "422": {description: "Missing consent, invalid details or unknown pincode"}
         "429": {description: Too many requests}
   /pincodes/{pincode}:
     get:
@@ -951,6 +951,23 @@ components:
         mobileCountry: {type: string, pattern: "^[a-z]{2}$", description: ISO code chosen in the country code list}
         mobile: {type: string, pattern: "^\\+[1-9][0-9]{7,14}$"}
         about: {type: string, maxLength: 1000, default: "", description: "Why the applicant wants to be an agent. Public registration rejects a blank answer; the superadmin may leave it blank."}
+    AgentRegistrationInput:
+      type: object
+      additionalProperties: false
+      required: [name, dateOfBirth, pincode, addressLine1, email, mobileCountry, mobile, consent]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        dateOfBirth: {type: string, format: date}
+        pincode: {type: string, pattern: "^[1-9][0-9]{5}$"}
+        city: {type: string, maxLength: 100, description: Used only when the pincode lookup is unavailable}
+        state: {type: string, maxLength: 100, description: Used only when the pincode lookup is unavailable}
+        addressLine1: {type: string, minLength: 1, maxLength: 200}
+        addressLine2: {type: string, maxLength: 200, default: ""}
+        email: {type: string, format: email, maxLength: 254}
+        mobileCountry: {type: string, pattern: "^[a-z]{2}$", description: ISO code chosen in the country code list}
+        mobile: {type: string, pattern: "^\\+[1-9][0-9]{7,14}$"}
+        about: {type: string, maxLength: 1000, default: "", description: "Why the applicant wants to be an agent. Public registration rejects a blank answer."}
+        consent: {type: boolean, const: true, description: "The applicant accepted the Privacy Notice and consented to processing for the review of their application."}
     AgentStatusInput:
       type: object
       additionalProperties: false

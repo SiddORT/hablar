@@ -128,6 +128,50 @@ export interface AgentInput {
   about?: string;
 }
 
+export interface AgentRegistrationInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  dateOfBirth: string;
+  /** @pattern ^[1-9][0-9]{5}$ */
+  pincode: string;
+  /**
+     * Used only when the pincode lookup is unavailable
+     * @maxLength 100
+     */
+  city?: string;
+  /**
+     * Used only when the pincode lookup is unavailable
+     * @maxLength 100
+     */
+  state?: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  addressLine1: string;
+  /** @maxLength 200 */
+  addressLine2?: string;
+  /** @maxLength 254 */
+  email: string;
+  /**
+     * ISO code chosen in the country code list
+     * @pattern ^[a-z]{2}$
+     */
+  mobileCountry: string;
+  /** @pattern ^\+[1-9][0-9]{7,14}$ */
+  mobile: string;
+  /**
+     * Why the applicant wants to be an agent. Public registration rejects a blank answer.
+     * @maxLength 1000
+     */
+  about?: string;
+  /** The applicant accepted the Privacy Notice and consented to processing for the review of their application. */
+  consent: true;
+}
+
 export type AgentStatusInputStatus = typeof AgentStatusInputStatus[keyof typeof AgentStatusInputStatus];
 
 

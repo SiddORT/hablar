@@ -1129,13 +1129,13 @@ test('Privacy Notice is complete and the removed Terms page stays unavailable', 
   assert.equal(await notice.locator('#requests').count(), 0);
 
   const sections = notice.locator('article > section');
-  assert.equal(await sections.count(), 9);
+  assert.equal(await sections.count(), 10);
   const anchors = await notice.locator('.legal-toc a').evaluateAll((links) =>
     links.map((link) => ({ href: link.getAttribute('href'), exists: !!document.querySelector(link.getAttribute('href')) })),
   );
-  assert.equal(anchors.length, 9);
+  assert.equal(anchors.length, 10);
   assert.ok(anchors.every((anchor) => anchor.href?.startsWith('#') && anchor.exists));
-  assert.match((await sections.nth(8).locator('h2').textContent()).trim(), /^9\. Notice updates and future service$/);
+  assert.match((await sections.nth(9).locator('h2').textContent()).trim(), /^10\. Notice updates and future service$/);
   assert.equal(await page.locator('a[href="/terms"]').count(), 0);
 
   await page.goto(`${appUrl}/terms`, { waitUntil: 'networkidle' });

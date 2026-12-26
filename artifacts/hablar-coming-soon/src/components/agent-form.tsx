@@ -43,10 +43,12 @@ type Props = {
   actions: (saving: boolean) => ReactNode;
   /** Set when the form sits inside the admin's modal dialog, where the introduction is optional. */
   inDialog?: boolean;
+  /** Public registration only: the applicant must consent before submitting. */
+  requireConsent?: boolean;
 };
 
 /** The one set of agent fields, shared by public registration and the admin workspace. */
-export function AgentForm({ agent, onSubmit, actions, inDialog }: Props) {
+export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent }: Props) {
   const [values, setValues] = useState(() => ({
     name: agent?.name ?? '',
     dateOfBirth: agent?.dateOfBirth ?? '',
@@ -63,6 +65,7 @@ export function AgentForm({ agent, onSubmit, actions, inDialog }: Props) {
   const [lookup, setLookup] = useState<Lookup>(agent ? 'found' : 'idle');
   const [invalid, setInvalid] = useState<Invalid | null>(null);
   const [saving, setSaving] = useState(false);
+  const [consent, setConsent] = useState(false);
   const busy = useRef(false);
   const request = useRef<AbortController | null>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -121,6 +124,7 @@ export function AgentForm({ agent, onSubmit, actions, inDialog }: Props) {
     }
     if (dial === '91' && mobile.length !== 13) return problem('mobile', 'Enter a 10-digit Indian mobile number.');
     if (!inDialog && !text(values.about)) return problem('about', 'Tell us about yourself and why you want to be an agent.');
+    if (requireConsent && !consent) return problem('consent', 'Please tick the box to give your consent before submitting.');
     return {
       input: {
         name: text(values.name), dateOfBirth: values.dateOfBirth, pincode: values.pincode,
@@ -222,6 +226,14 @@ export function AgentForm({ agent, onSubmit, actions, inDialog }: Props) {
           {values.about.length.toLocaleString('en-US')} / {ABOUT_LIMIT.toLocaleString('en-US')} characters
         </p>
       </div>
+      {requireConsent && (
+        <label className="consent agent-consent agent-field--wide">
+          <input type="checkbox" name="consent" checked={consent} required data-testid="input-agent-consent"
+            aria-invalid={invalid?.field === 'consent'} aria-describedby={invalid?.field === 'consent' ? 'agent-form-error' : undefined}
+            onChange={(e) => { setConsent(e.target.checked); setInvalid(null); }} />
+          <span>I have read the <a href={`${import.meta.env.BASE_URL}privacy#agent-registration`} target="_blank" rel="noreferrer">Privacy Policy</a> and consent to HABLAR processing my personal details to review my agent application, under India&apos;s DPDP Act and the GDPR where applicable.</span>
+        </label>
+      )}
       {invalid && <p id="agent-form-error" className="form-status form-status--error agent-field--wide" role="alert" data-testid="text-agent-form-error">{invalid.message}</p>}
       <div className="agent-actions agent-field--wide">{actions(saving)}</div>
     </form>

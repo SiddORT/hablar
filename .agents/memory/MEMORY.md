@@ -13,3 +13,4 @@
 - [PostgreSQL parameter types](postgres-parameter-types.md) — Repeated status parameters need explicit types across VARCHAR assignments and CASE comparisons.
 - [Preview cookie rewriting](preview-cookie-rewriting.md) — Preview may rewrite Strict cookies to None; compare direct application headers before changing cookie policy.
 - [Export audit scope](export-audit-scope.md) — Store only requested signup-date bounds; distinguish older exports with unknown scope from recorded full-list exports.
+- [Router links and new tabs](router-new-tab-links.md) — router Link ignores target=_blank; use a plain anchor and click-test it.

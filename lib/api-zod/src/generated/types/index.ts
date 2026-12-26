@@ -23,6 +23,7 @@ export * from './agentPasswordInput';
 export * from './agentRegistration';
 export * from './agentSession';
 export * from './agentSessionRole';
+export * from './agentRegistrationInput';
 export * from './agentSource';
 export * from './agentStatus';
 export * from './agentStatusInput';

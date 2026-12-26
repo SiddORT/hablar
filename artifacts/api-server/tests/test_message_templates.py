@@ -23,7 +23,7 @@ EDIT = {"subject": "Welcome at {{signup_time}}", "text": "Saved {{ signup_time }
 SIGNUP = {"email": "person@example.com", "consent": True, "termsAccepted": True}
 AGENT = {"name": "Asha", "dateOfBirth": "1990-05-20", "pincode": "560001",
          "addressLine1": "1 Main Road", "email": "asha@example.com", "mobileCountry": "in",
-         "mobile": "+919876543210", "about": "I like listening."}
+         "mobile": "+919876543210", "about": "I like listening.", "consent": True}
 
 
 class RenderingTests(unittest.TestCase):

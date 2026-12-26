@@ -18,7 +18,8 @@ export default function AgentRegisterPage() {
 
   async function register(input: AgentInput) {
     try {
-      setConfirmation((await registerAgent(input)).message);
+      // The form only submits once the consent box is ticked.
+      setConfirmation((await registerAgent({ ...input, consent: true })).message);
       return null;
     } catch (error) {
       const { status, data } = error as { status?: number; data?: { detail?: unknown } };
@@ -53,7 +54,7 @@ export default function AgentRegisterPage() {
               <p data-testid="text-agent-confirmation">{confirmation}</p>
             </div>
           ) : (
-            <AgentForm onSubmit={register} actions={(saving) => (
+            <AgentForm requireConsent onSubmit={register} actions={(saving) => (
               <button type="submit" className="button-primary" disabled={saving} data-testid="button-register-agent">
                 {saving ? 'Sending…' : 'Submit registration'} <ArrowUpRight size={17} aria-hidden="true" />
               </button>

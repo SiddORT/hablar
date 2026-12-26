@@ -28,6 +28,9 @@ export const agentsTable = pgTable("agents", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
   updatedBy: uuid("updated_by").references(() => usersTable.id, { onDelete: "set null" }),
+  // Set only by public self-registration.
+  consentAt: timestamp("consent_at", { withTimezone: true }),
+  privacyNoticeVersion: varchar("privacy_notice_version", { length: 40 }),
 }, (table) => [
   uniqueIndex("agents_email_lookup_hash_unique").on(table.emailLookupHash),
   uniqueIndex("agents_mobile_lookup_hash_unique").on(table.mobileLookupHash),

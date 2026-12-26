@@ -30,6 +30,7 @@ import type {
   AgentPage,
   AgentPasswordInput,
   AgentRegistration,
+  AgentRegistrationInput,
   AgentSession,
   AgentStatusInput,
   ApiError,
@@ -818,7 +819,7 @@ export const getRegisterAgentUrl = () => {
 /**
  * @summary Public agent self-registration; always stored as Inactive
  */
-export const registerAgent = async (agentInput: AgentInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentRegistration> => {
+export const registerAgent = async (agentRegistrationInput: AgentRegistrationInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentRegistration> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -839,7 +840,7 @@ return customFetch<AgentRegistration>(getRegisterAgentUrl(),
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(agentInput)
+    body: JSON.stringify(agentRegistrationInput)
   }
 );}
 
@@ -877,9 +878,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RegisterAgentMutationResult = NonNullable<Awaited<ReturnType<typeof registerAgent>>>
-    export type RegisterAgentMutationBody = BodyType<AgentInput>
+    export type RegisterAgentMutationBody = BodyType<AgentRegistrationInput>
     export type RegisterAgentMutationError = ErrorType<void>
-    export type RegisterAgentMutationVariables = {data: BodyType<AgentInput>}
+    export type RegisterAgentMutationVariables = {data: BodyType<AgentRegistrationInput>}
 
     /**
  * @summary Public agent self-registration; always stored as Inactive

@@ -20,7 +20,7 @@ from auth_store import insert_record
 import email_delivery
 from migrate import CONVERSIONS
 import pincodes
-from fastapi_app import _database_connection_args, app
+from fastapi_app import PRIVACY_NOTICE_VERSION, _database_connection_args, app
 
 PLACE = {"city": "Bengaluru", "state": "Karnataka", "country": "India"}
 
@@ -54,6 +54,15 @@ class AgentValidationTests(unittest.TestCase):
                        {"addressLine1": ""}, {"about": "a" * 1001}, {"status": "Active"}, {"source": "admin"}):
             with self.assertRaises(ValidationError, msg=change):
                 agents.AgentInput(**details(**change))
+
+    def test_consent_belongs_to_public_registration_only(self):
+        self.assertFalse(agents.AgentRegistrationInput(**details()).consent)
+        for value in ("true", 1, None):
+            with self.assertRaises(ValidationError, msg=value):
+                agents.AgentRegistrationInput(**details(consent=value))
+        # The admin's create and update take exactly the fields they did before.
+        with self.assertRaises(ValidationError):
+            agents.AgentInput(**details(consent=True))
 
 
 class RequestSizeTests(unittest.IsolatedAsyncioTestCase):
@@ -144,12 +153,13 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
             for filename in ("0001_admin_auth.sql", "0002_languages.sql", "0003_issues.sql",
                             "0004_optional_issue_description.sql", "0007_agents.sql", "0008_audit_details.sql",
                             "0009_encrypted_columns.sql", "0011_agent_about.sql", "0012_message_templates.sql",
-                            "0013_agent_sign_in.sql"):
+                            "0013_agent_sign_in.sql", "0014_agent_consent.sql"):
                 await conn.execute((Path(__file__).resolve().parents[3] / "lib/db/drizzle" / filename).read_text())
                 if filename in CONVERSIONS:
                     await CONVERSIONS[filename](conn)
             self.user = await add_admin(conn, "Meera")
-        self.request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(db_pool=self.pool)),
+        self.request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(
+            db_pool=self.pool, privacy_notice_version=PRIVACY_NOTICE_VERSION)),
                                        client=SimpleNamespace(host="127.0.0.1"), headers={})
         self.patches = [patch.object(agents, "locked_session", AsyncMock(return_value=({"user_id": self.user}, {}))),
                         patch.object(agents, "require_intent"),
@@ -175,8 +185,40 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
         return agents.AgentInput(**details(**changes))
 
     async def register(self, **changes):
-        return await agents.register_agent(request=self.request, payload=self.input(**changes),
+        payload = agents.AgentRegistrationInput(**details(**changes), consent=True)
+        return await agents.register_agent(request=self.request, payload=payload,
                                            background_tasks=self.tasks)
+
+    async def consent_records(self):
+        return await self.pool.fetch(
+            "SELECT source,consent_at,privacy_notice_version FROM agents ORDER BY created_at,id")
+
+    async def test_registration_needs_consent(self):
+        for payload in (agents.AgentRegistrationInput(**details()),
+                        agents.AgentRegistrationInput(**details(), consent=False)):
+            with self.assertRaises(HTTPException) as refused:
+                await agents.register_agent(request=self.request, payload=payload,
+                                            background_tasks=self.tasks)
+            self.assertEqual((refused.exception.status_code, refused.exception.detail),
+                             (422, agents.MISSING_CONSENT))
+        self.assertEqual(await self.consent_records(), [])
+        self.assertEqual(self.tasks.tasks, [])
+
+    async def test_consent_is_recorded_for_self_registration_only(self):
+        before = await self.pool.fetchval("SELECT now() - interval '1 minute'")
+        await self.register()
+        added = await agents.create_agent(self.request, self.input(
+            name="Ravi", email="ravi@example.com", mobile="+919876543211"))
+        registered, by_admin = await self.consent_records()
+        self.assertGreater(registered["consent_at"], before)
+        self.assertEqual(registered["privacy_notice_version"], PRIVACY_NOTICE_VERSION)
+        self.assertEqual((by_admin["consent_at"], by_admin["privacy_notice_version"]), (None, None))
+        # Editing neither adds a consent record nor changes the applicant's.
+        first = (await self.listing())["items"][0]
+        await agents.update_agent(uuid.UUID(first["id"]), self.request, self.input(name="Asha R"))
+        await agents.update_agent(uuid.UUID(added["id"]), self.request, self.input(
+            name="Ravi K", email="ravi@example.com", mobile="+919876543211"))
+        self.assertEqual(await self.consent_records(), [registered, by_admin])
 
     async def test_sources_duplicates_edit_status_search_and_pages(self):
         await self.register(city="Ignored", state="Ignored")

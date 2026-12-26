@@ -17,18 +17,6 @@ XLSX_MAX_DATA_ROWS = XLSX_MAX_ROWS - 1  # The first row contains the headers.
 UTF8_BOM = b"\xef\xbb\xbf"
 
 
-class XlsxRowLimitExceeded(ValueError):
-    """Raised rather than returning a workbook that omits rows past Excel's limit."""
-
-
-def check_xlsx_row_count(row_count: int) -> None:
-    if row_count > XLSX_MAX_DATA_ROWS:
-        raise XlsxRowLimitExceeded(
-            f"Excel exports support up to {XLSX_MAX_DATA_ROWS:,} data rows. "
-            "Choose CSV or narrow the date range."
-        )
-
-
 def signed_up(value, display) -> str:
     """The table's date and time in the system timezone, with its UTC offset."""
     offset = value.astimezone(display.zone).strftime("%z")
@@ -75,12 +63,9 @@ def csv_file(headers, rows) -> bytes:
 
 def xlsx_file(title, headers, widths, rows) -> bytes:
     """rows hold numbers or text; text never becomes a formula or a number."""
-    if hasattr(rows, "__len__"):
-        check_xlsx_row_count(len(rows))
     output = io.BytesIO()
     # in_memory: no temporary files containing private data.
     with xlsxwriter.Workbook(output, {"in_memory": True}) as workbook:
-        sheet = workbook.add_worksheet(title)
         header_formats = [
             workbook.add_format({
                 "bold": True,
@@ -93,26 +78,46 @@ def xlsx_file(title, headers, widths, rows) -> bytes:
         text = workbook.add_format({"num_format": "@"})
         # Stays text even if someone edits the cell and presses Enter.
         quoted = workbook.add_format({"num_format": "@", "quote_prefix": True})
-        for column, width in enumerate(widths):
-            sheet.set_column(column, column, width)
-        sheet.freeze_panes(1, 0)
-        sheet.repeat_rows(0)
-        for column, header in enumerate(headers):
-            sheet.write(0, column, header, header_formats[column])
-        last_row = 0
+
+        def add_sheet(sheet_number):
+            if sheet_number == 1:
+                sheet_title = title
+            else:
+                suffix = f" {sheet_number}"
+                sheet_title = f"{title[:31 - len(suffix)]}{suffix}"
+            worksheet = workbook.add_worksheet(sheet_title)
+            for column, width in enumerate(widths):
+                worksheet.set_column(column, column, width)
+            worksheet.freeze_panes(1, 0)
+            worksheet.repeat_rows(0)
+            for column, header in enumerate(headers):
+                worksheet.write(0, column, header, header_formats[column])
+            return worksheet
+
+        sheet_number = 1
+        sheet = add_sheet(sheet_number)
+        sheet_row = 0
+
+        def finish_sheet(worksheet, data_row):
+            if headers:
+                worksheet.autofilter(0, 0, data_row, len(headers) - 1)
+
         for number, row in enumerate(rows, 1):
-            check_xlsx_row_count(number)
-            last_row = number
+            if sheet_row == XLSX_MAX_DATA_ROWS:
+                finish_sheet(sheet, sheet_row)
+                sheet_number += 1
+                sheet = add_sheet(sheet_number)
+                sheet_row = 0
+            sheet_row += 1
             for column, value in enumerate(row):
                 if isinstance(value, int):
-                    sheet.write_number(number, column, value)
+                    sheet.write_number(sheet_row, column, value)
                     continue
                 value = value or ""
                 # write_string never creates a formula or a number.
-                sheet.write_string(number, column, value,
+                sheet.write_string(sheet_row, column, value,
                                    quoted if value.startswith(FORMULA_STARTS) else text)
-        if headers:
-            sheet.autofilter(0, 0, last_row, len(headers) - 1)
+        finish_sheet(sheet, sheet_row)
     return output.getvalue()
 
 
@@ -135,6 +140,5 @@ def csv_contact_row(number, email, phone, when, phone_pattern):
 
 
 def build_xlsx(rows) -> bytes:
-    check_xlsx_row_count(len(rows))
     return xlsx_file("Waitlist", HEADERS, (8, 36, 20, 40),
                      [(number, *row) for number, row in enumerate(rows, 1)])

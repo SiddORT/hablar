@@ -14,7 +14,6 @@ from xml.etree import ElementTree
 from unittest.mock import AsyncMock, patch
 
 import asyncpg
-from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 from starlette.requests import Request
 
@@ -27,79 +26,69 @@ from auth_crypto import decrypt, lookup
 from auth_store import audit, insert_record, now, stamp, update_record
 from download_log import import_waitlist_exports
 from migrate import CONVERSIONS
-from waitlist_export import (XLSX_HEADER_COLORS, XLSX_MAX_DATA_ROWS,
-                             XlsxRowLimitExceeded, check_xlsx_row_count)
+import waitlist_export
+from waitlist_export import XLSX_HEADER_COLORS, xlsx_file
 
 ROOT = Path(__file__).resolve().parents[3]
 EMAIL, PHONE = "contact@example.com", "+919876543210"
 
 
+def _xlsx_workbook_rows(content):
+    namespace = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    with zipfile.ZipFile(io.BytesIO(content)) as book:
+        workbook = ElementTree.fromstring(book.read("xl/workbook.xml"))
+        names = [
+            sheet.get("name")
+            for sheet in workbook.findall("m:sheets/m:sheet", namespace)
+        ]
+        strings = ["".join(item.itertext()) for item in ElementTree.fromstring(
+            book.read("xl/sharedStrings.xml")).findall("m:si", namespace)]
+        sheet_files = sorted(
+            (name for name in book.namelist()
+             if name.startswith("xl/worksheets/sheet") and name.endswith(".xml")),
+            key=lambda name: int(name.rsplit("sheet", 1)[1].removesuffix(".xml")),
+        )
+        sheets = []
+        for sheet_file in sheet_files:
+            sheet = ElementTree.fromstring(book.read(sheet_file))
+            if sheet.findall(".//m:f", namespace):
+                raise AssertionError(f"Unexpected spreadsheet formula in {sheet_file}")
+            rows = []
+            for row in sheet.findall(".//m:row", namespace):
+                cells = []
+                for cell in row.findall("m:c", namespace):
+                    value = cell.findtext("m:v", "", namespace)
+                    cells.append(("text", strings[int(value)]) if cell.get("t") == "s"
+                                 else ("number", value))
+                rows.append(cells)
+            sheets.append(rows)
+    return names, sheets
+
+
 class XlsxExportLimitTests(unittest.IsolatedAsyncioTestCase):
-    def test_excel_data_row_limit_includes_header_capacity(self):
-        check_xlsx_row_count(XLSX_MAX_DATA_ROWS)
-        with self.assertRaisesRegex(XlsxRowLimitExceeded, "Choose CSV"):
-            check_xlsx_row_count(XLSX_MAX_DATA_ROWS + 1)
+    def test_xlsx_sheets_repeat_headers_and_keep_global_row_numbers(self):
+        rows = [(number, f"record-{number}") for number in range(1, 6)]
+        with patch.object(waitlist_export, "XLSX_MAX_DATA_ROWS", 2):
+            content = xlsx_file("Records", ("Sr. No.", "Value"), (10, 24), rows)
 
-    async def test_waitlist_xlsx_overflow_returns_413_without_a_file_or_log(self):
-        previous_pool = getattr(app.state, "db_pool", None)
-        app.state.db_pool = _EmptyTransactionPool()
-        too_many = _CountedRows(XLSX_MAX_DATA_ROWS + 1)
-        try:
-            request = _request()
-            with (
-                patch.object(fastapi_app, "require_intent"),
-                patch.object(fastapi_app, "load_display_settings", new=AsyncMock()),
-                patch.object(fastapi_app, "locked_session",
-                             new=AsyncMock(return_value=({"user_id": "admin"}, None))),
-                patch.object(fastapi_app, "_signups_in_range", new=AsyncMock(return_value=too_many)),
-                patch.object(fastapi_app, "audit", new=AsyncMock()) as audit_mock,
-                patch.object(fastapi_app, "logged_download", new=AsyncMock()) as download_mock,
-            ):
-                with self.assertRaises(HTTPException) as error:
-                    await fastapi_app.export_waitlist_contacts(
-                        request, WaitlistExportInput(format="xlsx"))
-            self.assertEqual(error.exception.status_code, 413)
-            self.assertIn("Choose CSV", error.exception.detail)
-            audit_mock.assert_not_awaited()
-            download_mock.assert_not_awaited()
-        finally:
-            _restore_pool(previous_pool)
-
-    async def test_download_log_xlsx_overflow_returns_413_without_a_file_or_log(self):
-        previous_pool = getattr(app.state, "db_pool", None)
-        app.state.db_pool = _EmptyTransactionPool()
-        too_many = _CountedRows(XLSX_MAX_DATA_ROWS + 1)
-        try:
-            request = _request()
-            with (
-                patch.object(download_log, "require_intent"),
-                patch.object(download_log, "load_display_settings", new=AsyncMock()),
-                patch.object(download_log, "locked_session",
-                             new=AsyncMock(return_value=({"user_id": "admin"}, None))),
-                patch.object(download_log, "_matching_records", new=AsyncMock(return_value=too_many)),
-                patch.object(download_log, "logged_download", new=AsyncMock()) as download_mock,
-            ):
-                with self.assertRaises(HTTPException) as error:
-                    await download_log.export_download_logs(
-                        request, download_log.DownloadLogExportInput(format="xlsx"))
-            self.assertEqual(error.exception.status_code, 413)
-            self.assertIn("Choose CSV", error.exception.detail)
-            download_mock.assert_not_awaited()
-        finally:
-            _restore_pool(previous_pool)
-
-
-class _CountedRows:
-    """A test collection with a large count that does not allocate row records."""
-
-    def __init__(self, count):
-        self.count = count
-
-    def __len__(self):
-        return self.count
-
-    def __iter__(self):
-        return iter(())
+        names, sheets = _xlsx_workbook_rows(content)
+        self.assertEqual(names, ["Records", "Records 2", "Records 3"])
+        self.assertEqual([len(sheet) for sheet in sheets], [3, 3, 2])
+        self.assertTrue(all(sheet[0] == [("text", "Sr. No."), ("text", "Value")]
+                            for sheet in sheets))
+        data = [row for sheet in sheets for row in sheet[1:]]
+        self.assertEqual(data, [
+            [("number", str(number)), ("text", f"record-{number}")]
+            for number in range(1, 6)
+        ])
+        namespace = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        with zipfile.ZipFile(io.BytesIO(content)) as book:
+            filters = []
+            for sheet_number in range(1, 4):
+                worksheet = ElementTree.fromstring(
+                    book.read(f"xl/worksheets/sheet{sheet_number}.xml"))
+                filters.append(worksheet.find("m:autoFilter", namespace).get("ref"))
+        self.assertEqual(filters, ["A1:B3", "A1:B3", "A1:B2"])
 
 
 class _EmptyTransactionPool:
@@ -235,22 +224,13 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
 
     def xlsx_rows(self):
         """Cell values as (type, text); also proves the workbook holds no formulas."""
-        ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
         with zipfile.ZipFile(io.BytesIO(self.content)) as book:
             self.assertIsNone(book.testzip())
-            strings = ["".join(item.itertext()) for item in ElementTree.fromstring(
-                book.read("xl/sharedStrings.xml")).findall("m:si", ns)]
-            sheet = ElementTree.fromstring(book.read("xl/worksheets/sheet1.xml"))
-        self.assertEqual(sheet.findall(".//m:f", ns), [])
-        rows = []
-        for row in sheet.findall(".//m:row", ns):
-            cells = []
-            for cell in row.findall("m:c", ns):
-                value = cell.findtext("m:v", "", ns)
-                cells.append(("text", strings[int(value)]) if cell.get("t") == "s"
-                             else ("number", value))
-            rows.append(cells)
-        return rows
+        _, sheets = _xlsx_workbook_rows(self.content)
+        return sheets[0]
+
+    def xlsx_sheets(self):
+        return _xlsx_workbook_rows(self.content)
 
     def xlsx_header_styles(self):
         """Header fill and font styling, in worksheet column order."""
@@ -315,21 +295,33 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rows[-1][:3], ["107", "bulk104@example.com", ""])
         self.assertRegex(rows[1][3], r" UTC\+05:30$")
 
-        status, _ = await self.export("xlsx")
+        with patch.object(waitlist_export, "XLSX_MAX_DATA_ROWS", 50):
+            status, _ = await self.export("xlsx")
         self.assertEqual(status, 200)
         self.assertIn(b'.xlsx"', self.headers[b"content-disposition"])
         book = self.xlsx_rows()
+        sheet_names, sheets = self.xlsx_sheets()
+        self.assertEqual(sheet_names, ["Waitlist", "Waitlist 2", "Waitlist 3"])
+        self.assertEqual([len(sheet) for sheet in sheets], [51, 51, 8])
+        self.assertTrue(all([text for _, text in sheet[0]] == rows[0]
+                            for sheet in sheets))
         self.assertEqual([text for _, text in book[0]], rows[0])
         self.assertEqual(self.xlsx_header_styles(), [
             (color.removeprefix("#"), True, "151417", "solid")
             for color in XLSX_HEADER_COLORS[:4]
         ])
-        self.assertEqual(self.xlsx_print_title_rows(), ["Waitlist!$1:$1"])
-        self.assertEqual(len(book), 108)
-        self.assertEqual(self.xlsx_filter_range(), "A1:D108")
+        self.assertEqual(self.xlsx_print_title_rows(), [
+            "Waitlist!$1:$1", "'Waitlist 2'!$1:$1", "'Waitlist 3'!$1:$1",
+        ])
+        self.assertEqual(len(book), 51)
+        self.assertEqual(self.xlsx_filter_range(), "A1:D51")
         self.assertEqual(book[1][:3], [("number", "1"), ("text", ""), ("text", PHONE)])
         self.assertEqual(book[2][:3], [("number", "2"), ("text", EMAIL), ("text", "")])
-        self.assertEqual(book[-1][1], ("text", "bulk104@example.com"))
+        all_data = [row for sheet in sheets for row in sheet[1:]]
+        self.assertEqual(len(all_data), 107)
+        self.assertEqual([row[0][1] for row in all_data],
+                         [str(number) for number in range(1, 108)])
+        self.assertEqual(all_data[-1][1], ("text", "bulk104@example.com"))
 
         events = [data for _, data in await self.audits()]
         self.assertEqual(sorted(data["event"] for data in events),
@@ -682,21 +674,39 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
                 with self.subTest(format=format, dates=dates):
                     status, content = await self.logs(dates, "export/count")
                     self.assertEqual(json.loads(content), {"count": count})
-                    self.assertEqual((await self.logs({"format": format, **dates}, "export"))[0], 200)
+                    if format == "xlsx":
+                        with patch.object(waitlist_export, "XLSX_MAX_DATA_ROWS", 1):
+                            export_status, _ = await self.logs(
+                                {"format": format, **dates}, "export")
+                    else:
+                        export_status, _ = await self.logs(
+                            {"format": format, **dates}, "export")
+                    self.assertEqual(export_status, 200)
                     self.assertRegex(self.headers[b"content-disposition"].decode(),
                                      rf'filename="hablar-download-logs-[0-9-]{{10}}\.{format}"$')
                     if format == "csv":
                         rows = self.csv_rows()
                         self.assertEqual(rows[1][2], "'=1+1")
                     else:
-                        rows = [[text for _, text in row] for row in self.xlsx_rows()]
-                        self.assertEqual(self.xlsx_print_title_rows(), ["'Download Logs'!$1:$1"])
+                        sheet_names, sheets = self.xlsx_sheets()
+                        self.assertEqual(len(sheets), count)
+                        self.assertEqual(sheet_names[0], "Download Logs")
+                        self.assertTrue(all(
+                            [text for _, text in sheet[0]]
+                            == ["Sr. No.", "Downloaded at", "Downloaded by", "File name",
+                                "File type", "Page", "Records", "Scope", "IP address", "Device"]
+                            for sheet in sheets
+                        ))
+                        rows = [[text for _, text in row] for row in sheets[0]]
+                        rows += [[text for _, text in row]
+                                 for sheet in sheets[1:] for row in sheet[1:]]
+                        self.assertEqual(len(self.xlsx_print_title_rows()), count)
                         self.assertEqual(
                             self.xlsx_header_styles(),
                             [(color.removeprefix("#"), True, "151417", "solid")
                              for color in XLSX_HEADER_COLORS * 2],
                         )
-                        self.assertEqual(self.xlsx_filter_range(), f"A1:J{len(rows)}")
+                        self.assertEqual(self.xlsx_filter_range(), "A1:J2")
                         self.assertEqual(rows[1][2], "=1+1")
                     self.assertEqual(rows[0][:4], ["Sr. No.", "Downloaded at", "Downloaded by", "File name"])
                     self.assertEqual(len(rows), count + 1)

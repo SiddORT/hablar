@@ -10,7 +10,7 @@ import uuid
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Request
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -19,8 +19,8 @@ from admin_auth import (NAME_COLUMNS, client_details, locked_session, require_in
 from auth_crypto import decrypt, decrypt_value
 from auth_store import insert_record, instant, now
 from display_settings import load_display_settings
-from waitlist_export import (MEDIA_TYPES, XlsxRowLimitExceeded, check_xlsx_row_count,
-                             async_csv_chunks, csv_text, signed_up, xlsx_file)
+from waitlist_export import (MEDIA_TYPES, async_csv_chunks, csv_text, signed_up,
+                             xlsx_file)
 
 logger = logging.getLogger("hablar.downloads")
 router = APIRouter(prefix="/api/auth/download-logs", tags=["auth"])
@@ -309,10 +309,6 @@ async def export_download_logs(request: Request, payload: DownloadLogExportInput
         else:
             rows = []
             matches = await _matching_records(conn, payload, display, payload.search)
-            try:
-                check_xlsx_row_count(len(matches))
-            except XlsxRowLimitExceeded as error:
-                raise HTTPException(status_code=413, detail=str(error)) from error
             for number, (row, item) in enumerate(matches, 1):
                 rows.append((
                     number, signed_up(row["downloaded_at"], display),

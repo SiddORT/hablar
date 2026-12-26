@@ -37,9 +37,8 @@ from system_settings import router as settings_router
 from communication_settings import load_email_configuration, router as communication_router
 from message_templates import load_delivery, router as templates_router
 from display_settings import load_display_settings
-from waitlist_export import (HEADERS as WAITLIST_EXPORT_HEADERS, XlsxRowLimitExceeded,
-                             async_csv_chunks, build_xlsx, check_xlsx_row_count,
-                             csv_contact_row, signed_up)
+from waitlist_export import (HEADERS as WAITLIST_EXPORT_HEADERS, async_csv_chunks,
+                             build_xlsx, csv_contact_row, signed_up)
 from download_log import (DateRange, import_waitlist_exports, logged_download,
                           router as download_log_router)
 from auth_store import audit, now, provision, reconcile, reconciliation_loop, stamp
@@ -762,10 +761,6 @@ async def export_waitlist_contacts(request: Request, payload: WaitlistExportInpu
             )
         else:
             records = await _signups_in_range(connection, payload, display)
-            try:
-                check_xlsx_row_count(len(records))
-            except XlsxRowLimitExceeded as error:
-                raise HTTPException(status_code=413, detail=str(error)) from error
             rows = [
                 (
                     *(

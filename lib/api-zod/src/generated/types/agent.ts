@@ -31,4 +31,6 @@ export interface Agent {
   updatedBy: string | null;
   /** @nullable */
   updatedAt: Date | null;
+  /** @nullable */
+  lastInvitedAt: Date | null;
 }

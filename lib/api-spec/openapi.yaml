@@ -98,6 +98,82 @@ paths:
         "403": {description: Same-origin intent required}
         "404": {description: Agent not found}
         "422": {description: Invalid status}
+  /auth/agents/{id}/invitation:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: sendAgentInvitation
+      tags: [auth]
+      summary: Email an Active agent a one-time link to set a password
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      responses:
+        "200":
+          description: Whether the mail server accepted the invitation
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentInvitationResult"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: Agent not found}
+        "409": {description: The invitation cannot be sent; the detail says why}
+  /agent/set-password:
+    post:
+      operationId: setAgentPassword
+      tags: [agents]
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentPasswordInput"}
+      responses:
+        "204": {description: Password set and link used up}
+        "400": {description: Link invalid or expired}
+        "403": {description: Same-origin intent required}
+        "422": {description: Password not acceptable}
+        "429": {description: Too many attempts}
+  /agent/login:
+    post:
+      operationId: agentLogin
+      tags: [agents]
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentLoginInput"}
+      responses:
+        "200":
+          description: Agent session started
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentSession"}
+        "401": {description: Invalid credentials}
+        "403": {description: Same-origin intent required}
+        "429": {description: Too many attempts}
+  /agent/session:
+    get:
+      operationId: getAgentSession
+      tags: [agents]
+      responses:
+        "200":
+          description: Current agent session
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentSession"}
+        "401": {description: No active agent session}
+  /agent/logout:
+    post:
+      operationId: agentLogout
+      tags: [agents]
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      responses:
+        "204": {description: Session invalidated}
+        "503": {description: Session invalidated but logout audit could not be saved}
   /agents/register:
     post:
       operationId: registerAgent
@@ -765,6 +841,13 @@ components:
       schema:
         type: string
         enum: [admin]
+    AgentIntent:
+      in: header
+      name: X-Hablar-Intent
+      required: true
+      schema:
+        type: string
+        enum: [agent]
   responses:
     AdminSession:
       description: Authenticated superadmin session
@@ -775,7 +858,7 @@ components:
   schemas:
     TemplateEvent:
       type: string
-      enum: [waitlist_confirmation, admin_signup_notice, agent_registration]
+      enum: [waitlist_confirmation, admin_signup_notice, agent_registration, agent_invitation]
     TemplateChannel:
       type: string
       enum: [email, sms]
@@ -876,7 +959,7 @@ components:
         status: {type: string, enum: [Active, Inactive]}
     Agent:
       type: object
-      required: [id, name, dateOfBirth, pincode, city, state, country, addressLine1, addressLine2, email, mobileCountry, mobile, about, source, status, createdAt, createdBy, updatedBy, updatedAt]
+      required: [id, name, dateOfBirth, pincode, city, state, country, addressLine1, addressLine2, email, mobileCountry, mobile, about, source, status, createdAt, createdBy, updatedBy, updatedAt, lastInvitedAt]
       properties:
         id: {type: string, format: uuid}
         dateOfBirth: {type: string, format: date}
@@ -897,6 +980,36 @@ components:
         createdBy: {type: [string, "null"]}
         updatedBy: {type: [string, "null"]}
         updatedAt: {type: [string, "null"], format: date-time}
+        lastInvitedAt: {type: [string, "null"], format: date-time}
+    AgentInvitationResult:
+      type: object
+      required: [sent, message]
+      properties:
+        sent: {type: boolean}
+        message: {type: string}
+    AgentPasswordInput:
+      type: object
+      additionalProperties: false
+      required: [token, password]
+      properties:
+        token: {type: string, minLength: 1, maxLength: 128}
+        password: {type: string, minLength: 12, maxLength: 1024}
+    AgentLoginInput:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: {type: string, minLength: 1, maxLength: 254}
+        password: {type: string, minLength: 1, maxLength: 1024}
+    AgentSession:
+      type: object
+      required: [authenticated, role, name, idleExpiresAt, absoluteExpiresAt]
+      properties:
+        authenticated: {type: boolean}
+        role: {type: string, enum: [agent]}
+        name: {type: string}
+        idleExpiresAt: {type: string, format: date-time}
+        absoluteExpiresAt: {type: string, format: date-time}
     AgentPage:
       type: object
       required: [items, total, page, pageSize, totalPages]

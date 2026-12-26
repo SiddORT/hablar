@@ -1,8 +1,8 @@
 # HABLAR private portals and authentication
 
-`/portals` and `/portal` select a portal; Admin sign-in and agent registration
-(`/portals/agent-registration`) are available. `/admin` is the superadmin
-workspace.
+`/portals` and `/portal` select a portal; Admin sign-in, agent registration
+(`/portals/agent-registration`) and agent sign-in (`/portals/agent-login`) are
+available. `/admin` is the superadmin workspace.
 
 ## Agents
 
@@ -12,12 +12,47 @@ new API. Each personal field is encrypted in its own column (see
 mobile (both unique), using the authentication derivation; contact-data
 encryption and `SESSION_SECRET` are unchanged. Search decrypts rows before
 paging. Public registrations (`POST /api/agents/register`) are always stored as
-self-registered and Inactive; admin-added agents are Active. There is no delete
-and no agent sign-in.
+self-registered and Inactive; admin-added agents are Active. There is no delete.
 
 `GET /api/pincodes/{pincode}` and both save paths call India Post's public
 service (`api.postalpincode.in`), so the API needs outbound HTTPS to it. If it
 is unavailable, city and state are typed manually and the country is India.
+
+## Agent invitation and sign-in
+
+Apply `0013_agent_sign_in.sql` before starting this API version, and set
+`PUBLIC_APP_URL` to the site's public `https://` address (a base path is
+allowed). Links are built only from it, never from request headers. Without it,
+**Send invitation** explains that it cannot send.
+
+- **Send invitation** (`POST /api/auth/agents/{id}/invitation`, superadmin only)
+  works for Active agents. It also explains why it cannot send when the Agent
+  invitation email template is inactive or unreadable, or email is not set up.
+  The Agents page shows when the mail server last accepted an invitation.
+- The email links to `/portals/agent-set-password#token=…`. Only a keyed hash of
+  the token is stored. The link works once and lasts 72 hours
+  (`AGENT_INVITE_SECONDS`, up to 604800). A new invitation replaces earlier
+  links; changing the agent's email or making them Inactive invalidates the link.
+- Setting a password (12–1024 characters) ends the agent's sessions. Passwords
+  use the same scrypt and per-column encryption as the superadmin's. There is no
+  forgot-password screen: resend an invitation.
+- `/api/agent/set-password`, `login`, `session` and `logout`. Writes require
+  `X-Hablar-Intent: agent` and an approved Origin. The `hablar_agent` cookie is
+  scoped to `/api/agent`. Agent sessions have an agent id and no user id, so no
+  admin operation accepts them, and agent operations do not accept admin
+  sessions. Lifetimes are the `AUTH_IDLE_SECONDS` and `AUTH_ABSOLUTE_SECONDS`
+  values; the welcome page does not extend the idle time.
+- Attempts are limited to 10 per email (or link) and 30 per IP in 15 minutes, in
+  buckets separate from the superadmin's. Sign-in errors are the same for an
+  unknown email, a wrong password and an Inactive agent.
+- Making an agent Inactive ends their sessions immediately. Reactivating does not
+  restore sessions or links.
+- Activity Logs shows agent sessions as "Name (Agent)" with sign-in and sign-out,
+  and `agent_invitation_requested`, `_sent` or `_failed` under the superadmin's
+  session. No passwords, links or addresses are recorded.
+
+Disposable-schema checks, no real email:
+`cd artifacts/api-server && COMMUNICATION_POSTGRES_TESTS=1 PYTHONPATH=.:tests uv run --locked python -m unittest test_agent_sign_in -v`.
 
 ## Setup (no production action is automatic)
 
@@ -246,9 +281,11 @@ filtered by audience, channel and event.
 | Waitlist confirmation | All audiences only | The person signing up | `{{signup_time}}` |
 | Admin new-signup notice | Admin | Administrator notification address | `{{submission_time}}` |
 | New agent registration notice | Admin | Administrator notification address | `{{registration_time}}` |
+| Agent invitation | Agents | The invited agent | `{{agent_name}}`, `{{invitation_link}}`, `{{link_expiry}}` |
 
-There are no Callers events, and nothing is filed under Agents yet. The one-time
-launch update is not a template and cannot be edited here.
+An invitation email must keep `{{invitation_link}}` in both versions. Its preview
+and test send use a sample link that does not work. There are no Callers events.
+The one-time launch update is not a template and cannot be edited here.
 
 Apply `0012_message_templates.sql` through the migration process above before
 starting this API version. Without the table the API cannot read the toggles, so

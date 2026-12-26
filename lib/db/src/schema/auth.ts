@@ -1,4 +1,6 @@
-import { customType, foreignKey, index, pgTable, smallint, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { check, customType, foreignKey, index, pgTable, smallint, uuid } from "drizzle-orm/pg-core";
+import { agentsTable } from "./agents";
 
 const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
   dataType: () => "bytea",
@@ -28,7 +30,9 @@ export const usersTable = pgTable("users", {
 });
 export const authSessionsTable = pgTable("auth_sessions", {
   id: uuid("id").primaryKey(),
-  userId: uuid("user_id").notNull().references(() => usersTable.id),
+  // A session belongs to a user or to an agent, never both.
+  userId: uuid("user_id").references(() => usersTable.id),
+  agentId: uuid("agent_id").references(() => agentsTable.id),
   tokenHash: bytea("token_hash").unique(),
   startTime: bytea("start_time"),
   lastActivity: bytea("last_activity"),
@@ -44,17 +48,25 @@ export const authSessionsTable = pgTable("auth_sessions", {
   pendingLogoutIp: bytea("pending_logout_ip"),
   pendingLogoutUserAgent: bytea("pending_logout_user_agent"),
   keyVersion: keyVersion(),
-}, (table) => [index("auth_sessions_user_idx").on(table.userId)]);
+}, (table) => [
+  index("auth_sessions_user_idx").on(table.userId),
+  index("auth_sessions_agent_idx").on(table.agentId),
+  check("auth_sessions_owner_check", sql`num_nonnulls(${table.userId}, ${table.agentId}) = 1`),
+]);
 export const authAuditTable = pgTable("auth_audit", {
   id: uuid("id").primaryKey(),
-  userId: uuid("user_id").notNull().references(() => usersTable.id),
+  userId: uuid("user_id").references(() => usersTable.id),
+  agentId: uuid("agent_id").references(() => agentsTable.id),
   sessionId: uuid("session_id").notNull().references(() => authSessionsTable.id),
   event: bytea("event"),
   occurredAt: bytea("occurred_at"),
   ip: bytea("ip"),
   userAgent: bytea("user_agent"),
   keyVersion: keyVersion(),
-}, (table) => [index("auth_audit_session_idx").on(table.sessionId)]);
+}, (table) => [
+  index("auth_audit_session_idx").on(table.sessionId),
+  check("auth_audit_owner_check", sql`num_nonnulls(${table.userId}, ${table.agentId}) = 1`),
+]);
 export const authThrottlesTable = pgTable("auth_throttles", {
   lookupHash: bytea("lookup_hash").primaryKey(),
   keyVersion: keyVersion(),

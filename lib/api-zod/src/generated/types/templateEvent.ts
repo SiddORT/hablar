@@ -13,4 +13,5 @@ export const TemplateEvent = {
   waitlist_confirmation: 'waitlist_confirmation',
   admin_signup_notice: 'admin_signup_notice',
   agent_registration: 'agent_registration',
+  agent_invitation: 'agent_invitation',
 } as const;

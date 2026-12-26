@@ -1,0 +1,278 @@
+"""Agent invitations and sign-in in an isolated PostgreSQL schema. No email is sent."""
+import json
+import os
+import re
+import smtplib
+import unittest
+import uuid
+from unittest.mock import AsyncMock, patch
+
+os.environ.setdefault("SESSION_SECRET", "test-only-session-secret-32-bytes-long")
+
+import agent_auth
+import agents
+import fastapi_app
+import test_communication_settings as settings_tests
+from auth_crypto import decrypt, lookup
+from auth_store import insert_record, now, reconcile, stamp, update_record
+from email_delivery import DEFAULT_TEMPLATES, Template, check_template
+
+admin = settings_tests.call
+BASE = "https://hablar.example"
+PASSWORD = "a long agent password"
+EMAIL = "asha@example.com"
+
+
+async def call(method, path, body=None, *, token=None, intent="agent", origin=settings_tests.ORIGIN,
+               cookie=agent_auth.COOKIE):
+    """One request to the application. Returns status, JSON body and any session cookie set."""
+    raw = json.dumps(body).encode() if body is not None else b""
+    headers = [(b"host", b"testserver"), (b"content-type", b"application/json"),
+               (b"origin", origin.encode()), (b"x-hablar-intent", intent.encode())]
+    if token:
+        headers.append((b"cookie", f"{cookie}={token}".encode()))
+    scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.4"}, "http_version": "1.1",
+             "method": method, "scheme": "https", "path": path, "raw_path": path.encode(),
+             "query_string": b"", "root_path": "", "headers": headers,
+             "client": ("127.0.0.1", 12345), "server": ("testserver", 443)}
+    messages = []
+
+    async def receive():
+        return {"type": "http.request", "body": raw, "more_body": False}
+
+    async def send(message):
+        messages.append(message)
+
+    await fastapi_app.app(scope, receive, send)
+    start = next(m for m in messages if m["type"] == "http.response.start")
+    content = b"".join(m.get("body", b"") for m in messages if m["type"] == "http.response.body")
+    session = None
+    for name, value in start["headers"]:
+        if name == b"set-cookie" and value.startswith(f"{agent_auth.COOKIE}=".encode()):
+            session = value.decode().split(";")[0].split("=", 1)[1].strip('"') or None
+    return start["status"], json.loads(content) if content else None, session
+
+
+class InvitationTemplateTests(unittest.TestCase):
+    def test_the_link_cannot_be_removed_from_an_email(self):
+        default = DEFAULT_TEMPLATES["agent_invitation", "email"]
+        for change in ({"text": "Hello", "html": default.html}, {"text": default.text, "html": "<p>Hi</p>"}):
+            self.assertIsNotNone(check_template("agent_invitation", "email",
+                                                Template(subject="Hi", **change)), change)
+        self.assertIsNone(check_template("agent_invitation", "email",
+                                         Template(subject="Hi", text="{{invitation_link}}")))
+
+
+@unittest.skipUnless(os.environ.get("COMMUNICATION_POSTGRES_TESTS") == "1",
+                     "Set COMMUNICATION_POSTGRES_TESTS=1 for disposable database checks.")
+class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
+    sign_in = settings_tests.CommunicationSettingsTests.sign_in
+    events = settings_tests.CommunicationSettingsTests.events
+    asyncTearDown = settings_tests.CommunicationSettingsTests.asyncTearDown
+
+    async def asyncSetUp(self):
+        await settings_tests.CommunicationSettingsTests.asyncSetUp(self)
+        env = patch.dict(os.environ, {"PUBLIC_APP_URL": BASE + "/"})
+        env.start()
+        self.addCleanup(env.stop)
+        sender = patch.object(agents, "send_email", AsyncMock())
+        self.send = sender.start()
+        self.addCleanup(sender.stop)
+        self.id = await self.add_agent(EMAIL, "+919876543210")
+
+    async def add_agent(self, email, mobile, status="Active"):
+        data = {"name": "Asha", "email": email, "mobile": mobile, "mobileCountry": "in"}
+        async with self.pool.acquire() as conn:
+            return (await agents.insert(conn, data, "admin", status))["id"]
+
+    async def invite(self, id=None):
+        return await admin("POST", f"/api/auth/agents/{id or self.id}/invitation")
+
+    async def link(self):
+        """Invite and return the token from the email that would have been sent."""
+        status, body = await self.invite()
+        self.assertEqual((status, body["sent"]), (200, True), body)
+        message = self.send.await_args.args[1]
+        text = message.get_body(("plain",)).get_content()
+        self.assertNotIn("{{", text + message.get_body(("html",)).get_content())
+        return re.search(re.escape(BASE) + r"/portals/agent-set-password#token=([\w-]+)", text).group(1)
+
+    async def set_password(self, token, password=PASSWORD):
+        return (await call("POST", "/api/agent/set-password", {"token": token, "password": password}))[0]
+
+    async def login(self, password=PASSWORD, email=EMAIL, **options):
+        return await call("POST", "/api/agent/login", {"email": email, "password": password}, **options)
+
+    async def session(self, token):
+        return (await call("GET", "/api/agent/session", token=token))[0]
+
+    async def signed_in(self):
+        self.assertEqual(await self.set_password(await self.link()), 204)
+        status, body, token = await self.login()
+        self.assertEqual((status, body["role"], body["name"]), (200, "agent", "Asha"))
+        return token
+
+    async def set_status(self, status):
+        self.assertEqual((await admin("PATCH", f"/api/auth/agents/{self.id}/status",
+                                      {"status": status}))[0], 200)
+
+    async def test_invitation_sign_in_sign_out_and_activity_log(self):
+        self.assertIsNone((await admin("GET", "/api/auth/agents"))[1]["items"][0]["lastInvitedAt"])
+        token = await self.link()
+        self.assertEqual(self.send.await_args.args[1]["To"], EMAIL)
+        self.assertIsNotNone((await admin("GET", "/api/auth/agents"))[1]["items"][0]["lastInvitedAt"])
+        row = await self.pool.fetchrow("SELECT * FROM agent_invitations")
+        self.assertEqual(bytes(row["token_hash"]), lookup("agent-invite", token))
+        self.assertNotIn(token.encode(), b"".join(v for v in row.values() if isinstance(v, bytes)))
+
+        self.assertEqual(await self.set_password(token, "too short"), 422)
+        self.assertEqual(await self.set_password(token), 204)
+        self.assertEqual(await self.set_password(token, "another long password"), 400)
+        status, _, session = await self.login()
+        self.assertEqual(status, 200)
+        self.assertEqual(await self.session(session), 200)
+        self.assertEqual((await call("POST", "/api/agent/logout", token=session))[0], 204)
+        self.assertEqual(await self.session(session), 401)
+
+        status, logs, _ = await call("GET", "/api/auth/logs", token=settings_tests.TOKEN,
+                                     cookie="hablar_admin")
+        self.assertEqual(status, 200)
+        mine = next(item for item in logs["items"] if item["userName"] == "Asha (Agent)")
+        self.assertEqual([e["event"] for e in mine["events"]], ["login", "logout"])
+        names = [e["event"] for item in logs["items"] for e in item["events"]]
+        self.assertIn("agent_invitation_requested", names)
+        self.assertIn("agent_invitation_sent", names)
+        for secret in (PASSWORD, token, session, EMAIL, BASE):
+            self.assertNotIn(secret, json.dumps(logs))
+
+    async def test_expired_and_replaced_links(self):
+        first = await self.link()
+        second = await self.link()
+        self.assertEqual(await self.set_password(first), 400)
+        async with self.pool.acquire() as conn:
+            row = await conn.fetchrow("SELECT * FROM agent_invitations")
+            data = decrypt("agent_invitations", row)
+            await update_record(conn, "agent_invitations", row["id"], {**data, "expiresAt": stamp(now())})
+        self.assertEqual(await self.set_password(second), 400)
+        self.assertEqual(await self.pool.fetchval("SELECT count(*) FROM agent_credentials"), 0)
+
+    async def test_resend_resets_password_and_ends_sessions(self):
+        session = await self.signed_in()
+        token = await self.link()
+        # Until the new link is used, the current password still works.
+        self.assertEqual(await self.session(session), 200)
+        self.assertEqual(await self.set_password(token, "a replacement password"), 204)
+        self.assertEqual(await self.session(session), 401)
+        self.assertEqual((await self.login())[0], 401)
+        self.assertEqual((await self.login("a replacement password"))[0], 200)
+
+    async def test_inactive_agents(self):
+        session = await self.signed_in()
+        token = await self.link()
+        await self.set_status("Inactive")
+        self.assertIsNone(await self.pool.fetchval("SELECT token_hash FROM auth_sessions WHERE agent_id=$1", self.id))
+        await self.set_status("Active")
+        # Reactivating does not bring back the session or the link.
+        self.assertEqual(await self.session(session), 401)
+        self.assertEqual(await self.set_password(token), 400)
+        self.assertEqual((await self.login())[0], 200)
+        await self.set_status("Inactive")
+        self.assertEqual((await self.login())[0], 401)
+        status, body = await self.invite()
+        self.assertEqual((status, body["detail"]), (409, agents.CANNOT_SEND["status"]))
+
+    async def test_email_change_invalidates_the_link(self):
+        token = await self.link()
+        details = {"name": "Asha", "dateOfBirth": "1990-05-20", "pincode": "560001",
+                   "addressLine1": "1 Main Road", "email": EMAIL, "mobileCountry": "in",
+                   "mobile": "+919876543210"}
+        place = {"city": "Bengaluru", "state": "Karnataka", "country": "India"}
+        with patch.object(agents, "lookup_pincode", AsyncMock(return_value=place)):
+            self.assertEqual((await admin("PUT", f"/api/auth/agents/{self.id}", details))[0], 200)
+            self.assertIsNotNone(await self.pool.fetchval("SELECT token_hash FROM agent_invitations"))
+            self.assertEqual((await admin("PUT", f"/api/auth/agents/{self.id}",
+                                          {**details, "email": "new@example.com"}))[0], 200)
+        self.assertEqual(await self.set_password(token), 400)
+
+    async def test_reasons_nothing_can_be_sent(self):
+        async def reason():
+            status, body = await self.invite()
+            self.assertEqual(status, 409)
+            return body["detail"]
+
+        template = "/api/auth/templates/agent_invitation/email"
+        await admin("PUT", template + "/active", {"active": False})
+        self.assertEqual(await reason(), agents.CANNOT_SEND["template_inactive"])
+        await admin("PUT", template + "/active", {"active": True})
+        with patch.dict(os.environ, {"SMTP_HOST": ""}):
+            self.assertEqual(await reason(), agents.CANNOT_SEND["email"])
+        for address in ("", "http://hablar.example", "https://hablar.example?x=1"):
+            with patch.dict(os.environ, {"PUBLIC_APP_URL": address}):
+                self.assertEqual(await reason(), agents.CANNOT_SEND["address"], address)
+        self.send.assert_not_awaited()
+        self.assertEqual(await self.pool.fetchval("SELECT count(*) FROM agent_invitations"), 0)
+
+        self.send.side_effect = smtplib.SMTPRecipientsRefused({EMAIL: (550, b"no")})
+        with self.assertLogs("hablar.agents"):
+            status, body = await self.invite()
+        self.assertEqual((status, body["sent"]), (200, False))
+        self.assertNotIn(EMAIL, body["message"])
+        self.assertIsNone((await admin("GET", "/api/auth/agents"))[1]["items"][0]["lastInvitedAt"])
+
+    async def test_test_send_uses_a_link_that_does_not_work(self):
+        default = DEFAULT_TEMPLATES["agent_invitation", "email"]
+        with patch("message_templates.send_email", AsyncMock()) as send:
+            status, body = await admin("POST", "/api/auth/templates/agent_invitation/email/test",
+                                       {"subject": default.subject, "text": default.text,
+                                        "html": default.html, "recipient": "me@example.com"})
+        self.assertEqual((status, body["sent"]), (200, True), body)
+        self.assertIn(f"{BASE}/portals/agent-set-password#token=sample",
+                      send.await_args.args[1].get_body(("plain",)).get_content())
+        self.assertEqual(await self.set_password("sample"), 400)
+
+    async def test_roles_are_separate(self):
+        session = await self.signed_in()
+        # An agent session is refused by every admin operation, under either cookie name.
+        operations = (("GET", "/api/auth/session"), ("GET", "/api/auth/logs"), ("GET", "/api/auth/agents"),
+                      ("POST", f"/api/auth/agents/{self.id}/invitation"), ("GET", "/api/auth/templates"),
+                      ("GET", "/api/auth/settings/email"), ("POST", "/api/auth/activity"))
+        for cookie in ("hablar_admin", agent_auth.COOKIE):
+            for method, path in operations:
+                status, _, _ = await call(method, path, token=session, intent="admin", cookie=cookie)
+                self.assertEqual(status, 401, (cookie, path))
+        self.assertEqual(await self.session(session), 200)
+        # And the admin session is not an agent session, under either cookie name.
+        for cookie in ("hablar_admin", agent_auth.COOKIE):
+            status, _, _ = await call("GET", "/api/agent/session", token=settings_tests.TOKEN, cookie=cookie)
+            self.assertEqual(status, 401, cookie)
+        self.assertEqual((await admin("GET", "/api/auth/session"))[0], 200)
+        # Writes need the matching intent and this site's origin.
+        for options in ({"intent": "admin"}, {"origin": "https://elsewhere.example"}):
+            self.assertEqual((await self.login(**options))[0], 403, options)
+        self.assertEqual((await admin("POST", f"/api/auth/agents/{self.id}/invitation", intent=False))[0], 403)
+        self.assertEqual((await admin("POST", f"/api/auth/agents/{self.id}/invitation", token=None))[0], 401)
+
+    async def test_errors_do_not_reveal_accounts_and_attempts_are_throttled(self):
+        await self.signed_in()
+        await self.add_agent("never@example.com", "+919876543211")
+        replies = [await self.login("wrong password"), await self.login(email="never@example.com"),
+                   await self.login(email="nobody@example.com")]
+        self.assertEqual({(status, body["detail"]) for status, body, _ in replies},
+                         {(401, agent_auth.BAD_LOGIN)})
+        statuses = [(await self.login("wrong password", email="guess@example.com"))[0] for _ in range(11)]
+        self.assertEqual(statuses, [401] * 10 + [429])
+        # The agent buckets leave the superadmin's sign-in untouched.
+        with patch("admin_auth.check_password", AsyncMock(return_value=False)):
+            status, _, _ = await call("POST", "/api/auth/login",
+                                      {"email": "guess@example.com", "password": "x"}, intent="admin")
+        self.assertEqual(status, 401)
+        self.assertEqual([await self.set_password("guessed") for _ in range(11)], [400] * 10 + [429])
+
+    async def test_reconciliation_keeps_live_agent_sessions(self):
+        session = await self.signed_in()
+        await reconcile(self.pool)
+        self.assertEqual(await self.session(session), 200)
+
+
+if __name__ == "__main__":
+    unittest.main()

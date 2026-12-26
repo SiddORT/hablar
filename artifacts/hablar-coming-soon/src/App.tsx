@@ -12,6 +12,7 @@ import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter
 import NotFound from '@/pages/not-found';
 import LegalPage from '@/pages/legal';
 import PortalsPage from '@/pages/portals';
+import { AgentHomePage, AgentLoginPage, AgentSetPasswordPage } from '@/pages/agent-portal';
 import AdminPage from '@/pages/admin';
 import AgentRegisterPage from '@/pages/agent-register';
 import { usePageSeo } from '@/lib/use-page-seo';
@@ -453,7 +454,7 @@ function Router() {
   const [dockState, setDockState] = useState({ visible: true, launchVisible: true });
   const [showReturnToTop, setShowReturnToTop] = useState(false);
   const isLegalPage = location === '/privacy';
-  const isPortalPage = location === '/portals' || location === '/portal' || location === '/portals/agent-registration' || location === '/admin' || location.startsWith('/admin/');
+  const isPortalPage = location === '/portals' || location === '/portal' || location.startsWith('/portals/') || location === '/admin' || location.startsWith('/admin/');
   usePageSeo(location);
   useEffect(() => {
     const scrollport = document.querySelector<HTMLElement>('.app-scrollport');
@@ -559,6 +560,9 @@ function Router() {
             <Route path="/portals" component={PortalsPage} />
             <Route path="/portal" component={PortalsPage} />
             <Route path="/portals/agent-registration" component={AgentRegisterPage} />
+            <Route path="/portals/agent-set-password" component={AgentSetPasswordPage} />
+            <Route path="/portals/agent-login" component={AgentLoginPage} />
+            <Route path="/portals/agent" component={AgentHomePage} />
             <Route path="/admin/masters/languages" component={AdminPage} />
             <Route path="/admin/*?" component={AdminPage} />
             <Route path="/privacy"><LegalPage footer={<Footer />} /></Route>

@@ -81,9 +81,11 @@ async def save_session(conn, row, data, token_hash):
     await update_record(conn, "auth_sessions", row["id"], data, token_hash=token_hash)
 
 
-async def audit(conn, event_id, user_id, session_id, data):
+async def audit(conn, event_id, user_id, session_id, data, agent_id=None):
+    """user_id is None for an agent's own sign-in and sign-out."""
+    owner = {"agent_id": agent_id} if agent_id else {"user_id": user_id}
     await insert_record(conn, "auth_audit", event_id, data, "ON CONFLICT (id) DO NOTHING",
-                        id=event_id, user_id=user_id, session_id=session_id)
+                        id=event_id, session_id=session_id, **owner)
 
 
 def expired(data, at):
@@ -104,7 +106,8 @@ async def flush_logout(conn, row, data):
     event = data.get("pending_logout")
     if not event:
         return
-    await audit(conn, uuid.UUID(data["logout_event_id"]), row["user_id"], row["id"], event)
+    await audit(conn, uuid.UUID(data["logout_event_id"]), row["user_id"], row["id"], event,
+                agent_id=row.get("agent_id"))
     data.pop("pending_logout")
     await save_session(conn, row, data, None)
 

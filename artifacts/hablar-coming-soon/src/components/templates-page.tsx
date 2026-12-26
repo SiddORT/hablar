@@ -20,7 +20,6 @@ const AUDIENCES = ['all', 'Admin', 'Agents', 'Callers'].map((value) => ({ value,
 const CHANNELS = [{ value: 'all', label: 'All channels' }, { value: 'email', label: 'Email' }, { value: 'sms', label: 'SMS' }];
 const EMPTY: Record<string, string> = {
   Callers: 'There are no caller templates, because the app has no caller events yet.',
-  Agents: 'No templates are filed under Agents yet.',
 };
 
 type Filters = { audience: string; channel: string; event: string };

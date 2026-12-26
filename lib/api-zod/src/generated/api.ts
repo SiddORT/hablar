@@ -48,7 +48,8 @@ export const GetAgentsResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "createdBy": zod.string().nullable(),
   "updatedBy": zod.string().nullable(),
-  "updatedAt": zod.coerce.date().nullable()
+  "updatedAt": zod.coerce.date().nullable(),
+  "lastInvitedAt": zod.coerce.date().nullable()
 })),
   "total": zod.number().int(),
   "page": zod.number().int(),
@@ -115,7 +116,8 @@ export const CreateAgentResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "createdBy": zod.string().nullable(),
   "updatedBy": zod.string().nullable(),
-  "updatedAt": zod.coerce.date().nullable()
+  "updatedAt": zod.coerce.date().nullable(),
+  "lastInvitedAt": zod.coerce.date().nullable()
 })
 
 
@@ -181,7 +183,8 @@ export const UpdateAgentResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "createdBy": zod.string().nullable(),
   "updatedBy": zod.string().nullable(),
-  "updatedAt": zod.coerce.date().nullable()
+  "updatedAt": zod.coerce.date().nullable(),
+  "lastInvitedAt": zod.coerce.date().nullable()
 })
 
 
@@ -216,8 +219,85 @@ export const SetAgentStatusResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "createdBy": zod.string().nullable(),
   "updatedBy": zod.string().nullable(),
-  "updatedAt": zod.coerce.date().nullable()
+  "updatedAt": zod.coerce.date().nullable(),
+  "lastInvitedAt": zod.coerce.date().nullable()
 })
+
+
+/**
+ * @summary Email an Active agent a one-time link to set a password
+ */
+export const SendAgentInvitationParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const SendAgentInvitationHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const SendAgentInvitationResponse = zod.object({
+  "sent": zod.boolean(),
+  "message": zod.string()
+})
+
+
+export const SetAgentPasswordHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const setAgentPasswordBodyTokenMax = 128;
+
+export const setAgentPasswordBodyPasswordMin = 12;
+export const setAgentPasswordBodyPasswordMax = 1024;
+
+
+
+export const SetAgentPasswordBody = zod.object({
+  "token": zod.string().min(1).max(setAgentPasswordBodyTokenMax),
+  "password": zod.string().min(setAgentPasswordBodyPasswordMin).max(setAgentPasswordBodyPasswordMax)
+})
+
+export const SetAgentPasswordResponse = zod.void()
+
+
+export const AgentLoginHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const agentLoginBodyEmailMax = 254;
+
+export const agentLoginBodyPasswordMax = 1024;
+
+
+
+export const AgentLoginBody = zod.object({
+  "email": zod.string().min(1).max(agentLoginBodyEmailMax),
+  "password": zod.string().min(1).max(agentLoginBodyPasswordMax)
+})
+
+export const AgentLoginResponse = zod.object({
+  "authenticated": zod.boolean(),
+  "role": zod.enum(['agent']),
+  "name": zod.string(),
+  "idleExpiresAt": zod.coerce.date(),
+  "absoluteExpiresAt": zod.coerce.date()
+})
+
+
+export const GetAgentSessionResponse = zod.object({
+  "authenticated": zod.boolean(),
+  "role": zod.enum(['agent']),
+  "name": zod.string(),
+  "idleExpiresAt": zod.coerce.date(),
+  "absoluteExpiresAt": zod.coerce.date()
+})
+
+
+export const AgentLogoutHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const AgentLogoutResponse = zod.void()
 
 
 /**
@@ -536,7 +616,7 @@ export const SetLanguageStatusResponse = zod.object({
  */
 export const GetMessageTemplatesResponse = zod.object({
   "items": zod.array(zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation']),
   "channel": zod.enum(['email', 'sms']),
   "name": zod.string(),
   "audience": zod.string().nullable(),
@@ -552,12 +632,12 @@ export const GetMessageTemplatesResponse = zod.object({
  * @summary Read one template
  */
 export const GetMessageTemplateParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation']),
   "channel": zod.enum(['email', 'sms'])
 })
 
 export const GetMessageTemplateResponse = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation']),
   "channel": zod.enum(['email', 'sms']),
   "name": zod.string(),
   "audience": zod.string().nullable(),
@@ -579,7 +659,7 @@ export const GetMessageTemplateResponse = zod.object({
  * @summary Save wording; audited
  */
 export const SaveMessageTemplateParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation']),
   "channel": zod.enum(['email', 'sms'])
 })
 
@@ -602,7 +682,7 @@ export const SaveMessageTemplateBody = zod.object({
 })
 
 export const SaveMessageTemplateResponse = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation']),
   "channel": zod.enum(['email', 'sms']),
   "name": zod.string(),
   "audience": zod.string().nullable(),
@@ -624,7 +704,7 @@ export const SaveMessageTemplateResponse = zod.object({
  * @summary Restore the default wording; audited
  */
 export const RestoreMessageTemplateParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation']),
   "channel": zod.enum(['email', 'sms'])
 })
 
@@ -633,7 +713,7 @@ export const RestoreMessageTemplateHeader = zod.object({
 })
 
 export const RestoreMessageTemplateResponse = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation']),
   "channel": zod.enum(['email', 'sms']),
   "name": zod.string(),
   "audience": zod.string().nullable(),
@@ -655,7 +735,7 @@ export const RestoreMessageTemplateResponse = zod.object({
  * @summary Turn a template on or off; audited
  */
 export const SetMessageTemplateActiveParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation']),
   "channel": zod.enum(['email', 'sms'])
 })
 
@@ -668,7 +748,7 @@ export const SetMessageTemplateActiveBody = zod.object({
 })
 
 export const SetMessageTemplateActiveResponse = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation']),
   "channel": zod.enum(['email', 'sms']),
   "name": zod.string(),
   "audience": zod.string().nullable(),
@@ -690,7 +770,7 @@ export const SetMessageTemplateActiveResponse = zod.object({
  * @summary Render unsaved content with sample values
  */
 export const PreviewMessageTemplateParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation']),
   "channel": zod.enum(['email', 'sms'])
 })
 
@@ -724,7 +804,7 @@ export const PreviewMessageTemplateResponse = zod.object({
  * @summary Send the content to one address; audited and rate limited
  */
 export const SendTestMessageTemplateParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration'])
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation'])
 })
 
 export const SendTestMessageTemplateHeader = zod.object({

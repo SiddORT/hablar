@@ -23,7 +23,10 @@ export default function PortalsPage() {
           <span className="portal-card__icon" aria-hidden="true"><Headphones size={22} /></span>
           <h2>Agent</h2>
           <p>A place for our listeners to settle in before each conversation.</p>
-          <Link href="/portals/agent-registration" className="button-primary portal-card__action" data-testid="link-portal-agent">
+          <Link href="/portals/agent-login" className="button-primary portal-card__action" data-testid="link-portal-agent-login">
+            Agent sign in <ArrowUpRight size={17} aria-hidden="true" />
+          </Link>
+          <Link href="/portals/agent-registration" className="admin-back portal-card__more" data-testid="link-portal-agent">
             Register as an agent <ArrowUpRight size={17} aria-hidden="true" />
           </Link>
         </li>

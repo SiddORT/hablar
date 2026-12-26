@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
-  getAgents, createAgent, updateAgent, setAgentStatus, getAdminSession,
+  getAgents, createAgent, updateAgent, setAgentStatus, sendAgentInvitation, getAdminSession,
   type Agent, type AgentInput, type AgentPage,
 } from '@workspace/api-client-react';
-import { Headphones, Pencil, Plus, Power, RefreshCw, Search, X } from 'lucide-react';
+import { Headphones, Mail, Pencil, Plus, Power, RefreshCw, Search, X } from 'lucide-react';
 import { AgentForm, formatMobile } from '@/components/agent-form';
 import { TablePager } from '@/components/table-pager';
 import { AuditCell } from '@/components/audit-cell';
@@ -33,6 +33,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
   const [editing, setEditing] = useState<Editing>(null);
   const [saving, setSaving] = useState(false);
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
+  const [sendingIds, setSendingIds] = useState<Set<string>>(new Set());
   const pendingIds = useRef(new Set<string>());
   const busy = useRef(false);
   const mounted = useRef(true);
@@ -148,6 +149,32 @@ export function AgentMaster({ onAuthLost, when }: Props) {
     }
   }
 
+  async function invite(agent: Agent) {
+    if (pendingIds.current.has(agent.id)) return;
+    pendingIds.current.add(agent.id);
+    setBusyIds((s) => new Set(s).add(agent.id));
+    setSendingIds((s) => new Set(s).add(agent.id));
+    setNotice(null);
+    try {
+      const result = await sendAgentInvitation(agent.id, WRITE);
+      if (!mounted.current) return;
+      setNotice({ kind: result.sent ? 'success' : 'error', text: `${agent.name}: ${result.message}` });
+      refresh();
+    } catch (err) {
+      const msg = await explain(err, 'The invitation could not be sent.');
+      if (!mounted.current) return;
+      if (msg) setNotice({ kind: 'error', text: msg });
+      refresh();
+    } finally {
+      pendingIds.current.delete(agent.id);
+      if (mounted.current) {
+        const without = (s: Set<string>) => { const n = new Set(s); n.delete(agent.id); return n; };
+        setBusyIds(without);
+        setSendingIds(without);
+      }
+    }
+  }
+
   const data = state.kind === 'ok' ? state.data : state.kind === 'loading' ? state.prev : undefined;
   const loading = state.kind === 'loading';
   const showSkeleton = loading && !data;
@@ -256,6 +283,8 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                   ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 8 }, (_, j) => <td key={j}><i /></td>)}</tr>)
                   : items.map((agent, i) => {
                     const rowBusy = busyIds.has(agent.id);
+                    const sending = sendingIds.has(agent.id);
+                    const saving = rowBusy && !sending;
                     return (
                       <tr key={agent.id} data-testid={`row-agent-${agent.id}`}>
                         <td className="lm-sr">{startRow + i + 1}</td>
@@ -264,16 +293,25 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                         <td>{agent.city}<span className="aw-sub">{agent.state}</span></td>
                         <AuditCell by={agent.createdBy} at={agent.createdAt} when={when} />
                         <AuditCell by={agent.updatedBy} at={agent.updatedAt} when={when} />
-                        <td><span className={`aw-pill ${agent.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-agent-${agent.id}`}>{agent.status}</span></td>
+                        <td><span className={`aw-pill ${agent.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-agent-${agent.id}`}>{agent.status}</span>
+                          {agent.lastInvitedAt && <span className="aw-sub" data-testid={`text-invited-agent-${agent.id}`}>Invited {when(agent.lastInvitedAt)}</span>}
+                        </td>
                         <td>
-                          <div className="lm-actions">
+                          <div className="lm-actions ag-actions">
+                            {agent.status === 'Active' && (
+                              <button type="button" className="aw-btn aw-btn--sm aw-act aw-act--events" disabled={rowBusy || loading} onClick={() => void invite(agent)}
+                                aria-label={`${agent.lastInvitedAt ? 'Resend' : 'Send'} invitation to ${agent.name}`} data-testid={`button-invite-agent-${agent.id}`}>
+                                <Mail size={14} aria-hidden="true" />
+                                <span className="lm-lbl">{sending ? 'Sending…' : agent.lastInvitedAt ? 'Resend invitation' : 'Send invitation'}</span>
+                              </button>
+                            )}
                             <button type="button" className="aw-btn aw-btn--sm aw-act aw-act--edit" disabled={rowBusy || loading} onClick={(e) => open(e, { mode: 'edit', agent })} aria-label={`Edit ${agent.name}`} data-testid={`button-edit-agent-${agent.id}`}>
                               <Pencil size={14} aria-hidden="true" /> <span className="lm-lbl">Edit</span>
                             </button>
                             <button type="button" className={`aw-btn aw-btn--sm aw-act ${agent.status === 'Active' ? 'aw-act--off' : 'aw-act--on'}`} disabled={rowBusy || loading} onClick={() => void toggle(agent)}
                               aria-label={`${agent.status === 'Active' ? 'Deactivate' : 'Activate'} ${agent.name}`} data-testid={`button-toggle-agent-${agent.id}`}>
-                              <Power size={14} aria-hidden="true" className={rowBusy ? 'aw-spin' : undefined} />
-                              <span className="lm-lbl">{rowBusy ? 'Saving…' : agent.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
+                              <Power size={14} aria-hidden="true" className={saving ? 'aw-spin' : undefined} />
+                              <span className="lm-lbl">{saving ? 'Saving…' : agent.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
                             </button>
                           </div>
                         </td>

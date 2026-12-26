@@ -54,8 +54,8 @@ def client_details(request):
     return {"ip": peer, "user_agent": request.headers.get("user-agent", "")[:512]}
 
 
-def require_intent(request):
-    if request.headers.get("x-hablar-intent") != "admin":
+def require_intent(request, intent="admin"):
+    if request.headers.get("x-hablar-intent") != intent:
         raise HTTPException(403, "Same-origin admin request required.")
     if request.headers.get("sec-fetch-site") not in (None, "same-origin", "none"):
         raise HTTPException(403, "Same-origin admin request required.")
@@ -86,11 +86,11 @@ def session_response(data):
             "absoluteExpiresAt": data["absolute_deadline"]}
 
 
-async def throttle(pool, email, ip):
+async def throttle(pool, email, ip, scope=""):
     """Count every attempt before KDF, across workers/restarts; no account lockout."""
     at = now()
-    keys = sorted([(lookup("throttle-email", email), 10),
-                   (lookup("throttle-ip", ip or "unknown"), 30)], key=lambda entry: entry[0])
+    keys = sorted([(lookup(f"{scope}throttle-email", email), 10),
+                   (lookup(f"{scope}throttle-ip", ip or "unknown"), 30)], key=lambda entry: entry[0])
     blocked = False
     async with pool.acquire() as conn, conn.transaction():
         for digest, limit in keys:
@@ -121,6 +121,21 @@ async def throttle(pool, email, ip):
                             headers={"Retry-After": "900"})
 
 
+async def check_password(password, verifier):
+    """Costs the same whether or not there is an account: without one, a dummy is checked."""
+    global _dummy_verifier
+    async with _password_slots:
+        if _dummy_verifier is None:
+            _dummy_verifier = await asyncio.to_thread(password_hash, secrets.token_urlsafe(32))
+        valid = await asyncio.to_thread(password_matches, password, verifier or _dummy_verifier)
+    return bool(verifier) and valid
+
+
+async def new_verifier(password):
+    async with _password_slots:
+        return await asyncio.to_thread(password_hash, password)
+
+
 async def authorized(conn, row):
     user = await conn.fetchrow(
         "SELECT u.id,u.role_id,u.enabled,u.key_version,"
@@ -137,8 +152,9 @@ async def locked_session(conn, request):
     token = request.cookies.get(COOKIE, "")
     if not token or len(token) > 128:
         return None, None
-    row = await conn.fetchrow("SELECT * FROM auth_sessions WHERE token_hash=$1 FOR UPDATE",
-                              lookup("session", token))
+    row = await conn.fetchrow(
+        "SELECT * FROM auth_sessions WHERE token_hash=$1 AND user_id IS NOT NULL FOR UPDATE",
+        lookup("session", token))
     if not row:
         return None, None
     data = decrypt("auth_sessions", row)
@@ -158,7 +174,6 @@ async def locked_session(conn, request):
 
 @router.post("/login")
 async def login(request: Request, payload: LoginInput):
-    global _dummy_verifier
     require_intent(request)
     pool = request.app.state.db_pool
     email = payload.email.strip().lower()
@@ -167,11 +182,7 @@ async def login(request: Request, payload: LoginInput):
     async with pool.acquire() as conn:
         user = await conn.fetchrow("SELECT * FROM users WHERE email_lookup_hash=$1", lookup("email", email))
     data = decrypt("users", user) if user else None
-    async with _password_slots:
-        if _dummy_verifier is None:
-            _dummy_verifier = await asyncio.to_thread(password_hash, secrets.token_urlsafe(32))
-        valid = await asyncio.to_thread(password_matches, payload.password,
-                                        data["verifier"] if data else _dummy_verifier)
+    valid = await check_password(payload.password, data["verifier"] if data else None)
     if not valid or not data or not data.get("enabled"):
         raise HTTPException(401, "Email or password is incorrect.")
     token, sid, event_id = secrets.token_urlsafe(32), uuid.uuid4(), uuid.uuid4()
@@ -222,6 +233,10 @@ NAME_COLUMNS = ("u.display_name AS user_display_name, u.name AS user_full_name, 
 
 
 def session_user_name(row):
+    if row.get("agent_id"):
+        name = decrypt_value("agents", row["agent_id"], "name", row.get("agent_name"),
+                             row.get("agent_version"))
+        return f"{name or 'Unknown'} (Agent)"
     for column, alias in (("display_name", "user_display_name"), ("name", "user_full_name")):
         name = decrypt_value("users", row["user_id"], column, row.get(alias), row.get("user_version"))
         if name:
@@ -287,9 +302,10 @@ async def activity_logs(
         # pagination, so matching records outside the first page are included.
         while len(rows) <= limit:
             batch = await conn.fetch(
-                f"SELECT s.*, {NAME_COLUMNS} "
+                f"SELECT s.*, {NAME_COLUMNS}, a.name AS agent_name, a.key_version AS agent_version "
                 "FROM auth_sessions s LEFT JOIN users u ON u.id=s.user_id "
                 "LEFT JOIN roles r ON r.id=u.role_id "
+                "LEFT JOIN agents a ON a.id=s.agent_id "
                 "WHERE ($1::uuid IS NULL OR s.id < $1::uuid) "
                 "ORDER BY s.id DESC LIMIT $2", cursor, batch_size,
             )
@@ -332,7 +348,7 @@ async def activity_logs(
         user_name = session_user_name(row)
         end = expired(data, now())
         items.append({
-            "sessionId": str(row["id"]), "userId": str(row["user_id"]),
+            "sessionId": str(row["id"]), "userId": str(row["user_id"] or row.get("agent_id")),
             "userName": user_name,
             "startTime": data["start_time"], "lastActivity": data["last_activity"],
             "idleDeadline": data["idle_deadline"],

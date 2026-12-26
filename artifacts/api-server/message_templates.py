@@ -21,8 +21,8 @@ from auth_store import audit, now, stamp
 from communication_settings import load_email_configuration
 from display_settings import load_display_settings
 from email_delivery import (CHANNELS, DEFAULT_TEMPLATES, EMAIL_LOGO_CID, EMAIL_LOGO_PATH, EVENTS,
-                            Template, check_template, render_template, send_email,
-                            templated_message, valid_email)
+                            Template, check_template, invitation_link, public_app_url,
+                            render_template, send_email, templated_message, valid_email)
 
 router = APIRouter(prefix="/api/auth/templates", tags=["auth"])
 logger = logging.getLogger("hablar.templates")
@@ -125,7 +125,10 @@ def _detail(event, channel, row):
 
 async def _sample_values(pool, event):
     sample = (await load_display_settings(pool)).format(datetime.now(timezone.utc))
-    return {name: sample for name in EVENTS[event]["placeholders"]}
+    # The sample invitation link never matches a real one.
+    fixed = {"agent_name": "Asha",
+             "invitation_link": invitation_link(public_app_url() or "https://example.com", "sample")}
+    return {name: fixed.get(name, sample) for name in EVENTS[event]["placeholders"]}
 
 
 async def _row(conn, event, channel):

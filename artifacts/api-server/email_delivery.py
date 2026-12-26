@@ -13,6 +13,7 @@ from email.message import EmailMessage
 from email.utils import formataddr, parseaddr
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from display_settings import DisplaySettings
 
@@ -38,6 +39,8 @@ AGENT_REGISTRATION_COPY = (
     "HABLAR admin area and open Agents to review the registration."
 )
 SIGN_OFF = "HABLAR — Come as you are. Speak as you feel."
+AGENT_INVITATION_SUBJECT = "Welcome to HABLAR — set your password"
+SET_PASSWORD_PATH = "/portals/agent-set-password"
 _EMAIL_PATTERN = re.compile(r"^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$")
 EMAIL_PAGE_BG = "#f1f6fb"
 EMAIL_TEXT = "#203448"
@@ -158,6 +161,18 @@ EVENTS = {
         "recipient": "The administrator notification address",
         "placeholders": {"registration_time": "When the agent registered"},
     },
+    "agent_invitation": {
+        "name": "Agent invitation",
+        "audience": "Agents",
+        "recipient": "The invited agent",
+        "placeholders": {
+            "agent_name": "The agent's name",
+            "invitation_link": "The one-time link to set a password",
+            "link_expiry": "When the link stops working",
+        },
+        # An email without it would invite nobody.
+        "required": ("invitation_link",),
+    },
 }
 CHANNELS = ("email", "sms")
 _PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z0-9_]*)\s*\}\}")
@@ -239,6 +254,44 @@ DEFAULT_TEMPLATES = {
         subject=AGENT_REGISTRATION_SUBJECT,
         text=f"{AGENT_REGISTRATION_COPY}\n\n{SIGN_OFF}",
     ),
+    ("agent_invitation", "email"): Template(
+        subject=AGENT_INVITATION_SUBJECT,
+        text=("Hello {{agent_name}},\n\n"
+              "Welcome to HABLAR. We are glad to have you with us as one of our listeners.\n\n"
+              "Set your password to sign in to the agent portal:\n{{invitation_link}}\n\n"
+              "The link works once and expires on {{link_expiry}}. If you were not expecting "
+              f"this email, you can ignore it.\n\n{SIGN_OFF}"),
+        html=f"""\
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+  <body style="margin:0;padding:0;background:{EMAIL_PAGE_BG};color:{EMAIL_TEXT};font-family:Arial,Helvetica,sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="{EMAIL_PAGE_BG}" style="background:{EMAIL_PAGE_BG};padding:32px 14px;">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:{EMAIL_SURFACE};border:1px solid {EMAIL_BORDER};border-radius:18px;overflow:hidden;">
+          <tr><td align="center" bgcolor="{EMAIL_SURFACE_SOFT}" style="padding:22px 24px;background:{EMAIL_SURFACE_SOFT};border-bottom:4px solid {EMAIL_GREEN};">
+            <img src="cid:{EMAIL_LOGO_CID}" width="104" alt="HABLAR" style="display:block;width:104px;max-width:100%;height:auto;border:0;">
+          </td></tr>
+          <tr><td height="4" bgcolor="{EMAIL_BLUE}" style="height:4px;background:{EMAIL_BLUE};font-size:0;line-height:4px;">&nbsp;</td></tr>
+          <tr><td style="padding:24px 32px 28px;color:{EMAIL_TEXT};">
+            <h1 style="margin:0 0 18px;font-size:25px;line-height:1.3;color:{EMAIL_TEXT};">Welcome to HABLAR</h1>
+            <p style="margin:0 0 14px;font-size:16px;line-height:1.7;">Hello {{{{agent_name}}}},</p>
+            <p style="margin:0 0 22px;font-size:16px;line-height:1.7;">We are glad to have you with us as one of our listeners. Set your password to sign in to the agent portal.</p>
+            <p style="margin:0 0 22px;"><a href="{{{{invitation_link}}}}" style="display:inline-block;padding:13px 22px;border-radius:999px;background:{EMAIL_BLUE};color:#ffffff;font-weight:bold;text-decoration:none;">Set your password</a></p>
+            <p style="margin:0 0 14px;font-size:13px;line-height:1.6;color:{EMAIL_MUTED};word-break:break-all;">Or open this address: {{{{invitation_link}}}}</p>
+            <p style="margin:0;font-size:13px;line-height:1.6;color:{EMAIL_MUTED};">The link works once and expires on {{{{link_expiry}}}}. If you were not expecting this email, you can ignore it.</p>
+            <p style="margin:26px 0 0;font-size:15px;line-height:1.6;font-weight:bold;color:{EMAIL_GREEN};">{SIGN_OFF}</p>
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>
+""",
+    ),
+    ("agent_invitation", "sms"): Template(
+        text="HABLAR: welcome, {{agent_name}}. Set your password before {{link_expiry}}: {{invitation_link}}",
+    ),
     ("waitlist_confirmation", "sms"): Template(
         text="HABLAR: thank you for signing up for our launch update. We will send it when HABLAR is ready.",
     ),
@@ -270,6 +323,11 @@ def check_template(event: str, channel: str, template: Template) -> str | None:
             return f"{{{{{unknown[:40]}}}}} is not available here. Use only: {names}."
         if "{{" in _PLACEHOLDER.sub("", part):
             return "A placeholder is not closed properly. Write it like {{name}}."
+    if channel == "email":
+        for name in EVENTS[event].get("required", ()):
+            for part in (template.text, template.html):
+                if part.strip() and name not in _PLACEHOLDER.findall(part):
+                    return f"Keep {{{{{name}}}}} in both the plain text and HTML versions."
     return None
 
 
@@ -394,6 +452,26 @@ def agent_registration_message(
         "agent_registration", recipient, template,
         {"registration_time": _when(registered_at, display)},
     )
+
+
+def public_app_url() -> str | None:
+    """The configured public address of the site. Never taken from a request."""
+    value = os.environ.get("PUBLIC_APP_URL", "").strip().rstrip("/")
+    try:
+        parts = urlsplit(value)
+        parts.port  # raises ValueError for an impossible port
+    except ValueError:
+        return None
+    if (parts.scheme != "https" or not parts.hostname or parts.username is not None
+            or parts.password is not None or parts.query or parts.fragment
+            or any(c.isspace() for c in value)):
+        return None
+    return value
+
+
+def invitation_link(base: str, token: str) -> str:
+    # In the fragment, so the token never reaches a web server or its logs.
+    return f"{base}{SET_PASSWORD_PATH}#token={token}"
 
 
 def _send_smtp(settings: EmailSettings, message: EmailMessage) -> None:

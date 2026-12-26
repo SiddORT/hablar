@@ -12,6 +12,7 @@ export const TemplateEvent = {
   waitlist_confirmation: 'waitlist_confirmation',
   admin_signup_notice: 'admin_signup_notice',
   agent_registration: 'agent_registration',
+  agent_invitation: 'agent_invitation',
 } as const;
 
 export type TemplateChannel = typeof TemplateChannel[keyof typeof TemplateChannel];
@@ -178,6 +179,54 @@ export interface Agent {
   updatedBy: string | null;
   /** @nullable */
   updatedAt: string | null;
+  /** @nullable */
+  lastInvitedAt: string | null;
+}
+
+export interface AgentInvitationResult {
+  sent: boolean;
+  message: string;
+}
+
+export interface AgentPasswordInput {
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  token: string;
+  /**
+     * @minLength 12
+     * @maxLength 1024
+     */
+  password: string;
+}
+
+export interface AgentLoginInput {
+  /**
+     * @minLength 1
+     * @maxLength 254
+     */
+  email: string;
+  /**
+     * @minLength 1
+     * @maxLength 1024
+     */
+  password: string;
+}
+
+export type AgentSessionRole = typeof AgentSessionRole[keyof typeof AgentSessionRole];
+
+
+export const AgentSessionRole = {
+  agent: 'agent',
+} as const;
+
+export interface AgentSession {
+  authenticated: boolean;
+  role: AgentSessionRole;
+  name: string;
+  idleExpiresAt: string;
+  absoluteExpiresAt: string;
 }
 
 export interface AgentPage {
@@ -590,6 +639,13 @@ export type AuthIntentParameter = typeof AuthIntentParameter[keyof typeof AuthIn
 
 export const AuthIntentParameter = {
   admin: 'admin',
+} as const;
+
+export type AgentIntentParameter = typeof AgentIntentParameter[keyof typeof AgentIntentParameter];
+
+
+export const AgentIntentParameter = {
+  agent: 'agent',
 } as const;
 
 export type GetAgentsParams = {

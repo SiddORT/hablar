@@ -35,6 +35,11 @@ FIELDS = {
         "address_line2": "addressLine2", "email": "email", "mobile_country": "mobileCountry",
         "mobile": "mobile", "about": "about",
     },
+    "agent_credentials": {
+        "password_algorithm": "verifier.algorithm", "password_salt": "verifier.salt",
+        "password_digest": "verifier.digest",
+    },
+    "agent_invitations": {"sent_at": "sentAt", "expires_at": "expiresAt"},
     "users": {
         "email": "email", "name": "name", "display_name": "display_name", "enabled": "enabled",
         "created_at": "created_at", "password_algorithm": "verifier.algorithm",

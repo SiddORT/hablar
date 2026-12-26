@@ -93,9 +93,9 @@ class TemplateApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_list_save_preview_restore_and_audit(self):
         status, listed = await call("GET", BASE)
-        self.assertEqual((status, len(listed["items"])), (200, 6))
+        self.assertEqual((status, len(listed["items"])), (200, 8))
         self.assertTrue(all(i["active"] and not i["customized"] for i in listed["items"]))
-        self.assertEqual({i["audience"] for i in listed["items"]}, {"Admin", None})
+        self.assertEqual({i["audience"] for i in listed["items"]}, {"Admin", "Agents", None})
         self.assertEqual((await call("GET", f"{BASE}/nothing/email"))[0], 404)
 
         status, preview = await call("POST", CONFIRMATION + "/preview", EDIT)

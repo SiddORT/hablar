@@ -29,7 +29,7 @@ const TEMPLATE_ACTIONS: Record<string, string> = {
 };
 const TEMPLATE_NAMES: Record<string, string> = {
   waitlist_confirmation: 'Waitlist confirmation', admin_signup_notice: 'Admin new-signup notice',
-  agent_registration: 'New agent registration notice',
+  agent_registration: 'New agent registration notice', agent_invitation: 'Agent invitation',
 };
 
 function exportDateRange(event: AdminLog['events'][number]) {

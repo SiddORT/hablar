@@ -35,3 +35,19 @@ export const agentsTable = pgTable("agents", {
   check("agents_source_check", sql`${table.source} IN ('self', 'admin')`),
   check("agents_status_check", sql`${table.status} IN ('Active', 'Inactive')`),
 ]);
+
+// Agent sign-in. id is the agent's id; bytea values are made by the API.
+export const agentCredentialsTable = pgTable("agent_credentials", {
+  id: uuid("id").primaryKey().references(() => agentsTable.id, { onDelete: "cascade" }),
+  passwordAlgorithm: bytea("password_algorithm"),
+  passwordSalt: bytea("password_salt"),
+  passwordDigest: bytea("password_digest"),
+  keyVersion: smallint("key_version").notNull(),
+});
+export const agentInvitationsTable = pgTable("agent_invitations", {
+  id: uuid("id").primaryKey().references(() => agentsTable.id, { onDelete: "cascade" }),
+  tokenHash: bytea("token_hash").unique(),
+  sentAt: bytea("sent_at"),
+  expiresAt: bytea("expires_at"),
+  keyVersion: smallint("key_version").notNull(),
+});

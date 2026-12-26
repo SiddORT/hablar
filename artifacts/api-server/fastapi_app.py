@@ -29,6 +29,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from admin_auth import (client_details, locked_session, require_intent,
                         router as auth_router, unauthorized)
+from agent_auth import router as agent_auth_router
 from agents import public_router as agent_public_router, router as agents_router
 from languages import router as languages_router
 from issues import router as issues_router
@@ -408,6 +409,7 @@ app.include_router(communication_router)
 app.include_router(templates_router)
 app.include_router(agents_router)
 app.include_router(agent_public_router)
+app.include_router(agent_auth_router)
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 
@@ -420,7 +422,7 @@ async def reject_oversized_requests(request: Request, call_next):
              else MAX_BODY_BYTES)
     if content_length and content_length.isdigit() and int(content_length) > limit:
         return JSONResponse(status_code=413, content={"detail": "Request is too large."})
-    if request.url.path.startswith(("/api/auth/", "/api/agents/")):
+    if request.url.path.startswith(("/api/auth/", "/api/agents/", "/api/agent/")):
         body = bytearray()
         async for chunk in request.stream():
             body.extend(chunk)
@@ -447,6 +449,8 @@ async def validation_error_handler(
                  if _request.url.path == "/api/auth/settings/sms"
                  else "Check the template: a subject of up to 200 characters, HTML up to 50,000, plain text up to 10,000, and a valid email address."
                  if _request.url.path.startswith("/api/auth/templates")
+                 else "Check your details and try again."
+                 if _request.url.path.startswith("/api/agent/")
                  else "Check the agent details: name, date of birth, pincode, address, email, mobile number and introduction."
                  if _request.url.path.startswith(("/api/auth/agents", "/api/agents/", "/api/pincodes/"))
                  else "Enter an issue name of 1–100 characters, an optional description of up to 2000 characters, and valid filters."

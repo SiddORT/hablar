@@ -5,6 +5,7 @@ additionally have keyed lookup hashes so duplicates can be rejected.
 """
 import logging
 import re
+import smtplib
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
@@ -16,11 +17,14 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from slowapi import Limiter
 
 from admin_auth import actor_names, client_details, locked_session, require_intent, unauthorized
+from agent_auth import (create_invitation, end_agent_sessions, invalidate_invitation, last_invited,
+                        mark_sent)
 from auth_crypto import FIELDS, decrypt, decrypt_value, lookup
-from auth_store import insert_record, update_record
+from auth_store import audit, insert_record, now, stamp, update_record
 from communication_settings import load_email_configuration
 from display_settings import DisplaySettings, load_display_settings
-from email_delivery import agent_registration_message, send_email
+from email_delivery import (agent_registration_message, event_message, invitation_link, public_app_url,
+                            send_email)
 from message_templates import load_delivery
 from pincodes import PINCODE_PATTERN, LookupUnavailable, lookup_pincode
 
@@ -116,7 +120,7 @@ async def resolved(payload: AgentInput) -> dict:
     return {**data, **place}
 
 
-def agent(row, names):
+def agent(row, names, invited={}):
     # Admin-added agents from before creators were recorded keep showing "Admin".
     creator = "Self-registered" if row["source"] == "self" else names.get(row["created_by"]) or "Admin"
     changed = row["updated_at"] != row["created_at"]
@@ -125,7 +129,8 @@ def agent(row, names):
     return {"id": str(row["id"]), "about": "", **data, "source": row["source"],
             "status": row["status"], "createdAt": row["created_at"].isoformat(),
             "createdBy": creator, "updatedBy": names.get(row["updated_by"]),
-            "updatedAt": row["updated_at"].isoformat() if changed else None}
+            "updatedAt": row["updated_at"].isoformat() if changed else None,
+            "lastInvitedAt": invited.get(row["id"])}
 
 
 def lookups(data):
@@ -172,7 +177,8 @@ async def list_agents(
     shown = rows[(page - 1) * pageSize:page * pageSize]
     async with request.app.state.db_pool.acquire() as conn:
         names = await actor_names(conn, shown)
-    return {"items": [agent(row, names) for row in shown],
+        invited = await last_invited(conn, [row["id"] for row in shown])
+    return {"items": [agent(row, names, invited) for row in shown],
             "total": total, "page": page, "pageSize": pageSize, "totalPages": pages}
 
 
@@ -184,11 +190,12 @@ async def mutate(request, write):
                 return unauthorized()
             row = await write(conn, current["user_id"])
             names = await actor_names(conn, [row]) if row else {}
+            invited = await last_invited(conn, [row["id"]]) if row else {}
     except asyncpg.UniqueViolationError:
         raise HTTPException(409, DUPLICATE) from None
     if row is None:
         raise HTTPException(404, "Agent not found. Refresh the list and try again.")
-    return agent(row, names)
+    return agent(row, names, invited)
 
 
 @router.post("", status_code=201)
@@ -202,17 +209,101 @@ async def create_agent(request: Request, payload: AgentInput):
 async def update_agent(id: UUID, request: Request, payload: AgentInput):
     require_intent(request)
     data = await resolved(payload)
-    # Editing never changes how the agent was added or whether they are active.
-    return await mutate(request, lambda conn, actor: update_record(
-        conn, "agents", id, data, ",updated_at=now()", **lookups(data), updated_by=actor))
+    async def write(conn, actor):
+        previous = await conn.fetchval("SELECT email_lookup_hash FROM agents WHERE id=$1 FOR UPDATE", id)
+        keys = lookups(data)
+        # Editing never changes how the agent was added or whether they are active.
+        row = await update_record(conn, "agents", id, data, ",updated_at=now()", **keys, updated_by=actor)
+        # A link sent to the old address must stop working.
+        if previous is not None and bytes(previous) != keys["email_lookup_hash"]:
+            await invalidate_invitation(conn, id)
+        return row
+
+    return await mutate(request, write)
 
 
 @router.patch("/{id}/status")
 async def set_agent_status(id: UUID, request: Request, payload: AgentStatusInput):
     require_intent(request)
-    return await mutate(request, lambda conn, actor: conn.fetchrow(
-        "UPDATE agents SET status=$2,updated_by=$3,updated_at=now() WHERE id=$1 RETURNING *",
-        id, payload.status, actor))
+    async def write(conn, actor):
+        row = await conn.fetchrow(
+            "UPDATE agents SET status=$2,updated_by=$3,updated_at=now() WHERE id=$1 RETURNING *",
+            id, payload.status, actor)
+        if row and payload.status == "Inactive":
+            await invalidate_invitation(conn, id)
+            await end_agent_sessions(conn, id)
+        return row
+
+    return await mutate(request, write)
+
+
+CANNOT_SEND = {
+    "template_inactive": "The Agent invitation email template is inactive, so nothing was sent. "
+                         "Turn it on in Settings → Templates.",
+    "template_unavailable": "The Agent invitation email template could not be read, so nothing was sent.",
+    "email": "Email is not set up, so nothing was sent. Check Settings → Communication → Email.",
+    "address": "The public app address (PUBLIC_APP_URL) is not configured, so no invitation link "
+               "can be made. Nothing was sent.",
+    "status": "Only Active agents can be invited.",
+}
+
+
+@router.post("/{id}/invitation")
+async def send_invitation(id: UUID, request: Request):
+    require_intent(request)
+    pool = request.app.state.db_pool
+    template, blocked = await load_delivery(pool, "agent_invitation")
+    config, missing = await load_email_configuration(pool)
+    display = await load_display_settings(pool)
+    base = public_app_url()
+
+    async def record(conn, session, action):
+        # Names the action only: never the address or the link.
+        await audit(conn, uuid.uuid4(), session["user_id"], session["id"],
+                    {"event": f"agent_invitation_{action}", "timestamp": stamp(now()),
+                     **client_details(request)})
+
+    async with pool.acquire() as conn, conn.transaction():
+        session, _ = await locked_session(conn, request)
+        if not session:
+            return unauthorized()
+        row = await conn.fetchrow("SELECT * FROM agents WHERE id=$1 FOR UPDATE", id)
+        if row is None:
+            raise HTTPException(404, "Agent not found. Refresh the list and try again.")
+        reason = ("status" if row["status"] != "Active" else blocked
+                  or ("email" if config is None or missing else None)
+                  or (None if base else "address"))
+        if reason:
+            raise HTTPException(409, CANNOT_SEND[reason])
+        data = decrypt("agents", row)
+        token, expires_at = await create_invitation(conn, id)
+        # Committed before sending: without an audit entry, no invitation leaves.
+        await record(conn, session, "requested")
+    message = event_message("agent_invitation", data["email"], template, {
+        # One line, so a name can never break a subject.
+        "agent_name": " ".join(data["name"].split()),
+        "invitation_link": invitation_link(base, token),
+        "link_expiry": display.format(expires_at),
+    })
+    try:
+        await send_email(config, message)
+    except smtplib.SMTPAuthenticationError:
+        failure = "The mail server refused the sign-in. Check the saved username and password."
+    except smtplib.SMTPRecipientsRefused:
+        failure = "The mail server refused the agent's email address."
+    except Exception:
+        # Exception text can include addresses, so it is neither logged nor returned.
+        failure = "The mail server did not accept the invitation. Check the email settings and try again."
+    else:
+        failure = None
+    async with pool.acquire() as conn, conn.transaction():
+        if not failure:
+            await mark_sent(conn, id)
+        await record(conn, session, "failed" if failure else "sent")
+    if failure:
+        logger.warning("An agent invitation could not be sent.")
+        return {"sent": False, "message": failure}
+    return {"sent": True, "message": "Invitation accepted by the mail server."}
 
 
 async def notify_registration(mail_config, template=None, display=DisplaySettings()):

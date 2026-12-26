@@ -73,11 +73,15 @@ body:has(.aw-shell) .lm-dialog .aw-btn:not(.aw-btn--primary):hover:not(:disabled
 body:has(.aw-shell) .aw-event { background: var(--theme-surface); box-shadow: 0 6px 18px rgb(30 24 45 / 7%); }
 body:has(.aw-shell) .aw-events-list { border-left-color: var(--theme-border); }
 
-/* Export window only; the other dialogs keep the shared look. */
-.lm-dialog.ex-dialog { gap: 0; padding: 24px; }
-.lm-dialog.ex-dialog .lm-head { align-items: center; }
-.lm-dialog.ex-dialog .lm-icon { width: 48px; height: 48px; border-radius: 16px; background: var(--panel-tints); color: var(--theme-text); }
-.lm-dialog.ex-dialog .lm-form { gap: 16px; margin-top: 20px; }
+/* Shared admin dialog heading, form spacing and action divider. */
+.lm-dialog .lm-head { align-items: center; }
+.lm-dialog .lm-icon { width: 48px; height: 48px; border-radius: 16px; background: var(--panel-tints); color: var(--theme-text); }
+.lm-dialog .lm-form { gap: 16px; margin-top: 20px; }
+.lm-dialog .agent-form { margin-top: 20px; }
+.lm-dialog .agent-form .agent-actions { grid-column: 1 / -1; }
+.lm-dialog :is(.lm-dialog-actions, .agent-actions) { margin-top: 0; padding-top: 16px; border-top: 1px solid var(--theme-border); }
+
+/* Export-only form controls. */
 .lm-dialog.ex-dialog .aw-choices { margin: 0; }
 .lm-dialog.ex-dialog .aw-choices legend { margin-bottom: 8px; }
 .lm-dialog.ex-dialog .aw-choice { min-height: 48px; padding: 10px 14px; border: 1.5px solid var(--theme-border); border-radius: 16px; }
@@ -86,9 +90,9 @@ body:has(.aw-shell) .aw-events-list { border-left-color: var(--theme-border); }
 /* Unavailable: dashed and muted, but still easy to read. */
 .lm-dialog.ex-dialog .aw-choice:has(input:disabled) { border-style: dashed; border-color: #bbb7c3; background: var(--theme-surface-soft); color: var(--theme-muted); opacity: 1; }
 .lm-dialog.ex-dialog [data-testid="text-export-count"] { padding: 12px 16px; border: 1px solid #e3d9f8; border-radius: 16px; background: #f6f1ff; color: var(--theme-text); font-size: 13px; font-weight: 700; line-height: 1.5; }
-.lm-dialog.ex-dialog .lm-dialog-actions { margin-top: 0; padding-top: 16px; border-top: 1px solid var(--theme-border); }
 @media (max-width: 560px) {
-  .lm-dialog.ex-dialog { padding: 18px 16px 16px; }
+  .lm-dialog { padding: 18px 16px 16px; }
+  .lm-dialog .agent-actions > * { flex: 1 1 auto; }
   .lm-dialog.ex-dialog .lm-dialog-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 

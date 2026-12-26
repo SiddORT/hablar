@@ -194,7 +194,7 @@
 .ag-actions { flex-wrap: wrap; width: max-content; max-width: 232px; margin-left: auto; }
 .lm-stale tbody { opacity: .55; transition: opacity .15s ease; }
 .lm-overlay { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--theme-text) 42%, transparent); animation: aw-pop .16s ease-out; }
-.lm-dialog { position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 24px)); max-height: 90dvh; overflow-y: auto; display: grid; gap: 6px; padding: 22px 22px 20px; border-radius: 18px; background: var(--theme-page); color: var(--theme-text); font-size: 13px; border: 1px solid var(--theme-border); box-shadow: 0 24px 60px color-mix(in srgb, var(--theme-text) 22%, transparent); }
+.lm-dialog { position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 24px)); max-height: 90dvh; overflow-y: auto; display: grid; gap: 0; padding: 24px; border-radius: 18px; background: var(--theme-page); color: var(--theme-text); font-size: 13px; border: 1px solid var(--theme-border); box-shadow: 0 24px 60px color-mix(in srgb, var(--theme-text) 22%, transparent); }
 .lm-dialog:focus { outline: none; }
 .lm-head { display: flex; align-items: flex-start; gap: 14px; padding-right: 32px; }
 .lm-icon { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 14px; background: var(--tint); color: var(--act); }
@@ -215,8 +215,8 @@
 .lm-input:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 1px; }
 .lm-input[aria-invalid="true"] { border-color: #c0392b; }
 .lm-hint { display: flex; justify-content: space-between; font-size: 12px; color: var(--theme-muted); }
-.lm-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.lm-dialog-actions .aw-btn { justify-content: center; min-height: 44px; min-width: 104px; padding-inline: 20px; font-size: 13px; }
+.lm-dialog :is(.lm-dialog-actions, .agent-actions) { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 0; padding-top: 16px; border-top: 1px solid var(--theme-border); }
+.lm-dialog :is(.lm-dialog-actions, .agent-actions) .aw-btn { justify-content: center; min-height: 44px; min-width: 104px; padding-inline: 20px; font-size: 13px; }
 @media (max-width: 560px) {
   .aw-nav { gap: 8px; padding-inline: 12px; }
   .aw-nav-left { gap: 6px; }

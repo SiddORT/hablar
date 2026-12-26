@@ -6,6 +6,7 @@ import {
 } from '@workspace/api-client-react';
 import { Headphones, Mail, Pencil, Plus, Power, RefreshCw, Search, X } from 'lucide-react';
 import { AgentForm, formatMobile } from '@/components/agent-form';
+import { DialogHeading } from '@/components/admin-dialogs';
 import { TablePager } from '@/components/table-pager';
 import { AuditCell } from '@/components/audit-cell';
 
@@ -339,10 +340,10 @@ export function AgentMaster({ onAuthLost, when }: Props) {
             }}
             onEscapeKeyDown={(e) => { if (busy.current) e.preventDefault(); }}
             onPointerDownOutside={(e) => { if (busy.current) e.preventDefault(); }}>
-            <DialogPrimitive.Title className="lm-dialog-title">{editing?.mode === 'edit' ? 'Edit agent' : 'Add agent'}</DialogPrimitive.Title>
-            <DialogPrimitive.Description className="aw-muted">
+            <DialogHeading icon={editing?.mode === 'edit' ? Pencil : Plus} tone={editing?.mode === 'edit' ? 'edit' : 'add'}
+              title={editing?.mode === 'edit' ? 'Edit agent' : 'Add agent'}>
               {editing?.mode === 'edit' ? 'Update the agent’s details. Status is unchanged.' : 'Agents you add start as Active.'}
-            </DialogPrimitive.Description>
+            </DialogHeading>
             {editing && <AgentForm inDialog agent={editing.mode === 'edit' ? editing.agent : undefined} onSubmit={save} actions={(submitting) => (
               <>
                 <DialogPrimitive.Close asChild>

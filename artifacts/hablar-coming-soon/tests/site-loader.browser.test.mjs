@@ -65,7 +65,8 @@ test('feelings heading shares the listening rainbow with readable fallbacks and 
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     for (const theme of ['original', 'blue-green', 'soft-lavender', 'yellow-orange']) {
-      await page.selectOption('#hablar-theme', theme, { force: true });
+      // The landing header hides its selector, so apply the theme the way the provider does.
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
       await page.locator('#feelings').scrollIntoViewIfNeeded();
       await page.waitForTimeout(750);
       const result = await heading.evaluate((element) => {
@@ -120,6 +121,34 @@ test('feelings heading shares the listening rainbow with readable fallbacks and 
     return style.backgroundImage === 'none' && style.color !== 'rgba(0, 0, 0, 0)'
       && style.webkitTextFillColor !== 'rgba(0, 0, 0, 0)';
   })));
+});
+
+test('theme dropdown works by pointer and keyboard and is remembered', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.goto(`${appUrl}/privacy`, { waitUntil: 'domcontentloaded' });
+  await page.getByTestId('site-loader').waitFor({ state: 'hidden' });
+  const trigger = page.getByRole('combobox', { name: 'Theme', exact: true });
+  const applied = () => page.evaluate(() => [document.documentElement.dataset.theme, localStorage.getItem('hablar-theme')]);
+
+  await trigger.click();
+  assert.equal(await page.getByRole('option', { name: 'Original' }).getAttribute('aria-selected'), 'true');
+  await page.getByRole('option', { name: 'Blue-green' }).click();
+  await page.getByRole('listbox').waitFor({ state: 'hidden' });
+  assert.deepEqual(await applied(), ['blue-green', 'blue-green']);
+
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await page.locator('[role="option"][data-highlighted]', { hasText: 'Blue-green' }).waitFor();
+  await page.keyboard.press('ArrowDown');
+  await page.locator('[role="option"][data-highlighted]', { hasText: 'Soft lavender' }).waitFor();
+  await page.keyboard.press('Enter');
+  await page.getByRole('listbox').waitFor({ state: 'hidden' });
+  assert.deepEqual(await applied(), ['soft-lavender', 'soft-lavender']);
+  assert.ok(await trigger.evaluate((element) => element === document.activeElement), 'focus returns to the dropdown');
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(await trigger.textContent(), 'Soft lavender');
 });
 
 test('feelings cards stay enlarged, centered and clear throughout their float on every layout', async (t) => {
@@ -321,7 +350,7 @@ test('visible header artwork aligns with unchanged hero text across responsive b
       const heading = rect('.hero h1');
       const lede = rect('.hero-lede');
       const header = rect('.topbar');
-      const controls = [...document.querySelectorAll('.topbar a, .topbar select')]
+      const controls = [...document.querySelectorAll('.topbar a, .topbar button')]
         .filter((element) => element.getClientRects().length > 0)
         .map((element) => {
           const bounds = element.getBoundingClientRect();

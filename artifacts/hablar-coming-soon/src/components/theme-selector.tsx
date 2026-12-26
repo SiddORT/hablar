@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { ThemedSelect } from '@/components/themed-select';
 
 export const themes = ['original', 'blue-green', 'soft-lavender', 'yellow-orange'] as const;
 export type Theme = (typeof themes)[number];
@@ -44,14 +45,13 @@ export function ThemeSelector() {
   return (
     <div className="theme-control">
       <label htmlFor="hablar-theme">Theme</label>
-      <select
+      <ThemedSelect
         id="hablar-theme"
         className="theme-select"
         value={context.theme}
-        onChange={(event) => context.setTheme(event.target.value as Theme)}
-      >
-        {themes.map((theme) => <option key={theme} value={theme}>{themeLabels[theme]}</option>)}
-      </select>
+        options={themes.map((theme) => ({ value: theme, label: themeLabels[theme] }))}
+        onChange={context.setTheme}
+      />
     </div>
   );
 }

@@ -111,6 +111,11 @@ const waitForNotice = (re, timeout = 6000) => page.waitForFunction(
 const sidebarOpen = () => page.locator('#aw-sidebar.is-open').count().then((c) => c > 0);
 const activeEl = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid') || document.activeElement?.tagName);
 
+const choosePageSize = async (size) => {
+  await page.getByTestId('select-languages-page-size').click();
+  await page.getByRole('option', { name: size, exact: true }).click();
+};
+
 const base = `${PREFIX}-Base`;
 const seeded = Array.from({ length: 10 }, (_, i) => `${PREFIX}-L${String(i + 2).padStart(2, '0')}`);
 const state = { baselineTotal: 0 };
@@ -188,7 +193,7 @@ try {
   });
 
   await check('pagination size 10: page-count and last-page serial match the API total', async () => {
-    await page.getByTestId('select-languages-page-size').selectOption('10');
+    await choosePageSize('10');
     const total = (await listAll()).total;
     const pages = Math.max(1, Math.ceil(total / 10));
     await waitForPage(new RegExp(`Page 1 of ${pages}`));
@@ -268,14 +273,14 @@ try {
     await page.getByTestId('filter-all').click();
     await page.waitForTimeout(400);
     await page.getByTestId('button-next-languages').click().catch(() => {});
-    await page.getByTestId('select-languages-page-size').selectOption('20');
+    await choosePageSize('20');
     const total = (await listAll()).total;
     await waitForPage(new RegExp(`Page 1 of ${Math.max(1, Math.ceil(total / 20))}`));
   });
 
   // 8. Delete: cancel preserves, confirm removes once and focus goes to Add
   await check('delete cancel preserves record; confirmed delete sends one DELETE and returns focus to Add', async () => {
-    await page.getByTestId('select-languages-page-size').selectOption('10');
+    await choosePageSize('10');
     await page.getByTestId('filter-all').click();
     await page.waitForTimeout(400);
     const id = await idOf(seeded[1]);

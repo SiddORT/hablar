@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { getSystemSettings, updateSystemSettings, type SystemSettings } from '@workspace/api-client-react';
+import { ThemedSelect } from '@/components/themed-select';
 import { formatDateTime, type DisplaySettings } from '@/lib/display-settings';
 
 const DATE_FORMATS: DisplaySettings['dateFormat'][] = ['DD MMM YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'MMM DD, YYYY'];
@@ -82,21 +83,23 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
         <p className="aw-muted" role="status">Loading settings…</p>
       ) : (
         <form className="aw-settings" onSubmit={save}>
-          <label>Timezone
-            <select className="lm-input" value={draft.timezone} onChange={(e) => change({ timezone: e.target.value })} data-testid="select-timezone">
-              {loaded.timezones.map((zone) => <option key={zone} value={zone}>{zone.replace(/_/g, ' ')}</option>)}
-            </select>
-          </label>
-          <label>Date format
-            <select className="lm-input" value={draft.dateFormat} onChange={(e) => change({ dateFormat: e.target.value as DisplaySettings['dateFormat'] })} data-testid="select-date-format">
-              {DATE_FORMATS.map((f) => <option key={f} value={f}>{f}</option>)}
-            </select>
-          </label>
-          <label>Time format
-            <select className="lm-input" value={draft.timeFormat} onChange={(e) => change({ timeFormat: e.target.value as DisplaySettings['timeFormat'] })} data-testid="select-time-format">
-              {TIME_FORMATS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-            </select>
-          </label>
+          <div className="aw-settings-field">
+            <label htmlFor="settings-timezone">Timezone</label>
+            <ThemedSelect id="settings-timezone" value={draft.timezone} data-testid="select-timezone"
+              options={loaded.timezones.map((zone) => ({ value: zone, label: zone.replace(/_/g, ' ') }))}
+              onChange={(timezone) => change({ timezone })} />
+          </div>
+          <div className="aw-settings-field">
+            <label htmlFor="settings-date-format">Date format</label>
+            <ThemedSelect id="settings-date-format" value={draft.dateFormat} data-testid="select-date-format"
+              options={DATE_FORMATS.map((f) => ({ value: f, label: f }))}
+              onChange={(dateFormat) => change({ dateFormat })} />
+          </div>
+          <div className="aw-settings-field">
+            <label htmlFor="settings-time-format">Time format</label>
+            <ThemedSelect id="settings-time-format" value={draft.timeFormat} data-testid="select-time-format"
+              options={TIME_FORMATS} onChange={(timeFormat) => change({ timeFormat })} />
+          </div>
           <p className="aw-muted" data-testid="text-settings-preview">Preview: {formatDateTime(Date.now(), draft)}</p>
           {notice && <p className={`form-status ${notice.ok ? 'form-status--success' : 'form-status--error'}`} role={notice.ok ? 'status' : 'alert'}>{notice.text}</p>}
           <button type="submit" className="aw-btn aw-btn--primary" disabled={saving} data-testid="button-save-settings">{saving ? 'Saving…' : 'Save settings'}</button>

@@ -3,6 +3,7 @@ import { defaultCountries, parseCountry } from 'react-international-phone';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import './themed-select.css';
 import './country-picker.css';
 
 export const phoneCountries = defaultCountries.map(parseCountry);

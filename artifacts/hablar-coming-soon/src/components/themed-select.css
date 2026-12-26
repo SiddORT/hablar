@@ -1,0 +1,41 @@
+/* Shared dropdown look. Surface and highlight tokens come from the page theme, so lists portaled to <body> match too.
+   Unlayered rules here override the primitive's utility classes. */
+:root {
+  --popup-radius: 16px;
+  --popup-option-radius: 10px;
+}
+html {
+  --popup-highlight: var(--theme-accent-soft);
+  --popup-highlight-text: var(--theme-text);
+}
+.themed-select {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: auto; height: auto; min-height: 44px; padding: 8px 12px;
+  border: 1px solid var(--theme-border); border-radius: 12px; background: var(--theme-surface); color: var(--theme-text);
+  box-shadow: none; font: inherit; text-align: left; cursor: pointer;
+}
+.themed-select > span { overflow: hidden; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
+.themed-select > svg { flex-shrink: 0; transition: transform .2s ease; }
+.themed-select[data-state="open"] > svg { transform: rotate(180deg); }
+.themed-select:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.themed-select:disabled { opacity: .5; cursor: not-allowed; }
+
+.themed-select-list {
+  z-index: 70; min-width: max(var(--radix-select-trigger-width), 8rem); max-width: calc(100vw - 24px);
+  max-height: min(320px, var(--radix-select-content-available-height)); overflow: hidden;
+  border: 1px solid var(--theme-border); border-radius: var(--popup-radius); background: var(--theme-surface); color: var(--theme-text);
+  box-shadow: 0 16px 36px color-mix(in srgb, var(--theme-text) 14%, transparent);
+  font-family: 'DM Sans', sans-serif; font-size: 14px;
+}
+.themed-select-list[data-state="open"] { animation: popup-in .16s ease-out; }
+.themed-select-list [data-radix-select-viewport] { height: auto; padding: 6px; overscroll-behavior: contain; }
+.themed-select-option {
+  min-height: 40px; padding: 8px 36px 8px 12px; border-radius: var(--popup-option-radius); font-size: inherit; cursor: pointer;
+}
+.themed-select-option[data-state="checked"] { font-weight: 700; }
+.themed-select-option[data-highlighted] { background: var(--popup-highlight); color: var(--popup-highlight-text); }
+.themed-select-option > span:first-child { right: 12px; }
+@keyframes popup-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .themed-select > svg { transition: none; }
+  .themed-select-list[data-state="open"] { animation: none; }
+}

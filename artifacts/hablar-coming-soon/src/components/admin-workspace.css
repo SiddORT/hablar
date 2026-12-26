@@ -24,16 +24,16 @@
 .aw-profile-trigger[aria-expanded="true"] .aw-chev { transform: rotate(180deg); }
 .aw-menu {
   position: absolute; right: 0; top: calc(100% + 8px); min-width: 200px; padding: 6px;
-  background: var(--theme-surface); border: 1px solid var(--theme-border); border-radius: 16px;
+  background: var(--theme-surface); border: 1px solid var(--theme-border); border-radius: var(--popup-radius);
   box-shadow: 0 16px 36px color-mix(in srgb, var(--theme-text) 14%, transparent);
   animation: aw-pop .16s ease-out;
 }
 @keyframes aw-pop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .aw-menu-item {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 12px;
-  border: 0; border-radius: 10px; background: transparent; color: var(--theme-text); font-weight: 600; text-align: left; cursor: pointer;
+  border: 0; border-radius: var(--popup-option-radius); background: transparent; color: var(--theme-text); font-weight: 600; text-align: left; cursor: pointer;
 }
-.aw-menu-item:hover, .aw-menu-item:focus { background: var(--theme-surface-soft); outline: none; }
+.aw-menu-item:hover, .aw-menu-item:focus { background: var(--popup-highlight); outline: none; }
 .aw-menu-item--danger { color: var(--theme-accent); }
 .aw-menu-item:disabled { opacity: .6; cursor: progress; }
 .aw-main { width: min(1040px, calc(100% - 24px)); margin: 0 auto; padding: 18px 0 32px; outline: none; }
@@ -85,8 +85,7 @@
 @keyframes aw-pulse { from { opacity: .5; } to { opacity: 1; } }
 .aw-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
 .aw-page-size { display: flex; align-items: center; gap: 10px; color: var(--theme-muted); font-size: 14px; }
-.aw-page-size select { min-height: 44px; border: 1px solid var(--theme-border); border-radius: 12px; padding: 8px; background: var(--theme-surface); color: var(--theme-text); font: inherit; }
-.aw-page-size select:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.aw-page-size .themed-select { min-width: 76px; }
 .aw-page-controls { display: flex; align-items: center; gap: 12px; }
 .aw-page-summary { text-align: center; white-space: nowrap; }
 .aw-page-summary small { display: block; font-size: 11px; }

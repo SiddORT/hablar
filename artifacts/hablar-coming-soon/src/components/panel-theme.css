@@ -16,6 +16,9 @@ html .portal-page:not(.portal-page--admin), html .aw-shell, html body:has(.aw-sh
   --panel-pastel: linear-gradient(145deg, #fbd9cf 0%, #f4d3e8 48%, #d9dcfb 100%);
 }
 
+/* Dropdown and menu highlights: the pastels of the table headers and sidebar hover. */
+html body:has(.aw-shell) { --popup-highlight: linear-gradient(90deg, #ffe6c7, #ffd9e7 28%, #eadcff 52%, #d8e8ff 76%, #d2f4ea); --popup-highlight-text: var(--theme-text); }
+
 /* Portals page */
 .portal-page:not(.portal-page--admin)::before { background: var(--panel-pastel); opacity: .7; filter: blur(60px); }
 .portal-page:not(.portal-page--admin) .section-kicker { color: var(--theme-muted); }
@@ -33,7 +36,7 @@ html .portal-page:not(.portal-page--admin), html .aw-shell, html body:has(.aw-sh
 .aw-shell .aw-nav { border-bottom: 0; }
 .aw-shell .aw-profile-trigger, .aw-shell .aw-side-toggle { border-color: transparent; box-shadow: 0 4px 14px rgb(30 24 45 / 7%); }
 .aw-shell .aw-avatar { background: var(--panel-pastel); color: var(--theme-text); }
-.aw-shell .aw-menu { border-color: #fff; box-shadow: var(--panel-shadow); }
+.aw-shell .aw-menu { border-color: var(--theme-border); box-shadow: var(--panel-shadow); }
 .aw-shell .aw-side { border-right: 0; background: transparent; }
 .aw-shell .aw-side-item, .aw-shell .aw-side-link { border-radius: 999px; }
 .aw-shell .aw-side-sub { border-left-color: var(--theme-border); }
@@ -192,8 +195,8 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 
 /* Settings and the trimmed activity table */
 .aw-settings { display: grid; gap: 14px; max-width: 420px; padding: 22px; border-radius: 24px; background: var(--theme-surface); box-shadow: var(--panel-shadow); }
-.aw-settings label { display: grid; gap: 6px; font-weight: 700; }
-.aw-settings select { width: 100%; min-height: 44px; }
+.aw-settings-field { display: grid; gap: 6px; font-weight: 700; }
+.aw-settings-field .themed-select { width: 100%; }
 .aw-settings .aw-btn { justify-self: start; min-height: 44px; padding-inline: 20px; }
 .aw-shell .aw-table { min-width: 780px; }
 

@@ -15,6 +15,7 @@ from unittest.mock import AsyncMock, patch
 
 import asyncpg
 from fastapi import HTTPException
+from fastapi.responses import StreamingResponse
 from starlette.requests import Request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -344,6 +345,34 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(data["date_range_recorded"])
             self.assertNotIn(EMAIL, json.dumps(data))
             self.assertNotIn(PHONE, json.dumps(data))
+
+    async def test_interrupted_csv_export_keeps_audit_and_releases_stream_cursor(self):
+        display = await fastapi_app.load_display_settings(self.pool)
+        request = _request()
+        with (
+            patch.object(fastapi_app, "require_intent"),
+            patch.object(fastapi_app, "load_display_settings",
+                         new=AsyncMock(return_value=display)),
+            patch.object(fastapi_app, "locked_session",
+                         new=AsyncMock(return_value=(
+                             {"user_id": self.user, "id": self.sid}, None))),
+        ):
+            response = await fastapi_app.export_waitlist_contacts(
+                request, WaitlistExportInput(format="csv"))
+
+        self.assertIsInstance(response, StreamingResponse)
+        self.assertEqual(len(await self.audits()), 1)
+        self.assertEqual(len(await self.downloads()), 1)
+        chunks = response.body_iterator
+        self.assertEqual(await anext(chunks), b"\xef\xbb\xbf")
+        self.assertIn(b"Email", await anext(chunks))
+        first_contact = await anext(chunks)
+        self.assertIn(PHONE.encode(), first_contact)
+        self.assertLess(self.pool.get_idle_size(), self.pool.get_size())
+        await chunks.aclose()
+        self.assertEqual(self.pool.get_idle_size(), self.pool.get_size())
+        self.assertEqual(len(await self.audits()), 1)
+        self.assertEqual(len(await self.downloads()), 1)
 
     async def test_formula_like_values_cannot_run(self):
         hostile = ["=1+1@example.com", "+sum@example.com", "-2@example.com",

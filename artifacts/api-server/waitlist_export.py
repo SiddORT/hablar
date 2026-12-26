@@ -14,6 +14,7 @@ FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r", "\n", "\uff1d", "\uff0b", "\uf
 XLSX_HEADER_COLORS = ("#ffe6c7", "#ffd9e7", "#eadcff", "#d8e8ff", "#d2f4ea")
 XLSX_MAX_ROWS = 1_048_576
 XLSX_MAX_DATA_ROWS = XLSX_MAX_ROWS - 1  # The first row contains the headers.
+UTF8_BOM = b"\xef\xbb\xbf"
 
 
 class XlsxRowLimitExceeded(ValueError):
@@ -38,14 +39,38 @@ def csv_text(value: str) -> str:
     return f"'{value}" if value.startswith(FORMULA_STARTS) else value
 
 
-def csv_file(headers, rows) -> bytes:
-    """rows hold numbers, or text already made safe for a spreadsheet."""
+def csv_line(values) -> bytes:
+    """Encode one CSV row without retaining the rest of the file."""
     output = io.StringIO(newline="")
     writer = csv.writer(output, quoting=csv.QUOTE_ALL)
-    writer.writerow(headers)
-    writer.writerows(rows)
-    # The byte order mark tells Excel the file is UTF-8.
-    return output.getvalue().encode("utf-8-sig")
+    writer.writerow(values)
+    return output.getvalue().encode("utf-8")
+
+
+def csv_chunks(headers, rows):
+    """Yield a BOM and individually encoded CSV rows."""
+    yield UTF8_BOM
+    yield csv_line(headers)
+    for row in rows:
+        yield csv_line(row)
+
+
+async def async_csv_chunks(headers, rows):
+    """Yield a BOM and individually encoded rows from an async iterable."""
+    yield UTF8_BOM
+    yield csv_line(headers)
+    try:
+        async for row in rows:
+            yield csv_line(row)
+    finally:
+        close = getattr(rows, "aclose", None)
+        if close:
+            await close()
+
+
+def csv_file(headers, rows) -> bytes:
+    """Build a CSV in memory for callers that explicitly need bytes."""
+    return b"".join(csv_chunks(headers, rows))
 
 
 def xlsx_file(title, headers, widths, rows) -> bytes:
@@ -93,16 +118,20 @@ def xlsx_file(title, headers, widths, rows) -> bytes:
 
 def build_csv(rows, phone_pattern) -> bytes:
     """rows: (email or None, phone or None, signed-up text), newest first."""
-    lines = []
-    for number, (email, phone, when) in enumerate(rows, 1):
-        if phone and phone_pattern.fullmatch(phone):
-            # Excel reads a bare +digits field as a number. A constant text formula
-            # keeps it exact; the strict pattern leaves no room for anything else.
-            phone = f'="{phone}"'
-        else:
-            phone = csv_text(phone or "")
-        lines.append((number, csv_text(email or ""), phone, when))
-    return csv_file(HEADERS, lines)
+    return csv_file(HEADERS, (
+        csv_contact_row(number, email, phone, when, phone_pattern)
+        for number, (email, phone, when) in enumerate(rows, 1)
+    ))
+
+
+def csv_contact_row(number, email, phone, when, phone_pattern):
+    if phone and phone_pattern.fullmatch(phone):
+        # Excel reads a bare +digits field as a number. A constant text formula
+        # keeps it exact; the strict pattern leaves no room for anything else.
+        phone = f'="{phone}"'
+    else:
+        phone = csv_text(phone or "")
+    return number, csv_text(email or ""), phone, when
 
 
 def build_xlsx(rows) -> bytes:

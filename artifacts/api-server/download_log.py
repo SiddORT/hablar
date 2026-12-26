@@ -11,7 +11,7 @@ from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from admin_auth import (NAME_COLUMNS, client_details, locked_session, require_intent,
@@ -20,7 +20,7 @@ from auth_crypto import decrypt, decrypt_value
 from auth_store import insert_record, instant, now
 from display_settings import load_display_settings
 from waitlist_export import (MEDIA_TYPES, XlsxRowLimitExceeded, check_xlsx_row_count,
-                             csv_file, csv_text, signed_up, xlsx_file)
+                             async_csv_chunks, csv_text, signed_up, xlsx_file)
 
 logger = logging.getLogger("hablar.downloads")
 router = APIRouter(prefix="/api/auth/download-logs", tags=["auth"])
@@ -99,8 +99,10 @@ async def logged_download(conn, request, content, *, filename, file_format, sour
          "end_date": end.isoformat() if end else None,
          "date_range_recorded": True, **client_details(request)},
         id=record_id, downloaded_at=at or now(), **owner)
-    return Response(content, media_type=MEDIA_TYPES[file_format],
-                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    if isinstance(content, bytes):
+        return Response(content, media_type=MEDIA_TYPES[file_format], headers=headers)
+    return StreamingResponse(content, media_type=MEDIA_TYPES[file_format], headers=headers)
 
 
 async def import_waitlist_exports(pool):
@@ -211,6 +213,52 @@ async def _records(conn, dates: DateRange, display, limit=None, offset=0) -> lis
         dates.startDate, dates.endDate, display.timezone, limit, offset)
 
 
+def _records_query():
+    return (
+        f"SELECT d.*, {NAME_COLUMNS}, a.name AS agent_name, a.key_version AS agent_version "
+        "FROM download_logs d LEFT JOIN users u ON u.id=d.user_id "
+        f"LEFT JOIN roles r ON r.id=u.role_id LEFT JOIN agents a ON a.id=d.agent_id {IN_RANGE} "
+        "AND ($4::uuid IS NULL OR d.id <> $4::uuid) "
+        "ORDER BY d.downloaded_at DESC, d.id DESC"
+    )
+
+
+async def _matching_record_cursor(conn, dates: DateRange, display, search: str | None = None,
+                                  exclude_record_id=None):
+    """Yield filtered records without retaining a full export-sized result list."""
+    async for row in conn.cursor(
+        _records_query(), dates.startDate, dates.endDate, display.timezone, exclude_record_id,
+        prefetch=100,
+    ):
+        item = _item(row)
+        if _matches_search(item, search):
+            yield row, item
+
+
+async def _count_matching_records(conn, dates: DateRange, display, search: str | None = None):
+    count = 0
+    async for _ in _matching_record_cursor(conn, dates, display, search):
+        count += 1
+    return count
+
+
+async def _download_log_csv_rows(pool, dates: DateRange, display, search: str | None,
+                                 exclude_record_id):
+    async with pool.acquire() as conn, conn.transaction():
+        number = 0
+        async for row, item in _matching_record_cursor(
+            conn, dates, display, search, exclude_record_id):
+            number += 1
+            values = (
+                number, signed_up(row["downloaded_at"], display),
+                *(NOT_RECORDED if item[key] is None else item[key] for key in (
+                    "downloadedBy", "fileName", "fileType", "source", "recordCount",
+                    "scope", "ipAddress", "device")),
+            )
+            yield tuple(csv_text(value) if isinstance(value, str) else value
+                        for value in values)
+
+
 @router.post("/view")
 async def view_download_logs(request: Request, payload: DownloadLogViewInput):
     require_intent(request)
@@ -249,29 +297,34 @@ async def export_download_logs(request: Request, payload: DownloadLogExportInput
         session, _ = await locked_session(conn, request)
         if not session:
             return unauthorized()
-        rows = []
-        matches = await _matching_records(conn, payload, display, payload.search)
-        if payload.format == "xlsx":
+        download_id = uuid.uuid4()
+        if payload.format == "csv":
+            record_count = await _count_matching_records(
+                conn, payload, display, payload.search)
+            content = async_csv_chunks(
+                HEADERS,
+                _download_log_csv_rows(request.app.state.db_pool, payload, display,
+                                       payload.search, download_id),
+            )
+        else:
+            rows = []
+            matches = await _matching_records(conn, payload, display, payload.search)
             try:
                 check_xlsx_row_count(len(matches))
             except XlsxRowLimitExceeded as error:
                 raise HTTPException(status_code=413, detail=str(error)) from error
-        for number, (row, item) in enumerate(matches, 1):
-            rows.append((
-                number, signed_up(row["downloaded_at"], display),
-                *(NOT_RECORDED if item[key] is None else item[key] for key in (
-                    "downloadedBy", "fileName", "fileType", "source", "recordCount",
-                    "scope", "ipAddress", "device")),
-            ))
-        if payload.format == "csv":
-            content = csv_file(HEADERS, [
-                [csv_text(value) if isinstance(value, str) else value for value in row]
-                for row in rows])
-        else:
+            for number, (row, item) in enumerate(matches, 1):
+                rows.append((
+                    number, signed_up(row["downloaded_at"], display),
+                    *(NOT_RECORDED if item[key] is None else item[key] for key in (
+                        "downloadedBy", "fileName", "fileType", "source", "recordCount",
+                        "scope", "ipAddress", "device")),
+                ))
             content = xlsx_file("Download Logs", HEADERS, WIDTHS, rows)
+            record_count = len(rows)
         at = now()
         return await logged_download(
             conn, request, content,
             filename=f"hablar-download-logs-{at.astimezone(display.zone):%Y-%m-%d}.{payload.format}",
-            file_format=payload.format, source="Download Logs", record_count=len(rows),
-            user_id=session["user_id"], dates=payload, at=at)
+            file_format=payload.format, source="Download Logs", record_count=record_count,
+            user_id=session["user_id"], dates=payload, record_id=download_id, at=at)

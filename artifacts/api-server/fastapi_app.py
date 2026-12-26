@@ -37,8 +37,9 @@ from system_settings import router as settings_router
 from communication_settings import load_email_configuration, router as communication_router
 from message_templates import load_delivery, router as templates_router
 from display_settings import load_display_settings
-from waitlist_export import (XlsxRowLimitExceeded, build_csv, build_xlsx,
-                             check_xlsx_row_count, signed_up)
+from waitlist_export import (HEADERS as WAITLIST_EXPORT_HEADERS, XlsxRowLimitExceeded,
+                             async_csv_chunks, build_xlsx, check_xlsx_row_count,
+                             csv_contact_row, signed_up)
 from download_log import (DateRange, import_waitlist_exports, logged_download,
                           router as download_log_router)
 from auth_store import audit, now, provision, reconcile, reconciliation_loop, stamp
@@ -652,6 +653,41 @@ async def _signups_in_range(connection, dates: DateRange, display) -> list:
     ]
 
 
+async def _waitlist_csv_count(connection, dates: DateRange, display) -> int:
+    return await connection.fetchval(
+        """
+        SELECT COUNT(*)
+        FROM waitlist_signups
+        WHERE ($1::date IS NULL OR (created_at AT TIME ZONE $3::text)::date >= $1::date)
+          AND ($2::date IS NULL OR (created_at AT TIME ZONE $3::text)::date <= $2::date)
+        """,
+        dates.startDate, dates.endDate, display.timezone,
+    )
+
+
+async def _waitlist_csv_rows(pool, dates: DateRange, display):
+    async with pool.acquire() as connection, connection.transaction():
+        query = """
+            SELECT id, email_ciphertext, phone_ciphertext, created_at
+            FROM waitlist_signups
+            WHERE ($1::date IS NULL OR (created_at AT TIME ZONE $3::text)::date >= $1::date)
+              AND ($2::date IS NULL OR (created_at AT TIME ZONE $3::text)::date <= $2::date)
+            ORDER BY created_at DESC, id DESC
+        """
+        number = 0
+        async for record in connection.cursor(
+            query, dates.startDate, dates.endDate, display.timezone, prefetch=100,
+        ):
+            number += 1
+            email, phone = (
+                _decrypt_contact(bytes(record[f"{field}_ciphertext"]), field)
+                if record[f"{field}_ciphertext"] is not None else None
+                for field in ("email", "phone")
+            )
+            yield csv_contact_row(
+                number, email, phone, signed_up(record["created_at"], display), PHONE_PATTERN)
+
+
 @app.post("/api/auth/waitlist/view")
 async def view_waitlist_contacts(request: Request, payload: WaitlistViewInput):
     """Superadmin only. A POST with intent, because every viewing is audited."""
@@ -718,25 +754,31 @@ async def export_waitlist_contacts(request: Request, payload: WaitlistExportInpu
         session, _ = await locked_session(connection, request)
         if not session:
             return unauthorized()
-        records = await _signups_in_range(connection, payload, display)
-        if payload.format == "xlsx":
+        if payload.format == "csv":
+            record_count = await _waitlist_csv_count(connection, payload, display)
+            content = async_csv_chunks(
+                WAITLIST_EXPORT_HEADERS,
+                _waitlist_csv_rows(request.app.state.db_pool, payload, display),
+            )
+        else:
+            records = await _signups_in_range(connection, payload, display)
             try:
                 check_xlsx_row_count(len(records))
             except XlsxRowLimitExceeded as error:
                 raise HTTPException(status_code=413, detail=str(error)) from error
-        rows = [
-            (
-                *(
-                    _decrypt_contact(bytes(record[f"{field}_ciphertext"]), field)
-                    if record[f"{field}_ciphertext"] is not None else None
-                    for field in ("email", "phone")
-                ),
-                signed_up(record["created_at"], display),
-            )
-            for record in records
-        ]
-        content = (build_csv(rows, PHONE_PATTERN) if payload.format == "csv"
-                   else build_xlsx(rows))
+            rows = [
+                (
+                    *(
+                        _decrypt_contact(bytes(record[f"{field}_ciphertext"]), field)
+                        if record[f"{field}_ciphertext"] is not None else None
+                        for field in ("email", "phone")
+                    ),
+                    signed_up(record["created_at"], display),
+                )
+                for record in records
+            ]
+            content = build_xlsx(rows)
+            record_count = len(rows)
         # Both logs record who, when, format and requested signup-date bounds,
         # never contact details.
         event_id, at = uuid.uuid4(), now()
@@ -754,7 +796,7 @@ async def export_waitlist_contacts(request: Request, payload: WaitlistExportInpu
         return await logged_download(
             connection, request, content,
             filename=f"hablar-waitlist-{at.astimezone(display.zone):%Y-%m-%d}.{payload.format}",
-            file_format=payload.format, source="Waitlist", record_count=len(rows),
+            file_format=payload.format, source="Waitlist", record_count=record_count,
             user_id=session["user_id"], dates=payload, record_id=event_id, at=at,
         )
 

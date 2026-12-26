@@ -53,6 +53,23 @@
 .aw-btn:disabled { opacity: .5; cursor: not-allowed; }
 .aw-spin { animation: aw-spin 1s linear infinite; }
 @keyframes aw-spin { to { transform: rotate(360deg); } }
+.aw-export-menu {
+  min-width: 10rem; max-width: calc(100vw - 16px);
+  border: 1px solid var(--theme-border); border-radius: 14px;
+  background: var(--theme-surface); color: var(--theme-text);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--theme-text) 14%, transparent);
+}
+.aw-export-menu .aw-export-menu-item {
+  min-height: 44px; padding: 10px 12px; border-radius: 10px;
+  color: var(--theme-text); cursor: pointer;
+}
+.aw-export-menu .aw-export-menu-item:focus {
+  background: var(--popup-highlight, var(--theme-accent-soft));
+  color: var(--popup-highlight-text, var(--theme-text));
+}
+.aw-export-menu .aw-export-menu-item:focus-visible {
+  outline: 3px solid var(--theme-focus); outline-offset: -3px;
+}
 .aw-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
 .aw-session {
   min-width: 0; padding: 20px; border-radius: 22px; background: var(--theme-surface);

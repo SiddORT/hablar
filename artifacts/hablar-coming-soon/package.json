@@ -12,6 +12,7 @@
     "test:loader": "node --test tests/site-loader.browser.test.mjs",
     "test:signup": "node --test tests/signup.browser.test.mjs",
     "test:spacing": "node --test tests/landing-spacing.browser.test.mjs",
+    "test:waitlist-export": "node --test tests/waitlist-export.browser.test.mjs",
     "test:listening-removal": "node --test --test-name-pattern='Listening Moment removes only' tests/signup.browser.test.mjs"
   },
   "devDependencies": {

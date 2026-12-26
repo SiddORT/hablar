@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { getExportWaitlistContactsUrl, viewWaitlistContacts, type WaitlistContactPage, type WaitlistExportInput } from '@workspace/api-client-react';
-import { Contact, Download, RefreshCw } from 'lucide-react';
+import { ChevronDown, Contact, Download, RefreshCw } from 'lucide-react';
 import { TablePager } from '@/components/table-pager';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; data: WaitlistContactPage };
 
@@ -112,15 +113,27 @@ export function WaitlistContacts({ onAuthLost, when }: Props) {
           <button type="button" className="aw-btn" onClick={refresh} disabled={loading} data-testid="button-refresh-waitlist">
             <RefreshCw size={16} aria-hidden="true" className={loading ? 'aw-spin' : undefined} /> Refresh
           </button>
-          {FORMATS.map(({ format, name }) => (
-            <button key={format} type="button" className="aw-btn" onClick={() => void exportFile(format)} disabled={exporting !== null}
-              aria-busy={exporting === format} data-testid={`button-export-${format}`}>
-              {exporting === format
-                ? <RefreshCw size={16} aria-hidden="true" className="aw-spin" />
-                : <Download size={16} aria-hidden="true" />}
-              {exporting === format ? `Exporting ${name}…` : `Export ${name}`}
-            </button>
-          ))}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" className="aw-btn" disabled={exporting !== null}
+                aria-busy={exporting !== null} data-testid="button-export-waitlist">
+                {exporting
+                  ? <RefreshCw size={16} aria-hidden="true" className="aw-spin" />
+                  : <Download size={16} aria-hidden="true" />}
+                {exporting ? `Exporting ${FORMATS.find(({ format }) => format === exporting)?.name}…` : 'Export'}
+                {!exporting && <ChevronDown size={14} aria-hidden="true" />}
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" collisionPadding={8} className="aw-export-menu">
+              {FORMATS.map(({ format, name }) => (
+                <DropdownMenuItem key={format} className="aw-export-menu-item"
+                  onSelect={() => void exportFile(format)} data-testid={`item-export-${format}`}>
+                  <Download size={16} aria-hidden="true" />
+                  {name}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 

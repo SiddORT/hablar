@@ -11,6 +11,7 @@ import { playCodeResult } from '@/components/code-result';
 import { passwordProblem } from '@/lib/password';
 import { PortalShell } from '@/components/portal-shell';
 import listeningArt from '@/assets/agent-register-armchairs.webp';
+import phoneArt from '@/assets/caller-phone-call.webp';
 import { Rainbow } from '@/components/rainbow-text';
 import '@/components/agent-form.css';
 
@@ -50,13 +51,16 @@ function problem(error: unknown, fallback: string) {
   return fallback;
 }
 
-export function AgentCard({ children, busy = false, split = false, kicker = 'Agent portal' }: { children: ReactNode; busy?: boolean; split?: boolean; kicker?: string }) {
+export function AgentCard({ children, busy = false, split = false, kicker = 'Agent portal', phone = false }: { children: ReactNode; busy?: boolean; split?: boolean; kicker?: string; phone?: boolean }) {
   return (
     <PortalShell labelledBy="agent-heading" admin={!split} register={split}>
       {split ? (
         <div className="register-split">
           <div className="register-art">
-            <img className="register-art__image" src={listeningArt} alt="Illustration of two empty armchairs and two steaming cups on a small table by an arched sunset window, with speech bubbles and plants" width={900} height={1200} />
+            <img className={`register-art__image${phone ? ' register-art__image--phone' : ''}`} src={phone ? phoneArt : listeningArt}
+              alt={phone
+                ? 'Illustration of a person seen from behind, talking on a phone in a yellow armchair by an arched sunset window, with speech bubbles, plants and a steaming cup on a small table'
+                : 'Illustration of two empty armchairs and two steaming cups on a small table by an arched sunset window, with speech bubbles and plants'} width={900} height={1200} />
             <Link href="/" className="register-logo" aria-label="HABLAR home">
               <BrandLogo src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`} alt="HABLAR — Your safe space to express" />
             </Link>
@@ -320,7 +324,7 @@ export function AgentLoginPage() {
   }
 
   return (
-    <AgentCard split>
+    <AgentCard split phone>
       <h1 id="agent-heading"><Rainbow>{requestingReset ? 'Forgot your password?' : 'Agent sign in'}</Rainbow></h1>
       {requestingReset ? (
         resetSent ? (

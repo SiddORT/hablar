@@ -15,7 +15,7 @@ import { Rainbow } from '@/components/rainbow-text';
 import { ThemedSelect } from '@/components/themed-select';
 import { WelcomeCelebration } from '@/components/welcome-celebration';
 import { passwordProblem } from '@/lib/password';
-import listeningArt from '@/assets/agent-register-armchairs.webp';
+import listeningArt from '@/assets/caller-phone-call.webp';
 import '@/components/agent-form.css';
 
 // Mirrors MINIMUM_AGE in the API, which enforces it.
@@ -252,7 +252,7 @@ export default function ListenerRegisterPage() {
     <PortalShell labelledBy="listener-register-heading" register>
       <div className="register-split">
         <div className="register-art">
-          <img className="register-art__image" src={listeningArt} alt="Illustration of two empty armchairs and two steaming cups on a small table by an arched sunset window, with speech bubbles and plants" width={900} height={1200} />
+          <img className="register-art__image register-art__image--phone" src={listeningArt} alt="Illustration of a person seen from behind, talking on a phone in a yellow armchair by an arched sunset window, with speech bubbles, plants and a steaming cup on a small table" width={900} height={1200} />
           <Link href="/" className="register-logo" aria-label="HABLAR home" data-testid="link-home">
             <BrandLogo src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`} alt="HABLAR — Your safe space to express" />
           </Link>

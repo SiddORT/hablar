@@ -14,6 +14,11 @@ const WRITE = { headers: { 'X-Hablar-Intent': 'agent' }, credentials: 'same-orig
 const READ = { credentials: 'same-origin' as const };
 const LOGIN = '/portals/agent-login';
 const HOME = '/portals/agent';
+const COMMON_PASSWORDS = new Set([
+  '12345678', '123456789', 'password', 'password1',
+  'qwerty123', 'abc12345', 'iloveyou', 'admin123',
+]);
+const COMMON_PASSWORD_ERROR = 'Choose a less common password.';
 
 const statusOf = (error: unknown) => (error as { status?: number } | null)?.status;
 
@@ -104,6 +109,7 @@ function PasswordLinkPage({ reset = false }: { reset?: boolean }) {
     const data = new FormData(event.currentTarget);
     const password = String(data.get('password') || '');
     if (password.length < 8) { setError('Use a password of at least 8 characters.'); return; }
+    if (COMMON_PASSWORDS.has(password.toLowerCase())) { setError(COMMON_PASSWORD_ERROR); return; }
     if (password !== data.get('confirm')) { setError('The two passwords do not match.'); return; }
     setError(null);
     setSubmitting(true);
@@ -135,7 +141,7 @@ function PasswordLinkPage({ reset = false }: { reset?: boolean }) {
         </p>
       ) : (
         <>
-          <p className="admin-lede">Choose a password of at least 8 characters.</p>
+          <p className="admin-lede">Choose at least 8 characters and avoid common passwords such as “12345678” or “password.”</p>
           <form className="admin-form" onSubmit={submit} noValidate>
             <PasswordField name="password" label="New password" autoComplete="new-password" minLength={8} disabled={submitting} />
             <PasswordField name="confirm" label="Confirm password" autoComplete="new-password" disabled={submitting} />

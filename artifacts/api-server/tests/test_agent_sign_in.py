@@ -241,6 +241,40 @@ class AgentSignInTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await call("POST", path, {"token": token, "password": "b" * 8}))[0], 204, path)
             self.assertEqual((await self.login("b" * 8))[0], 200, path)
 
+    async def test_common_passwords_are_rejected_when_setting_and_resetting(self):
+        for path, link in (("/api/agent/set-password", self.link),
+                           ("/api/agent/reset-password", self.reset_link)):
+            token = await link()
+            status, body, _ = await call(
+                "POST", path, {"token": token, "password": "12345678"})
+            self.assertEqual(
+                (status, body["detail"]),
+                (422, agent_auth.COMMON_PASSWORD_ERROR),
+                path,
+            )
+            status, body, _ = await call(
+                "POST", path, {"token": token, "password": "PASSWORD"})
+            self.assertEqual(
+                (status, body["detail"]),
+                (422, agent_auth.COMMON_PASSWORD_ERROR),
+                path,
+            )
+            self.assertEqual((await call(
+                "POST", path, {"token": token, "password": "a strong agent password"}))[0], 204, path)
+
+    async def test_rejected_common_reset_password_does_not_change_existing_password(self):
+        await self.signed_in()
+        token = await self.reset_link()
+        status, body, _ = await call(
+            "POST", "/api/agent/reset-password",
+            {"token": token, "password": "password"})
+        self.assertEqual(
+            (status, body["detail"]),
+            (422, agent_auth.COMMON_PASSWORD_ERROR),
+        )
+        self.assertEqual((await self.login(PASSWORD))[0], 200)
+        self.assertEqual((await self.reset_password(token, "a replacement password")), 204)
+
     async def test_expired_password_reset_link_is_rejected(self):
         await self.signed_in()
         token = await self.reset_link()

@@ -29,10 +29,21 @@ COOKIE_PATH = "/api/agent"
 INVITE_SECONDS = 72 * 3600
 PASSWORD_RESET_SECONDS = 3600
 MINIMUM_PASSWORD = 8
+COMMON_PASSWORDS = frozenset({
+    "12345678",
+    "123456789",
+    "password",
+    "password1",
+    "qwerty123",
+    "abc12345",
+    "iloveyou",
+    "admin123",
+})
 BAD_LOGIN = "Email or password is incorrect."
 BAD_LINK = "This link is not valid or has expired. Ask HABLAR to send you a new invitation."
 BAD_RESET_LINK = "This password reset link is not valid or has expired. Request a new one."
 BAD_PASSWORD = f"Use a password of {MINIMUM_PASSWORD} to 1024 characters."
+COMMON_PASSWORD_ERROR = "Choose a less common password."
 PASSWORD_RESET_REPLY = "If an active agent account matches that email, a password reset link will be sent shortly."
 
 
@@ -261,6 +272,8 @@ async def set_password(request: Request, payload: SetPasswordInput):
     await throttle(pool, payload.token, client_details(request)["ip"], scope="agent-link-")
     if len(payload.password) < MINIMUM_PASSWORD:
         raise HTTPException(422, BAD_PASSWORD)
+    if payload.password.casefold() in COMMON_PASSWORDS:
+        raise HTTPException(422, COMMON_PASSWORD_ERROR)
     token_hash = lookup("agent-invite", payload.token)
     # Refuse a bad link before paying for a password hash; checked again when saving.
     async with pool.acquire() as conn, conn.transaction():
@@ -284,6 +297,8 @@ async def reset_password(request: Request, payload: AgentPasswordResetInput):
     await throttle(pool, payload.token, client_details(request)["ip"], scope="agent-link-")
     if len(payload.password) < MINIMUM_PASSWORD:
         raise HTTPException(422, BAD_PASSWORD)
+    if payload.password.casefold() in COMMON_PASSWORDS:
+        raise HTTPException(422, COMMON_PASSWORD_ERROR)
     token_hash = lookup("agent-reset", payload.token)
     async with pool.acquire() as conn, conn.transaction():
         if not await usable_password_reset(conn, token_hash):

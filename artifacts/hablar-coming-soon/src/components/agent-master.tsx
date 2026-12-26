@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
   getAgents, createAgent, updateAgent, setAgentStatus, sendAgentInvitation, getAdminSession,
@@ -7,6 +7,7 @@ import {
 import { Headphones, Mail, Pencil, Plus, Power, RefreshCw, Search, X } from 'lucide-react';
 import { AgentForm, formatMobile } from '@/components/agent-form';
 import { DialogHeading } from '@/components/admin-dialogs';
+import { RowActions } from '@/components/row-actions';
 import { TablePager } from '@/components/table-pager';
 import { AuditCell } from '@/components/audit-cell';
 import { Rainbow } from '@/components/rainbow-text';
@@ -98,8 +99,8 @@ export function AgentMaster({ onAuthLost, when }: Props) {
     return fallback;
   }
 
-  function open(e: MouseEvent<HTMLElement>, next: Editing) {
-    returnTo.current = e.currentTarget;
+  function open(origin: HTMLElement, next: Editing) {
+    returnTo.current = origin;
     setEditing(next);
   }
 
@@ -197,7 +198,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
           <button type="button" className="aw-btn" onClick={refresh} disabled={loading} data-testid="button-refresh-agents">
             <RefreshCw size={16} aria-hidden="true" className={loading ? 'aw-spin' : undefined} /> Refresh
           </button>
-          <button ref={addBtn} type="button" className="aw-btn aw-btn--primary" onClick={(e) => open(e, { mode: 'add' })} data-testid="button-add-agent">
+          <button ref={addBtn} type="button" className="aw-btn aw-btn--primary" onClick={(e) => open(e.currentTarget, { mode: 'add' })} data-testid="button-add-agent">
             <Plus size={16} aria-hidden="true" /> Add agent
           </button>
         </div>
@@ -301,23 +302,25 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                           {agent.lastInvitedAt && <span className="aw-sub" data-testid={`text-invited-agent-${agent.id}`}>Invited {when(agent.lastInvitedAt)}</span>}
                         </td>
                         <td>
-                          <div className="lm-actions ag-actions">
-                            {agent.status === 'Active' && (
-                              <button type="button" className="aw-btn aw-btn--sm aw-act aw-act--events" disabled={rowBusy || loading} onClick={() => void invite(agent)}
-                                aria-label={`${agent.lastInvitedAt ? 'Resend' : 'Send'} invitation to ${agent.name}`} data-testid={`button-invite-agent-${agent.id}`}>
-                                <Mail size={14} aria-hidden="true" />
-                                <span className="lm-lbl">{sending ? 'Sending…' : agent.lastInvitedAt ? 'Resend invitation' : 'Send invitation'}</span>
-                              </button>
-                            )}
-                            <button type="button" className="aw-btn aw-btn--sm aw-act aw-act--edit" disabled={rowBusy || loading} onClick={(e) => open(e, { mode: 'edit', agent })} aria-label={`Edit ${agent.name}`} data-testid={`button-edit-agent-${agent.id}`}>
-                              <Pencil size={14} aria-hidden="true" /> <span className="lm-lbl">Edit</span>
-                            </button>
-                            <button type="button" className={`aw-btn aw-btn--sm aw-act ${agent.status === 'Active' ? 'aw-act--off' : 'aw-act--on'}`} disabled={rowBusy || loading} onClick={() => void toggle(agent)}
-                              aria-label={`${agent.status === 'Active' ? 'Deactivate' : 'Activate'} ${agent.name}`} data-testid={`button-toggle-agent-${agent.id}`}>
-                              <Power size={14} aria-hidden="true" className={saving ? 'aw-spin' : undefined} />
-                              <span className="lm-lbl">{saving ? 'Saving…' : agent.status === 'Active' ? 'Deactivate' : 'Activate'}</span>
-                            </button>
-                          </div>
+                          <RowActions disabled={rowBusy || loading} menuLabel={`Actions for ${agent.name}`} menuTestId={`button-actions-agent-${agent.id}`}
+                            actions={[
+                              ...(agent.status === 'Active' ? [{
+                                id: 'invite', tone: 'events' as const, icon: Mail, busy: sending, testId: `button-invite-agent-${agent.id}`,
+                                label: sending ? 'Sending…' : agent.lastInvitedAt ? 'Resend invitation' : 'Send invitation',
+                                ariaLabel: `${agent.lastInvitedAt ? 'Resend' : 'Send'} invitation to ${agent.name}`,
+                                onSelect: () => void invite(agent),
+                              }] : []),
+                              {
+                                id: 'edit', tone: 'edit', icon: Pencil, label: 'Edit', ariaLabel: `Edit ${agent.name}`, testId: `button-edit-agent-${agent.id}`,
+                                onSelect: (origin) => open(origin, { mode: 'edit', agent }),
+                              },
+                              {
+                                id: 'toggle', tone: agent.status === 'Active' ? 'off' : 'on', icon: Power, busy: saving, testId: `button-toggle-agent-${agent.id}`,
+                                label: saving ? 'Saving…' : agent.status === 'Active' ? 'Deactivate' : 'Activate',
+                                ariaLabel: `${agent.status === 'Active' ? 'Deactivate' : 'Activate'} ${agent.name}`,
+                                onSelect: () => void toggle(agent),
+                              },
+                            ]} />
                         </td>
                       </tr>
                     );

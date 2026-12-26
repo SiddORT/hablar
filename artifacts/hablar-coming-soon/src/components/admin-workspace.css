@@ -190,8 +190,19 @@
 .lm-name { font-weight: 700; overflow-wrap: anywhere; }
 .lm-act-h { width: 1%; }
 .lm-actions { display: flex; gap: 6px; justify-content: flex-end; }
-/* The invitation button takes its own line, so the pinned column stays narrow. */
-.ag-actions { flex-wrap: wrap; width: max-content; max-width: 232px; margin-left: auto; }
+/* Row actions menu. It is portaled to <body>, so the table cannot clip it. */
+.ra-trigger[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.ra-menu {
+  z-index: 50; min-width: 210px; max-width: calc(100vw - 16px); padding: 6px; font-size: 13px;
+  background: var(--theme-surface); color: var(--theme-text); border: 1px solid var(--theme-border); border-radius: var(--popup-radius);
+  box-shadow: 0 16px 36px color-mix(in srgb, var(--theme-text) 14%, transparent);
+}
+.ra-item > svg { color: var(--act); }
+.ra-item--edit { --act: #1d4ba0; }
+.ra-item--off { --act: #874700; }
+.ra-item--on { --act: #08664f; }
+.ra-item--events { --act: #5b30ad; }
+@media (prefers-reduced-motion: reduce) { .ra-menu { animation: none; } }
 .lm-stale tbody { opacity: .55; transition: opacity .15s ease; }
 .lm-overlay { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--theme-text) 42%, transparent); animation: aw-pop .16s ease-out; }
 .lm-dialog { position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 24px)); max-height: 90dvh; overflow-y: auto; display: grid; gap: 0; padding: 24px; border-radius: 18px; background: var(--theme-page); color: var(--theme-text); font-size: 13px; border: 1px solid var(--theme-border); box-shadow: 0 24px 60px color-mix(in srgb, var(--theme-text) 22%, transparent); }

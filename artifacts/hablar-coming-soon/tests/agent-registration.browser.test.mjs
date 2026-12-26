@@ -702,8 +702,13 @@ test('the admin edits existing agents with their saved location intact', async (
     await page.getByTestId('dialog-agent').waitFor({ state: 'hidden' });
   };
 
+  const chooseEdit = async (id) => {
+    await page.getByTestId(`button-actions-agent-${id}`).click();
+    await page.getByTestId(`button-edit-agent-${id}`).click();
+  };
+
   for (const agent of [indian, abroad]) {
-    await page.getByTestId(`button-edit-agent-${agent.id}`).click();
+    await chooseEdit(agent.id);
     await page.getByTestId('input-agent-state').waitFor();
     await page.waitForLoadState('networkidle');
     assert.deepEqual(await location(), [agent.country, agent.state, agent.city, agent.pincode]);
@@ -713,7 +718,7 @@ test('the admin edits existing agents with their saved location intact', async (
   }
   assert.deepEqual(lookups, []);
 
-  await page.getByTestId('button-edit-agent-a2').click();
+  await chooseEdit('a2');
   // The list opens above the dialog, scrolls, and Escape closes only the list.
   await page.getByTestId('input-agent-country').click();
   const list = page.locator('.country-options');
@@ -728,4 +733,83 @@ test('the admin edits existing agents with their saved location intact', async (
   await waitForCity(page, 'Mysuru');
   await save();
   assert.deepEqual([saved.at(-1).country, saved.at(-1).state, saved.at(-1).city], ['India', 'Karnataka', 'Mysuru']);
+});
+
+test('the admin agent row menu runs each action, shows progress and keeps focus', async (t) => {
+  const page = await browser.newPage();
+  const releases = [];
+  t.after(async () => {
+    releases.forEach((release) => release());
+    await page.close();
+  });
+  const expiry = new Date(Date.now() + 3_600_000).toISOString();
+  const active = {
+    id: 'a1', name: 'Asha', email: 'asha@example.com', mobile: '+919876543210', mobileCountry: 'in', dateOfBirth: '1990-04-15',
+    addressLine1: '1 Main Road', addressLine2: '', country: 'India', state: 'Karnataka', city: 'Bengaluru', pincode: '560001',
+    about: '', source: 'admin', status: 'Active', createdAt: expiry, createdBy: 'Admin', updatedBy: null, updatedAt: null, lastInvitedAt: null,
+  };
+  const inactive = { ...active, id: 'a2', name: 'Bea', email: 'bea@example.com', status: 'Inactive' };
+  const actions = [];
+  await page.route('**/api/**', async (route) => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    if (pathname === '/api/auth/session') {
+      return route.fulfill(json({ authenticated: true, role: 'superadmin', idleExpiresAt: expiry, absoluteExpiresAt: expiry }));
+    }
+    if (pathname === '/api/auth/agents') {
+      return route.fulfill(json({ items: [active, inactive], total: 2, page: 1, pageSize: 10, totalPages: 1 }));
+    }
+    if (request.method() === 'GET') return route.fulfill(json({}, 404));
+    actions.push(pathname);
+    await new Promise((resolve) => releases.push(resolve));
+    return route.fulfill(json(pathname.endsWith('invitation') ? { sent: true, message: 'Invitation sent.' } : active));
+  });
+  await page.goto(`${appUrl}/admin/agents`, { waitUntil: 'networkidle' });
+
+  const trigger = page.getByTestId('button-actions-agent-a1');
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid'));
+  const waitForFocus = (id) => page.waitForFunction((expected) => document.activeElement?.getAttribute('data-testid') === expected, id);
+  const idle = () => page.waitForFunction(() => document.querySelector('[data-testid="button-actions-agent-a1"]')?.getAttribute('aria-disabled') === 'false');
+
+  // Two actions stay inline; three are grouped.
+  assert.equal(await page.getByTestId('button-actions-agent-a2').count(), 0);
+  assert.equal(await page.getByTestId('button-edit-agent-a2').isVisible(), true);
+  assert.equal(await page.getByTestId('button-toggle-agent-a2').isVisible(), true);
+  assert.equal(await page.getByTestId('button-edit-agent-a1').count(), 0);
+
+  await trigger.press('Enter');
+  assert.deepEqual(await page.getByRole('menuitem').evaluateAll((items) => items.map((item) => item.getAttribute('aria-label'))),
+    ['Send invitation to Asha', 'Edit Asha', 'Deactivate Asha']);
+  await page.keyboard.press('Escape');
+  await waitForFocus('button-actions-agent-a1');
+
+  for (const [testId, progress, endpoint] of [
+    ['button-invite-agent-a1', 'Sending…', '/invitation'],
+    ['button-toggle-agent-a1', 'Saving…', '/status'],
+  ]) {
+    await trigger.press('Enter');
+    await page.getByTestId(testId).press('Enter');
+    await trigger.getByText(progress).waitFor();
+    assert.equal(await trigger.getAttribute('aria-disabled'), 'true');
+    assert.equal(await focused(), 'button-actions-agent-a1');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.getByRole('menu').count(), 0, 'a busy row does not open its menu');
+    assert.ok(actions.at(-1).endsWith(endpoint));
+    releases.at(-1)();
+    await idle();
+  }
+  assert.equal(actions.length, 2, 'each action is sent once');
+
+  await trigger.press('Enter');
+  await page.getByTestId('button-edit-agent-a1').press('Enter');
+  await page.getByTestId('dialog-agent').waitFor();
+  assert.ok(await page.evaluate(() => !!document.activeElement?.closest('[data-testid="dialog-agent"]')), 'focus moves into the dialog');
+  await page.keyboard.press('Escape');
+  await waitForFocus('button-actions-agent-a1');
+
+  // The menu is not clipped on a phone, where progress text stays visible.
+  await page.setViewportSize({ width: 360, height: 700 });
+  await trigger.click();
+  const box = await page.getByRole('menu').boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 360 && box.y >= 0 && box.y + box.height <= 700, 'the menu fits the screen');
 });

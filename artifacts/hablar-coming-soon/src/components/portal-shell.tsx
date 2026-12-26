@@ -1,3 +1,4 @@
+import './panel-theme.css';
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import { BrandLogo } from '@/components/brand-logo';

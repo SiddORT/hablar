@@ -1,0 +1,61 @@
+/* Soft dashboard theme for the Portals page and the signed-in admin panel.
+   Dialogs and drawers render on <body>, so they take the same tokens through :has(). */
+html .portal-page:not(.portal-page--admin), html .aw-shell, html body:has(.aw-shell) {
+  --theme-page: #f1f0f3;
+  --theme-text: #151417;
+  --theme-muted: #66636b;
+  --theme-surface: #ffffff;
+  --theme-surface-soft: #f4f3f6;
+  --theme-surface-warm: #f7f6f9;
+  --theme-border: #e6e4ea;
+  --theme-accent: #151417;
+  --theme-accent-button: #151417;
+  --theme-accent-soft: #ecebef;
+  --theme-focus: #6c4fd6;
+  --panel-shadow: 0 14px 34px rgb(30 24 45 / 8%);
+  --panel-pastel: linear-gradient(145deg, #fbd9cf 0%, #f4d3e8 48%, #d9dcfb 100%);
+}
+
+/* Portals page */
+.portal-page:not(.portal-page--admin)::before { background: var(--panel-pastel); opacity: .7; filter: blur(60px); }
+.portal-page:not(.portal-page--admin) .section-kicker { color: var(--theme-muted); }
+.portal-page:not(.portal-page--admin) .portal-intro h1 span { color: inherit; }
+.portal-page:not(.portal-page--admin) .portal-card { border-color: #fff; box-shadow: var(--panel-shadow); }
+.portal-page:not(.portal-page--admin) .portal-card--open { background: var(--panel-pastel); }
+.portal-page:not(.portal-page--admin) .portal-card--open p { color: #48434f; }
+.portal-page:not(.portal-page--admin) .portal-card__action { background: var(--theme-accent); color: #fff; box-shadow: 0 8px 18px rgb(20 16 30 / 22%); }
+.portal-page:not(.portal-page--admin) .portal-card__icon { background: var(--theme-surface-soft); color: var(--theme-text); }
+.portal-page:not(.portal-page--admin) .portal-card--open .portal-card__icon { background: var(--theme-surface); }
+.portal-page:not(.portal-page--admin) .portal-soon { border: 1px solid var(--theme-border); }
+
+/* Admin panel: top bar and sidebar */
+.aw-shell .section-kicker { color: var(--theme-muted); }
+.aw-shell .aw-nav { border-bottom: 0; }
+.aw-shell .aw-profile-trigger, .aw-shell .aw-side-toggle { border-color: transparent; box-shadow: 0 4px 14px rgb(30 24 45 / 7%); }
+.aw-shell .aw-avatar { background: var(--panel-pastel); color: var(--theme-text); }
+.aw-shell .aw-menu { border-color: #fff; box-shadow: var(--panel-shadow); }
+.aw-shell .aw-side { border-right: 0; background: transparent; }
+.aw-shell .aw-side-item, .aw-shell .aw-side-link { border-radius: 999px; }
+.aw-shell .aw-side-sub { border-left-color: var(--theme-border); }
+.aw-shell .aw-side-item:hover, .aw-shell .aw-side-link:hover { background: var(--theme-surface); }
+.aw-shell .aw-side-item.is-active, .aw-shell .aw-side-link.is-active { background: var(--theme-accent); color: #fff; }
+@media (max-width: 900px) { .aw-shell .aw-side { background: var(--theme-page); } }
+
+/* Admin panel: controls, cards and tables */
+.aw-shell .aw-btn { border-color: transparent; box-shadow: 0 3px 12px rgb(30 24 45 / 8%); }
+.aw-shell .aw-btn:hover:not(:disabled) { border-color: var(--theme-accent); }
+.aw-shell .aw-btn--primary, .lm-dialog .aw-btn--primary { background: var(--theme-accent); border-color: var(--theme-accent); color: #fff; }
+.aw-shell .lm-seg { border-color: transparent; box-shadow: 0 3px 12px rgb(30 24 45 / 6%); }
+.aw-shell .lm-seg-btn.is-on { background: var(--theme-accent); color: #fff; }
+.aw-shell .im-search-field .lm-input { border-radius: 999px; border-color: transparent; box-shadow: 0 3px 12px rgb(30 24 45 / 6%); }
+.aw-shell .im-search-clear { border-radius: 999px; }
+.aw-shell .im-search-clear:hover { background: var(--theme-surface-soft); }
+.aw-shell .aw-filters, .aw-shell .aw-table-wrap, .aw-shell .aw-session { border-color: #fff; border-radius: 24px; box-shadow: var(--panel-shadow); }
+.aw-shell .aw-state { border: 0; background: var(--theme-surface); box-shadow: var(--panel-shadow); }
+.aw-shell .aw-table th { background: var(--theme-surface-warm); }
+
+/* Dialogs and the audit drawer */
+body:has(.aw-shell) .lm-dialog { background: var(--theme-surface); border-color: #fff; border-radius: 28px; }
+body:has(.aw-shell) .lm-dialog .aw-btn { border-radius: 999px; }
+body:has(.aw-shell) .aw-event { background: var(--theme-surface); box-shadow: 0 6px 18px rgb(30 24 45 / 7%); }
+body:has(.aw-shell) .aw-events-list { border-left-color: var(--theme-border); }

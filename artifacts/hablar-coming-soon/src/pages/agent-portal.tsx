@@ -7,6 +7,7 @@ import {
 import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff } from 'lucide-react';
 import { BrandLogo } from '@/components/brand-logo';
 import { PortalShell } from '@/components/portal-shell';
+import listeningArt from '@/assets/agent-register-listening.webp';
 
 const WRITE = { headers: { 'X-Hablar-Intent': 'agent' }, credentials: 'same-origin' as const };
 const READ = { credentials: 'same-origin' as const };
@@ -24,16 +25,31 @@ function problem(error: unknown, fallback: string) {
   return fallback;
 }
 
-function AgentCard({ children, busy = false }: { children: ReactNode; busy?: boolean }) {
+function AgentCard({ children, busy = false, split = false }: { children: ReactNode; busy?: boolean; split?: boolean }) {
   return (
-    <PortalShell labelledBy="agent-heading" admin>
-      <section className="admin-card" aria-busy={busy}>
-        <Link href="/" className="admin-card-logo" aria-label="HABLAR home">
-          <BrandLogo src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`} alt="HABLAR — Your safe space to express" />
-        </Link>
-        <span className="section-kicker">Agent portal</span>
-        {children}
-      </section>
+    <PortalShell labelledBy="agent-heading" admin={!split} register={split}>
+      {split ? (
+        <div className="register-split">
+          <div className="register-art">
+            <img className="register-art__image" src={listeningArt} alt="Illustration of two people talking and listening over tea" width={900} height={1200} />
+            <Link href="/" className="register-logo" aria-label="HABLAR home">
+              <BrandLogo src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`} alt="HABLAR — Your safe space to express" />
+            </Link>
+          </div>
+          <section className="agent-card agent-auth-card" aria-busy={busy}>
+            <span className="section-kicker">Agent portal</span>
+            {children}
+          </section>
+        </div>
+      ) : (
+        <section className="admin-card" aria-busy={busy}>
+          <Link href="/" className="admin-card-logo" aria-label="HABLAR home">
+            <BrandLogo src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`} alt="HABLAR — Your safe space to express" />
+          </Link>
+          <span className="section-kicker">Agent portal</span>
+          {children}
+        </section>
+      )}
     </PortalShell>
   );
 }
@@ -102,7 +118,7 @@ function PasswordLinkPage({ reset = false }: { reset?: boolean }) {
   }
 
   return (
-    <AgentCard>
+    <AgentCard split>
       <h1 id="agent-heading">{done ? (reset ? 'Password updated' : 'Password set') : (reset ? 'Reset your password' : 'Set your password')}</h1>
       {done ? (
         <div role="status">
@@ -198,7 +214,7 @@ export function AgentLoginPage() {
   }
 
   return (
-    <AgentCard>
+    <AgentCard split>
       <h1 id="agent-heading">{requestingReset ? 'Forgot your password?' : 'Agent sign in'}</h1>
       {requestingReset ? (
         resetSent ? (

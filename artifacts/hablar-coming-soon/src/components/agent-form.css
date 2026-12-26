@@ -81,6 +81,24 @@ html .agent-form--stepped textarea.agent-input { min-height: 84px; }
 .agent-back:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
 .agent-back:disabled { opacity: .6; cursor: default; }
 .agent-card .agent-form--stepped .form-status { padding: 8px 12px; }
+
+/* Agent sign-in and password-link pages share registration's split glass layout. */
+.agent-auth-card { gap: 0; text-align: left; }
+.agent-auth-card .section-kicker { display: block; }
+.agent-auth-card > h1 { font: 700 clamp(28px, 2.8vw, 40px)/1.12 'Montserrat', sans-serif; letter-spacing: -.04em; margin: 6px 0 0; }
+.agent-auth-card > h1::after { content: ''; display: block; width: 40px; height: 4px; margin-top: 10px; border-radius: 999px; background: var(--theme-accent); }
+.agent-auth-card .admin-lede { margin-top: 10px; font-size: 15px; line-height: 1.5; }
+.agent-auth-card .admin-form { margin-top: 14px; }
+html .agent-auth-card .admin-form .contact-input { width: 100%; background: rgb(255 255 255 / 86%); border: 1px solid var(--theme-border); border-radius: 12px; color: var(--theme-text); }
+html .agent-auth-card .admin-form .contact-input:focus-visible { background: #fff; border-color: var(--theme-focus); outline: 3px solid color-mix(in srgb, var(--theme-focus) 22%, transparent); outline-offset: 1px; }
+.agent-auth-card .form-submit { min-height: 48px; border: 0; border-radius: 999px; cursor: pointer; background: var(--theme-accent); color: #fff; }
+.agent-auth-card .form-submit:disabled { opacity: .75; cursor: progress; transform: none; }
+.agent-auth-card .admin-back { align-self: center; }
+.agent-auth-card > div { text-align: center; }
+.agent-auth-card > div[role="status"] { text-align: left; }
+.agent-auth-card > div[role="status"] .admin-lede { margin-bottom: 12px; }
+.agent-auth-card .form-status { margin-top: 10px; }
+
 /* Short laptop windows: trim heights so a step with an error still fits. */
 @media (min-width: 901px) and (max-height: 680px) {
   .agent-form.agent-form--stepped { gap: 8px 12px; }
@@ -98,7 +116,6 @@ html .agent-form--stepped textarea.agent-input { min-height: 84px; }
   .register-intro h1::after { margin-top: 6px; }
   .register-intro p { margin-top: 6px; font-size: 13px; }
 }
-
 /* Stacked: the illustration becomes a short banner above the form. */
 @media (max-width: 900px) {
   .register-split { grid-template-columns: minmax(0, 1fr); max-width: 680px; }
@@ -121,6 +138,12 @@ html .agent-form--stepped textarea.agent-input { min-height: 84px; }
   .register-intro h1 { font-size: 22px; margin-top: 0; }
   .register-intro h1::after { margin-top: 6px; height: 3px; }
   .register-intro p { margin-top: 6px; font-size: 13px; line-height: 1.4; }
+  .agent-auth-card .section-kicker { display: none; }
+  .agent-auth-card > h1 { font-size: 22px; margin-top: 0; }
+  .agent-auth-card > h1::after { margin-top: 6px; height: 3px; }
+  .agent-auth-card .admin-lede { margin-top: 6px; font-size: 13px; line-height: 1.4; }
+  .agent-auth-card .admin-form { margin-top: 8px; }
+  .agent-auth-card .admin-form .form-submit { margin-top: 6px; }
   .agent-form.agent-form--stepped { gap: 8px; }
   .agent-form--stepped > .agent-field--dob { grid-column: span 8; }
   .agent-form--stepped > .agent-field--age { grid-column: span 4; }

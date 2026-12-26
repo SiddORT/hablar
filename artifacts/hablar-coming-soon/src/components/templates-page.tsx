@@ -308,6 +308,7 @@ export function TemplatesPage({ onAuthLost }: Props) {
   const [toggling, setToggling] = useState<string[]>([]);
   /** The card button waiting for its preview. */
   const [preparing, setPreparing] = useState('');
+  const [previewFailures, setPreviewFailures] = useState<string[]>([]);
   const [shown, setShown] = useState<Shown | null>(null);
   const lastShown = useRef<Shown | null>(null);
   if (shown) lastShown.current = shown;
@@ -400,11 +401,15 @@ export function TemplatesPage({ onAuthLost }: Props) {
       const result = await previewMessageTemplate(item.event, item.channel, from, WRITE);
       if (ticket !== latest.current) return;
       changed(template);
+      setPreviewFailures((keys) => keys.filter((other) => other !== keyOf(item)));
       opener.current = button;
       editing.current = false;
       setShown({ item: template, preview: { from, result }, testing });
     } catch (err) {
-      if (ticket === latest.current) report(err, 'The preview could not be shown. Please try again.', onAuthLost);
+      if (ticket === latest.current) {
+        if (statusOf(err) !== 401) setPreviewFailures((keys) => keys.includes(keyOf(item)) ? keys : [...keys, keyOf(item)]);
+        report(err, 'The preview could not be shown. Please try again.', onAuthLost);
+      }
     } finally {
       if (ticket === latest.current) setPreparing('');
     }
@@ -431,6 +436,13 @@ export function TemplatesPage({ onAuthLost }: Props) {
             onClick={(e) => void showPreview(item, false, e.currentTarget)} data-testid={`button-card-preview-${testId}`}>
             {preparing === `${key}.preview` ? 'Preparing…' : 'Preview'}
           </button>
+          {previewFailures.includes(key) && (
+            <>
+              <span className="aw-muted" role="status">Preview unavailable.</span>
+              <button type="button" className="aw-btn" aria-describedby={id}
+                onClick={() => edit(item)} data-testid={`button-card-edit-${testId}`}>Edit</button>
+            </>
+          )}
           {item.channel === 'email' && (
             <button type="button" className="aw-btn" aria-describedby={id} aria-disabled={!!preparing}
               onClick={(e) => void showPreview(item, true, e.currentTarget)} data-testid={`button-card-test-${testId}`}>

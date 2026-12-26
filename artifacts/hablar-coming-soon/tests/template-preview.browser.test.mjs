@@ -56,7 +56,10 @@ async function openList(viewport) {
   const page = await browser.newPage({ viewport });
   const sent = [];
   const outside = [];
-  const answers = { test: { status: 200, body: { sent: true, message: 'Test email accepted by the mail server.' } } };
+  const answers = {
+    test: { status: 200, body: { sent: true, message: 'Test email accepted by the mail server.' } },
+    preview: null,
+  };
   page.on('request', (request) => { if (request.url().includes('outside.example')) outside.push(request.url()); });
   await page.route('**/api/**', async (route) => {
     const request = route.request();
@@ -70,9 +73,12 @@ async function openList(viewport) {
     else if (pathname === '/api/auth/templates/waitlist_confirmation/sms') body = sms;
     else if (pathname.endsWith('/active')) body = { ...(pathname.includes('/sms/') ? sms : template), active: request.postDataJSON().active };
     else if (pathname.endsWith('/preview')) {
-      const input = request.postDataJSON();
-      const fill = (value) => value.replaceAll('{{signup_time}}', 'SAMPLE');
-      body = { subject: fill(input.subject), text: fill(input.text), html: fill(input.html).replaceAll('cid:hablar-email-logo', LOGO), characters: 1 };
+      if (answers.preview) ({ status, body } = answers.preview);
+      else {
+        const input = request.postDataJSON();
+        const fill = (value) => value.replaceAll('{{signup_time}}', 'SAMPLE');
+        body = { subject: fill(input.subject), text: fill(input.text), html: fill(input.html).replaceAll('cid:hablar-email-logo', LOGO), characters: 1 };
+      }
     } else if (pathname.endsWith('/test')) {
       sent.push(request.postDataJSON());
       ({ status, body } = answers.test);
@@ -102,8 +108,10 @@ test('cards preview, test send and switch the saved template without the editor'
   await page.getByRole('heading', { name: 'Message templates' }).waitFor();
 
   const preview = page.getByTestId('button-card-preview-waitlist_confirmation-email');
+  assert.equal(await page.getByTestId('button-card-edit-waitlist_confirmation-email').count(), 0, 'working cards do not show Edit');
   await preview.press('Enter');
   await drawer.waitFor();
+  assert.equal(await page.getByTestId('button-card-edit-waitlist_confirmation-email').count(), 0, 'successful previews do not add an Edit button');
   assert.equal(await page.getByTestId('text-preview-subject').textContent(), 'Saved SAMPLE');
   assert.equal((await drawer.boundingBox()).width, 960, 'the preview drawer is wide on desktop');
   await page.keyboard.press('Escape');
@@ -137,6 +145,20 @@ test('cards preview, test send and switch the saved template without the editor'
   await page.keyboard.press('Escape');
   await page.getByTestId('dialog-sms-preview').waitFor({ state: 'hidden' });
   assert.ok(await focused(smsPreview));
+});
+
+test('a failed card preview offers a direct route to edit the template', async (t) => {
+  const { page, answers } = await openList({ width: 1280, height: 800 });
+  t.after(() => page.close());
+  answers.preview = { status: 500, body: { detail: 'Preview unavailable' } };
+
+  await page.getByTestId('button-card-preview-waitlist_confirmation-email').click();
+  const edit = page.getByTestId('button-card-edit-waitlist_confirmation-email');
+  await edit.waitFor();
+  await page.getByText('Preview unavailable.', { exact: true }).waitFor();
+  await edit.click();
+  await page.getByTestId('input-template-subject').waitFor();
+  assert.equal(await page.getByTestId('input-template-subject').inputValue(), template.subject);
 });
 
 test('returning from the editor keeps filters and warns about unsaved changes', async (t) => {

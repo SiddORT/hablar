@@ -233,7 +233,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
           <span className="im-search-field">
             <Search size={15} aria-hidden="true" />
             <input id="ag-search" ref={searchRef} type="search" className="lm-input" value={draftSearch} maxLength={200}
-              placeholder="Search name, email, mobile or place" onChange={(event) => setDraftSearch(event.target.value)} data-testid="input-search-agents" />
+              placeholder="Search name, email, mobile, city, state or country" onChange={(event) => setDraftSearch(event.target.value)} data-testid="input-search-agents" />
             {draftSearch && <button type="button" className="im-search-clear" aria-label="Clear agent search" data-testid="button-clear-search-agents"
               onClick={() => { setSearch(''); setDraftSearch(''); setPage(1); searchRef.current?.focus(); }}>
               <X size={15} aria-hidden="true" />
@@ -274,6 +274,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                   <th scope="col">Name</th>
                   <th scope="col">Mobile</th>
                   <th scope="col">City</th>
+                  <th scope="col">Country</th>
                   <th scope="col" className="aw-audit-h">Created details</th>
                   <th scope="col" className="aw-audit-h">Updated details</th>
                   <th scope="col">Status</th>
@@ -282,7 +283,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
               </thead>
               <tbody>
                 {showSkeleton
-                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 8 }, (_, j) => <td key={j}><i /></td>)}</tr>)
+                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 9 }, (_, j) => <td key={j}><i /></td>)}</tr>)
                   : items.map((agent, i) => {
                     const rowBusy = busyIds.has(agent.id);
                     const sending = sendingIds.has(agent.id);
@@ -293,6 +294,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                         <td className="lm-name">{agent.name}<span className="aw-sub">{agent.email}</span></td>
                         <td>{formatMobile(agent.mobile, agent.mobileCountry)}</td>
                         <td>{agent.city}<span className="aw-sub">{agent.state}</span></td>
+                        <td>{agent.country}</td>
                         <AuditCell by={agent.createdBy} at={agent.createdAt} when={when} />
                         <AuditCell by={agent.updatedBy} at={agent.updatedAt} when={when} />
                         <td><span className={`aw-pill ${agent.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-agent-${agent.id}`}>{agent.status}</span>

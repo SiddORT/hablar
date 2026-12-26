@@ -66,6 +66,16 @@ class AgentValidationTests(unittest.TestCase):
             value = agents.AgentInput(**details(country="United Kingdom", pincode=pincode))
             self.assertEqual(value.pincode, pincode)
 
+    def test_country_is_searchable(self):
+        row = {agents.COLUMN_OF[field]: "encrypted" for field in agents.SEARCHED}
+        row.update({"id": uuid.uuid4(), "key_version": 1})
+        with patch.object(
+            agents, "decrypt_value",
+            side_effect=lambda _table, _record_id, column, _value, _version:
+                "United Kingdom" if column == agents.COLUMN_OF["country"] else None,
+        ):
+            self.assertTrue(agents.matches(row, "united kingdom"))
+
     def test_consent_belongs_to_public_registration_only(self):
         self.assertFalse(agents.AgentRegistrationInput(**details()).consent)
         for value in ("true", 1, None):
@@ -354,6 +364,7 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
             item = (await self.listing(search="typed village"))["items"][0]
             self.assertEqual([item[field] for field in ("country", "state", "city", "pincode")],
                              ["United Kingdom", "England", "Typed Village", "SW1A 1AA"])
+            self.assertEqual((await self.listing(search="UNITED KINGDOM"))["items"][0]["id"], item["id"])
             # A country with no states or cities, and no postal code.
             edited = await agents.update_agent(uuid.UUID(item["id"]), self.request, self.input(
                 country="Vatican City State (Holy See)", pincode="", state="", city=""))

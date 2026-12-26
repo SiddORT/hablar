@@ -160,7 +160,7 @@ async def insert(conn, data, source, status, created_by=None, **plain):
                                source=source, status=status, created_by=created_by, **plain)
 
 
-SEARCHED = ("name", "email", "mobile", "pincode", "city", "state")
+SEARCHED = ("name", "email", "mobile", "pincode", "city", "state", "country")
 COLUMN_OF = {field: column for column, field in FIELDS["agents"].items()}
 
 

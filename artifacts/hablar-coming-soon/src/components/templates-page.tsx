@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import * as AlertPrimitive from '@radix-ui/react-alert-dialog';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as Tabs from '@radix-ui/react-tabs';
-import { ArrowLeft, MessageSquare, RefreshCw, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Check, MessageSquare, RefreshCw, RotateCcw, X } from 'lucide-react';
 import {
   getMessageTemplate, getMessageTemplates, previewMessageTemplate, restoreMessageTemplate,
   saveMessageTemplate, sendTestMessageTemplate, setMessageTemplateActive,
@@ -94,6 +94,14 @@ type EditorProps = Props & {
   onDirty: (dirty: boolean) => void;
 };
 
+function SwitchTrack() {
+  return (
+    <span className="aw-switch-track" aria-hidden="true">
+      <span className="aw-switch-knob"><Check className="aw-switch-on" /><X className="aw-switch-off" /></span>
+    </span>
+  );
+}
+
 function TemplateEditor({ event, channel, onAuthLost, onChanged, onDirty }: EditorProps) {
   const [draft, setDraft] = useState<Draft>({ subject: '', html: '', text: '' });
   const { data, setData, failed, retry } = useLoad<MessageTemplate>(
@@ -182,7 +190,7 @@ function TemplateEditor({ event, channel, onAuthLost, onChanged, onDirty }: Edit
         <div className="aw-template-toggle">
           <button type="button" role="switch" aria-checked={data.active} className="aw-switch" disabled={!!busy}
             onClick={toggle} aria-describedby="template-active-hint" data-testid="switch-template-active">
-            <span className="aw-switch-track" aria-hidden="true" /> {data.active ? 'Active' : 'Inactive'}
+            <SwitchTrack /> {data.active ? 'Active' : 'Inactive'}
           </button>
           <span id="template-active-hint" className="aw-muted">
             {email ? 'When inactive, this email is not sent. Signups and registrations are still saved.'
@@ -426,7 +434,7 @@ export function TemplatesPage({ onAuthLost }: Props) {
           <h3 id={id}><Rainbow>{item.name}</Rainbow></h3>
           <button type="button" role="switch" aria-checked={item.active} className="aw-switch" aria-describedby={id}
             aria-disabled={refreshing || toggling.includes(key)} onClick={() => void toggle(item)} data-testid={`switch-template-${testId}`}>
-            <span className="aw-switch-track" aria-hidden="true" /> {item.active ? 'Active' : 'Inactive'}
+            <SwitchTrack /> {item.active ? 'Active' : 'Inactive'}
           </button>
         </div>
         <p><span className="aw-muted">Audience:</span> {item.audience ?? item.recipient}</p>

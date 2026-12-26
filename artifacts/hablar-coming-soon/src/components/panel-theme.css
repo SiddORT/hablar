@@ -480,16 +480,18 @@ html .aw-shell .aw-body.aw-body--collapsed .aw-side :is(.aw-side-item, .aw-side-
 .aw-template-toggle { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .aw-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 2px; border: 0; border-radius: 999px; background: transparent; color: var(--theme-text); font: inherit; font-weight: 800; cursor: pointer; }
 .aw-switch:disabled { opacity: .5; cursor: not-allowed; }
-.aw-switch-track { position: relative; width: 44px; height: 24px; border-radius: 999px; background: var(--theme-muted); }
-.aw-switch-track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s ease; }
+.aw-switch-track { position: relative; flex-shrink: 0; width: 50px; height: 28px; border-radius: 999px; background: linear-gradient(135deg, #716e79, #95929d); box-shadow: inset 0 2px 4px rgb(0 0 0 / .28), inset 0 -1px 1px rgb(255 255 255 / .25); }
+.aw-switch-knob { position: absolute; top: 3px; left: 3px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(180deg, #fff 45%, #eceaf1); color: #55525c; box-shadow: 0 2px 5px rgb(0 0 0 / .35), inset 0 -1px 1px rgb(0 0 0 / .08); transition: transform .15s ease; }
+.aw-switch-knob svg { grid-area: 1 / 1; width: 14px; height: 14px; stroke-width: 3.5; }
 .aw-switch[aria-checked="true"] .aw-switch-track { background: var(--logo-rainbow); }
-.aw-switch[aria-checked="true"] .aw-switch-track::after { transform: translateX(20px); }
+.aw-switch[aria-checked="true"] .aw-switch-knob { transform: translateX(22px); color: #0d5c32; }
+.aw-switch[aria-checked="true"] .aw-switch-off, .aw-switch[aria-checked="false"] .aw-switch-on { visibility: hidden; }
 .aw-template-placeholders { font-size: 13px; overflow-wrap: anywhere; }
 .aw-template-placeholders ul { margin: 6px 0 0; padding-left: 18px; }
 .aw-template-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .aw-template-frame { width: 100%; height: 520px; border: 1px solid var(--theme-border); border-radius: 14px; background: #fff; }
 .aw-template-text { margin: 0; max-height: 320px; overflow: auto; padding: 14px; border: 1px solid var(--theme-border); border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
-@media (prefers-reduced-motion: reduce) { .aw-switch-track::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .aw-switch-knob { transition: none; } }
 
 /* Email template preview drawer. It renders on <body>, outside .aw-shell. */
 .aw-drawer.aw-preview-drawer { width: min(100vw, 960px) !important; font-size: 13px; }

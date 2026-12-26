@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
+import { ChevronDown } from 'lucide-react';
 import { getSystemSettings, updateSystemSettings, type SystemSettings } from '@workspace/api-client-react';
 import { ThemedSelect } from '@/components/themed-select';
 import { CommunicationSettings } from '@/components/communication-settings';
@@ -134,7 +135,15 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
   const communication = path === COMMUNICATION_PATH || sms || email;
   const templates = path === TEMPLATES_PATH;
   const general = path === GENERAL_PATH || !communication && !templates;
+  const [expanded, setExpanded] = useState(true);
+  const [collapsedInSearch, setCollapsedInSearch] = useState(false);
+  // Arriving on an Email or SMS page opens the submenu; it can still be collapsed afterwards.
+  useEffect(() => {
+    if (sms || email) setExpanded(true);
+  }, [sms, email]);
   const normalizedSearch = search.trim().toLocaleLowerCase();
+  // A search reveals its matches without changing the choice made outside of search.
+  const submenuOpen = normalizedSearch ? !collapsedInSearch : expanded;
   const matches = (label: string) => label.toLocaleLowerCase().includes(normalizedSearch);
   const showGeneral = !normalizedSearch || matches('General');
   const showTemplates = !normalizedSearch || matches('Templates');
@@ -159,14 +168,24 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
         <nav className="aw-settings-navigation" aria-label="Settings navigation">
           <label className="aw-settings-search-label" htmlFor="settings-navigation-search">Find a setting</label>
           <input id="settings-navigation-search" className="lm-input aw-settings-search" type="search" value={search}
-            onChange={(event) => setSearch(event.target.value)} placeholder="Search settings" autoComplete="off"
+            onChange={(event) => { setSearch(event.target.value); setCollapsedInSearch(false); }} placeholder="Search settings" autoComplete="off"
             data-testid="input-settings-search" />
           <ul className="aw-settings-nav-list">
             {showGeneral && <li><SettingsLink href={GENERAL_PATH} current={general} label="General" testId="link-settings-general" /></li>}
             {showCommunication && <li>
-              <SettingsLink href={COMMUNICATION_PATH} current={path === COMMUNICATION_PATH}
-                within={sms || email} label="Communication" testId="link-settings-communication" />
-              <ul className="aw-settings-nav-children">
+              <div className="aw-settings-nav-group">
+                <SettingsLink href={COMMUNICATION_PATH} current={path === COMMUNICATION_PATH}
+                  within={sms || email} label="Communication" testId="link-settings-communication" />
+                <button type="button" className="aw-settings-nav-toggle" aria-label="Communication submenu"
+                  aria-expanded={submenuOpen} aria-controls="settings-communication-submenu" data-testid="button-settings-communication-toggle"
+                  onClick={() => {
+                    if (normalizedSearch) setCollapsedInSearch(submenuOpen);
+                    else setExpanded(!submenuOpen);
+                  }}>
+                  <ChevronDown size={16} aria-hidden="true" />
+                </button>
+              </div>
+              <ul id="settings-communication-submenu" className="aw-settings-nav-children" hidden={!submenuOpen}>
                 {showEmail && <li><SettingsLink href={EMAIL_PATH} current={email} label="Email" testId="link-settings-email" /></li>}
                 {showSms && <li><SettingsLink href={SMS_PATH} current={sms} label="SMS" testId="link-settings-sms" /></li>}
               </ul>

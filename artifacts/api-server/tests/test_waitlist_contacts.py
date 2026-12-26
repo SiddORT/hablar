@@ -21,6 +21,7 @@ from auth_crypto import decrypt, lookup
 from auth_store import audit, insert_record, now, stamp, update_record
 from download_log import import_waitlist_exports
 from migrate import CONVERSIONS
+from waitlist_export import XLSX_HEADER_COLORS
 
 ROOT = Path(__file__).resolve().parents[3]
 EMAIL, PHONE = "contact@example.com", "+919876543210"
@@ -144,6 +145,33 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
             rows.append(cells)
         return rows
 
+    def xlsx_header_styles(self):
+        """Header fill and font styling, in worksheet column order."""
+        ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        with zipfile.ZipFile(io.BytesIO(self.content)) as book:
+            sheet = ElementTree.fromstring(book.read("xl/worksheets/sheet1.xml"))
+            styles = ElementTree.fromstring(book.read("xl/styles.xml"))
+        fills = styles.find("m:fills", ns).findall("m:fill", ns)
+        fonts = styles.find("m:fonts", ns).findall("m:font", ns)
+        cell_formats = styles.find("m:cellXfs", ns).findall("m:xf", ns)
+        header = sheet.find(".//m:sheetData/m:row", ns)
+        result = []
+        for cell in header.findall("m:c", ns):
+            cell_format = cell_formats[int(cell.get("s", "0"))]
+            fill = fills[int(cell_format.get("fillId", "0"))]
+            pattern = fill.find("m:patternFill", ns)
+            foreground = pattern.find("m:fgColor", ns) if pattern is not None else None
+            font = fonts[int(cell_format.get("fontId", "0"))]
+            bold = font.find("m:b", ns) is not None
+            font_color = font.find("m:color", ns)
+            result.append((
+                foreground.get("rgb")[-6:].lower() if foreground is not None else None,
+                bold,
+                font_color.get("rgb")[-6:].lower() if font_color is not None else None,
+                pattern.get("patternType") if pattern is not None else None,
+            ))
+        return result
+
     async def test_exports_hold_every_contact_newest_first_and_are_logged(self):
         # More than the largest page, so a paged export would be caught.
         for index in range(105):
@@ -166,6 +194,10 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(b'.xlsx"', self.headers[b"content-disposition"])
         book = self.xlsx_rows()
         self.assertEqual([text for _, text in book[0]], rows[0])
+        self.assertEqual(self.xlsx_header_styles(), [
+            (color.removeprefix("#"), True, "151417", "solid")
+            for color in XLSX_HEADER_COLORS[:4]
+        ])
         self.assertEqual(len(book), 108)
         self.assertEqual(book[1][:3], [("number", "1"), ("text", ""), ("text", PHONE)])
         self.assertEqual(book[2][:3], [("number", "2"), ("text", EMAIL), ("text", "")])
@@ -208,6 +240,10 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.csv_rows(), [["Sr. No.", "Email", "Phone", "Signed up"]])
         self.assertEqual((await self.export("xlsx"))[0], 200)
         self.assertEqual(len(self.xlsx_rows()), 1)
+        self.assertEqual(self.xlsx_header_styles(), [
+            (color.removeprefix("#"), True, "151417", "solid")
+            for color in XLSX_HEADER_COLORS[:4]
+        ])
         self.assertEqual(len(await self.audits()), 2)
 
     async def test_refused_exports_return_nothing_and_log_nothing(self):
@@ -496,6 +532,11 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(rows[1][2], "'=1+1")
                     else:
                         rows = [[text for _, text in row] for row in self.xlsx_rows()]
+                        self.assertEqual(
+                            self.xlsx_header_styles(),
+                            [(color.removeprefix("#"), True, "151417", "solid")
+                             for color in XLSX_HEADER_COLORS * 2],
+                        )
                         self.assertEqual(rows[1][2], "=1+1")
                     self.assertEqual(rows[0][:4], ["Sr. No.", "Downloaded at", "Downloaded by", "File name"])
                     self.assertEqual(len(rows), count + 1)
@@ -507,6 +548,16 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
                          "2026-03-10 to 2026-03-10 (inclusive)" if dates else "All entries"))
         # Exporting the log adds nothing to Activity Logs.
         self.assertEqual(len(await self.audits()), 4)
+
+    async def test_empty_download_log_xlsx_has_themed_headers(self):
+        status, _ = await self.logs({"format": "xlsx"}, "export")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(self.xlsx_rows()), 1)
+        self.assertEqual(
+            self.xlsx_header_styles(),
+            [(color.removeprefix("#"), True, "151417", "solid")
+             for color in XLSX_HEADER_COLORS * 2],
+        )
 
     async def test_refused_download_log_requests_return_and_record_nothing(self):
         self.assertEqual((await self.export("csv"))[0], 200)

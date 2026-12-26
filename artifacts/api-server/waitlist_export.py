@@ -11,6 +11,7 @@ MEDIA_TYPES = {
 }
 # Leading characters a spreadsheet may treat as the start of a formula.
 FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r", "\n", "\uff1d", "\uff0b", "\uff0d", "\uff20")
+XLSX_HEADER_COLORS = ("#ffe6c7", "#ffd9e7", "#eadcff", "#d8e8ff", "#d2f4ea")
 
 
 def signed_up(value, display) -> str:
@@ -39,14 +40,23 @@ def xlsx_file(title, headers, widths, rows) -> bytes:
     # in_memory: no temporary files containing private data.
     with xlsxwriter.Workbook(output, {"in_memory": True}) as workbook:
         sheet = workbook.add_worksheet(title)
-        bold = workbook.add_format({"bold": True})
+        header_formats = [
+            workbook.add_format({
+                "bold": True,
+                "font_color": "#151417",
+                "bg_color": XLSX_HEADER_COLORS[column % len(XLSX_HEADER_COLORS)],
+                "pattern": 1,
+            })
+            for column in range(len(headers))
+        ]
         text = workbook.add_format({"num_format": "@"})
         # Stays text even if someone edits the cell and presses Enter.
         quoted = workbook.add_format({"num_format": "@", "quote_prefix": True})
         for column, width in enumerate(widths):
             sheet.set_column(column, column, width)
         sheet.freeze_panes(1, 0)
-        sheet.write_row(0, 0, headers, bold)
+        for column, header in enumerate(headers):
+            sheet.write(0, column, header, header_formats[column])
         for number, row in enumerate(rows, 1):
             for column, value in enumerate(row):
                 if isinstance(value, int):

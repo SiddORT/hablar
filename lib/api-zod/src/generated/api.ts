@@ -901,6 +901,60 @@ export const UpdateSystemSettingsResponse = zod.object({
 
 
 /**
+ * @summary Initial signup credit in HABLAR coins and its change history, newest first
+ */
+export const getSignupCreditQueryPageDefault = 1;
+export const getSignupCreditQueryPageMax = 1000000;
+
+export const getSignupCreditQueryPageSizeDefault = 10;
+export const getSignupCreditQueryPageSizeMax = 100;
+
+
+
+export const GetSignupCreditQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(getSignupCreditQueryPageMax).default(getSignupCreditQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(getSignupCreditQueryPageSizeMax).default(getSignupCreditQueryPageSizeDefault)
+})
+
+export const GetSignupCreditResponse = zod.object({
+  "coins": zod.number().int(),
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "previousValue": zod.number().int(),
+  "newValue": zod.number().int(),
+  "changedBy": zod.string().nullable(),
+  "changedAt": zod.coerce.date()
+})),
+  "total": zod.number().int(),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+/**
+ * @summary Set the initial signup credit; adds one history entry only when the value changes
+ */
+export const UpdateSignupCreditHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const updateSignupCreditBodyCoinsMin = 0;
+export const updateSignupCreditBodyCoinsMax = 1000000;
+
+
+
+export const UpdateSignupCreditBody = zod.object({
+  "coins": zod.number().int().min(updateSignupCreditBodyCoinsMin).max(updateSignupCreditBodyCoinsMax)
+})
+
+export const UpdateSignupCreditResponse = zod.object({
+  "coins": zod.number().int(),
+  "changed": zod.boolean()
+})
+
+
+/**
  * @summary List saved SMTP configurations; secrets are never returned
  */
 export const GetEmailSettingsResponse = zod.object({

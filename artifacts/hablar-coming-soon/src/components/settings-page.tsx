@@ -5,6 +5,7 @@ import { getSystemSettings, updateSystemSettings, type SystemSettings } from '@w
 import { ThemedSelect } from '@/components/themed-select';
 import { CommunicationSettings } from '@/components/communication-settings';
 import { TemplatesPage } from '@/components/templates-page';
+import { SignupCreditSettings } from '@/components/signup-credit';
 import { notify } from '@/hooks/use-toast';
 import { formatDateTime, type DisplaySettings } from '@/lib/display-settings';
 import { Rainbow } from '@/components/rainbow-text';
@@ -116,6 +117,7 @@ const COMMUNICATION_PATH = '/admin/settings/communication';
 const SMS_PATH = '/admin/settings/communication/sms';
 const EMAIL_PATH = '/admin/settings/communication/email';
 const TEMPLATES_PATH = '/admin/settings/templates';
+const SIGNUP_CREDIT_PATH = '/admin/settings/signup-credit';
 
 function SettingsLink({ href, current, within, label, testId }: { href: string; current: boolean; within?: boolean; label: string; testId: string }) {
   return (
@@ -126,7 +128,7 @@ function SettingsLink({ href, current, within, label, testId }: { href: string; 
   );
 }
 
-export function SettingsPage({ onAuthLost, onSaved }: Props) {
+export function SettingsPage({ onAuthLost, onSaved, when }: Props & { when: (value: string | null | undefined) => string }) {
   const [location] = useLocation();
   const [search, setSearch] = useState('');
   const path = location.replace(/\/$/, '');
@@ -134,7 +136,8 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
   const email = path === EMAIL_PATH;
   const communication = path === COMMUNICATION_PATH || sms || email;
   const templates = path === TEMPLATES_PATH;
-  const general = path === GENERAL_PATH || !communication && !templates;
+  const signupCredit = path === SIGNUP_CREDIT_PATH;
+  const general = path === GENERAL_PATH || !communication && !templates && !signupCredit;
   const [expanded, setExpanded] = useState(true);
   const [collapsedInSearch, setCollapsedInSearch] = useState(false);
   // Arriving on an Email or SMS page opens the submenu; it can still be collapsed afterwards.
@@ -147,12 +150,15 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
   const matches = (label: string) => label.toLocaleLowerCase().includes(normalizedSearch);
   const showGeneral = !normalizedSearch || matches('General');
   const showTemplates = !normalizedSearch || matches('Templates');
+  const showSignupCredit = !normalizedSearch || matches('Signup credit');
   const showCommunication = !normalizedSearch || matches('Communication') || matches('Email') || matches('SMS');
   const showEmail = !normalizedSearch || matches('Communication') || matches('Email');
   const showSms = !normalizedSearch || matches('Communication') || matches('SMS');
-  const hasResults = showGeneral || showCommunication || showTemplates;
+  const hasResults = showGeneral || showCommunication || showTemplates || showSignupCredit;
   const content = templates
     ? { title: 'Message templates', description: '' }
+    : signupCredit
+    ? { title: 'Signup credit', description: 'Set the HABLAR coins a caller will receive on registration.' }
     : { title: 'General', description: 'Set how dates and times appear across the system.' };
 
   return (
@@ -191,6 +197,7 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
               </ul>
             </li>}
             {showTemplates && <li><SettingsLink href={TEMPLATES_PATH} current={templates} label="Templates" testId="link-settings-templates" /></li>}
+            {showSignupCredit && <li><SettingsLink href={SIGNUP_CREDIT_PATH} current={signupCredit} label="Signup credit" testId="link-settings-signup-credit" /></li>}
           </ul>
           {!hasResults && <p className="aw-settings-search-empty" role="status" data-testid="text-settings-search-empty">No settings match “{search.trim()}”.</p>}
         </nav>
@@ -203,6 +210,7 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
               </header>
               <div className="aw-settings-content-body">
                 {templates ? <TemplatesPage onAuthLost={onAuthLost} />
+                  : signupCredit ? <SignupCreditSettings onAuthLost={onAuthLost} when={when} />
                   : <GeneralSettings onAuthLost={onAuthLost} onSaved={onSaved} />}
               </div>
             </>

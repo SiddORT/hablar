@@ -636,6 +636,37 @@ export interface SystemSettings {
   timezones: string[];
 }
 
+export interface SignupCreditInput {
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  coins: number;
+}
+
+export interface SignupCreditSaved {
+  coins: number;
+  changed: boolean;
+}
+
+export interface SignupCreditChange {
+  id: number;
+  previousValue: number;
+  newValue: number;
+  /** @nullable */
+  changedBy: string | null;
+  changedAt: string;
+}
+
+export interface SignupCredit {
+  coins: number;
+  items: SignupCreditChange[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 export type EmailSettingsInputSecurity = typeof EmailSettingsInputSecurity[keyof typeof EmailSettingsInputSecurity];
 
 
@@ -946,6 +977,19 @@ export const GetLanguagesStatus = {
   Active: 'Active',
   Inactive: 'Inactive',
 } as const;
+
+export type GetSignupCreditParams = {
+/**
+ * @minimum 1
+ * @maximum 1000000
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+};
 
 export type GetAdminLogsParams = {
 before?: string;

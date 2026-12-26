@@ -48,6 +48,7 @@ import type {
   GetAgentsParams,
   GetIssuesParams,
   GetLanguagesParams,
+  GetSignupCreditParams,
   HealthStatus,
   Issue,
   IssueInput,
@@ -65,6 +66,9 @@ import type {
   MessageTemplateTestInput,
   MessageTemplateTestResult,
   PincodePlace,
+  SignupCredit,
+  SignupCreditInput,
+  SignupCreditSaved,
   SmsSettings,
   SmsSettingsInput,
   SystemSettings,
@@ -2687,6 +2691,178 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateSystemSettingsMutationOptions(options));
+    }
+
+export const getGetSignupCreditUrl = (params?: GetSignupCreditParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/settings/signup-credit?${stringifiedParams}` : `/api/auth/settings/signup-credit`
+}
+
+/**
+ * @summary Initial signup credit in HABLAR coins and its change history, newest first
+ */
+export const getSignupCredit = async (params?: GetSignupCreditParams, options?: Parameters<typeof customFetch>[1]): Promise<SignupCredit> => {
+
+  return customFetch<SignupCredit>(getGetSignupCreditUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSignupCreditQueryKey = (params?: GetSignupCreditParams,) => {
+    return [
+    `/api/auth/settings/signup-credit`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetSignupCreditQueryOptions = <TData = Awaited<ReturnType<typeof getSignupCredit>>, TError = ErrorType<void>>(params?: GetSignupCreditParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSignupCredit>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSignupCreditQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSignupCredit>>> = ({ signal }) => getSignupCredit(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSignupCredit>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSignupCreditQueryResult = NonNullable<Awaited<ReturnType<typeof getSignupCredit>>>
+export type GetSignupCreditQueryError = ErrorType<void>
+
+
+/**
+ * @summary Initial signup credit in HABLAR coins and its change history, newest first
+ */
+
+export function useGetSignupCredit<TData = Awaited<ReturnType<typeof getSignupCredit>>, TError = ErrorType<void>>(
+ params?: GetSignupCreditParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSignupCredit>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSignupCreditQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateSignupCreditUrl = () => {
+
+
+
+
+  return `/api/auth/settings/signup-credit`
+}
+
+/**
+ * @summary Set the initial signup credit; adds one history entry only when the value changes
+ */
+export const updateSignupCredit = async (signupCreditInput: SignupCreditInput, options?: Parameters<typeof customFetch>[1]): Promise<SignupCreditSaved> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SignupCreditSaved>(getUpdateSignupCreditUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(signupCreditInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateSignupCreditMutationKey = () => ['updateSignupCredit'] as const;
+
+export const getUpdateSignupCreditMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSignupCredit>>, TError,UpdateSignupCreditMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSignupCredit>>, TError,UpdateSignupCreditMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSignupCreditMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSignupCredit>>, UpdateSignupCreditMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateSignupCredit(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSignupCreditMutationResult = NonNullable<Awaited<ReturnType<typeof updateSignupCredit>>>
+    export type UpdateSignupCreditMutationBody = BodyType<SignupCreditInput>
+    export type UpdateSignupCreditMutationError = ErrorType<void>
+    export type UpdateSignupCreditMutationVariables = {data: BodyType<SignupCreditInput>}
+
+    /**
+ * @summary Set the initial signup credit; adds one history entry only when the value changes
+ */
+export const useUpdateSignupCredit = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSignupCredit>>, TError,UpdateSignupCreditMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateSignupCredit>>,
+        TError,
+        UpdateSignupCreditMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSignupCreditMutationOptions(options));
     }
 
 export const getGetEmailSettingsUrl = () => {

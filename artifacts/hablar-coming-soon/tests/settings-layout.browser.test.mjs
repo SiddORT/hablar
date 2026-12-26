@@ -398,3 +398,59 @@ test('email and SMS setups require confirmation before deletion', async (t) => {
     '/api/auth/settings/email/2', '/api/auth/settings/sms/2',
   ]);
 });
+
+test('signup credit validates, saves, lists history, and fits a phone', async (t) => {
+  const { page } = await openSettings();
+  t.after(() => page.close());
+  const shots = process.env.SCREENSHOT_DIR;
+  const shot = async (name) => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true }); };
+  const saves = [];
+  let coins = 0;
+  const items = [];
+  await page.route('**/api/auth/settings/signup-credit**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'PUT') {
+      const body = request.postDataJSON();
+      saves.push(body);
+      const changed = body.coins !== coins;
+      if (changed) {
+        items.unshift({ id: items.length + 1, previousValue: coins, newValue: body.coins,
+          changedBy: 'Superadmin', changedAt: '2026-12-26T10:30:00+00:00' });
+        coins = body.coins;
+      }
+      await route.fulfill({ json: { coins, changed } });
+    } else {
+      await route.fulfill({ json: { coins, items, total: items.length, page: 1, pageSize: 10, totalPages: 1 } });
+    }
+  });
+
+  await page.getByTestId('input-settings-search').fill('signup');
+  await page.getByTestId('link-settings-signup-credit').click();
+  await page.getByTestId('text-signup-credit-empty').waitFor();
+  assert.equal(await page.getByTestId('link-settings-signup-credit').getAttribute('aria-current'), 'page');
+  assert.match(await page.getByTestId('text-signup-credit-note').textContent(), /once caller registration is available/);
+  const input = page.getByTestId('input-signup-credit');
+  assert.equal(await input.inputValue(), '0');
+
+  for (const [value, message] of [['', /Enter the number/], ['-1', /whole number/], ['1.5', /whole number/],
+    ['abc', /whole number/], ['1000001', /no more than 1,000,000/]]) {
+    await input.fill(value);
+    await page.getByTestId('button-save-signup-credit').click();
+    await page.getByRole('alert').filter({ hasText: message }).waitFor();
+  }
+  assert.equal(saves.length, 0, 'refused values are never sent');
+
+  await input.fill('250');
+  await page.getByTestId('button-save-signup-credit').click();
+  await page.getByTestId('row-signup-credit-1').waitFor();
+  assert.deepEqual(saves, [{ coins: 250 }]);
+  assert.match(await page.getByTestId('row-signup-credit-1').textContent(), /0250Superadmin26 Dec 2026, 10:30:00 am/);
+  await shot('signup-credit-desktop');
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.locator('.aw-side').waitFor({ state: 'hidden' });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal overflow');
+  await shot('signup-credit-phone');
+  await page.getByTestId('select-signup-credit-page-size').scrollIntoViewIfNeeded();
+  await shot('signup-credit-phone-history');
+});

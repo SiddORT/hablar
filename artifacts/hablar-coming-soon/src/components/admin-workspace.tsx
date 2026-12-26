@@ -535,7 +535,7 @@ export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
           collapsed={collapsed} onCollapse={() => setCollapsed((v) => !v)} />
         <main className={`aw-main${isLogs || isLanguages || isIssues || isSettings || isAgents || isWaitlist || isDownloads ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
           {isLogs ? <ActivityLogs onAuthLost={onAuthLost} when={when} />
-            : isSettings ? <SettingsPage onAuthLost={onAuthLost} onSaved={setDisplay} />
+            : isSettings ? <SettingsPage onAuthLost={onAuthLost} onSaved={setDisplay} when={when} />
             : isLanguages ? <LanguageMaster onAuthLost={onAuthLost} when={when} />
             : isIssues ? <IssueMaster onAuthLost={onAuthLost} when={when} />
             : isAgents ? <AgentMaster onAuthLost={onAuthLost} when={when} />

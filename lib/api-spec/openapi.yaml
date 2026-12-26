@@ -610,6 +610,42 @@ paths:
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
         "422": {description: Invalid setting}
+  /auth/settings/signup-credit:
+    get:
+      operationId: getSignupCredit
+      tags: [auth]
+      summary: Initial signup credit in HABLAR coins and its change history, newest first
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+      responses:
+        "200":
+          description: Current value and one page of history, with page clamped to available pages
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SignupCredit"}
+        "401": {description: No active superadmin session}
+        "422": {description: Invalid query}
+    put:
+      operationId: updateSignupCredit
+      tags: [auth]
+      summary: Set the initial signup credit; adds one history entry only when the value changes
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SignupCreditInput"}
+      responses:
+        "200":
+          description: Value saved, or left as it was
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SignupCreditSaved"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "422": {description: Not a whole number from 0 to 1000000}
   /auth/settings/email:
     get:
       operationId: getEmailSettings
@@ -1522,6 +1558,39 @@ components:
         timezones:
           type: array
           items: {type: string}
+    SignupCreditInput:
+      type: object
+      additionalProperties: false
+      required: [coins]
+      properties:
+        coins: {type: integer, minimum: 0, maximum: 1000000}
+    SignupCreditSaved:
+      type: object
+      required: [coins, changed]
+      properties:
+        coins: {type: integer}
+        changed: {type: boolean}
+    SignupCreditChange:
+      type: object
+      required: [id, previousValue, newValue, changedBy, changedAt]
+      properties:
+        id: {type: integer}
+        previousValue: {type: integer}
+        newValue: {type: integer}
+        changedBy: {type: ["string", "null"]}
+        changedAt: {type: string, format: date-time}
+    SignupCredit:
+      type: object
+      required: [coins, items, total, page, pageSize, totalPages]
+      properties:
+        coins: {type: integer}
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/SignupCreditChange"}
+        total: {type: integer}
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalPages: {type: integer}
     EmailSettingsInput:
       type: object
       additionalProperties: false

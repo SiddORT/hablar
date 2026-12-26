@@ -34,6 +34,7 @@ from agents import public_router as agent_public_router, router as agents_router
 from languages import router as languages_router
 from issues import router as issues_router
 from system_settings import router as settings_router
+from signup_credit import router as signup_credit_router
 from communication_settings import load_email_configuration, router as communication_router
 from message_templates import load_delivery, router as templates_router
 from display_settings import load_display_settings
@@ -389,6 +390,7 @@ app.include_router(download_log_router)
 app.include_router(languages_router)
 app.include_router(issues_router)
 app.include_router(settings_router)
+app.include_router(signup_credit_router)
 app.include_router(communication_router)
 app.include_router(templates_router)
 app.include_router(agents_router)
@@ -427,7 +429,9 @@ async def validation_error_handler(
     # Do not echo Pydantic's `input` field: it can contain contact information.
     return JSONResponse(
         status_code=422,
-        content={"detail": "Check the email settings: name, host, port (1–65535), security, username, password, sender name and email addresses."
+        content={"detail": "Enter a whole number of HABLAR coins from 0 to 1,000,000."
+                 if _request.url.path.startswith("/api/auth/settings/signup-credit")
+                 else "Check the email settings: name, host, port (1–65535), security, username, password, sender name and email addresses."
                  if _request.url.path.startswith("/api/auth/settings/email")
                  else "Check the SMS settings: name, provider name, an https:// API URL, API key and sender ID."
                  if _request.url.path.startswith("/api/auth/settings/sms")

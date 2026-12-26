@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, customType, integer, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, customType, integer, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { usersTable } from "./auth";
 
 const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
   dataType: () => "bytea",
@@ -67,4 +68,25 @@ export const messageTemplatesTable = pgTable("message_templates", {
 }, (table) => [
   primaryKey({ name: "message_templates_pkey", columns: [table.event, table.channel] }),
   check("message_templates_channel_check", sql`${table.channel} IN ('email', 'sms')`),
+]);
+
+// HABLAR coins for a new caller. Recorded only: nothing grants coins yet.
+export const signupCreditTable = pgTable("signup_credit", {
+  id: smallint("id").primaryKey().default(1),
+  coins: integer("coins").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  check("signup_credit_single_check", sql`${table.id} = 1`),
+  check("signup_credit_coins_check", sql`${table.coins} BETWEEN 0 AND 1000000`),
+]);
+
+// Append-only; the triggers that enforce this are in the tracked SQL migration.
+export const signupCreditHistoryTable = pgTable("signup_credit_history", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  previousValue: integer("previous_value").notNull(),
+  newValue: integer("new_value").notNull(),
+  changedBy: uuid("changed_by").notNull().references(() => usersTable.id),
+  changedAt: timestamp("changed_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+}, (table) => [
+  check("signup_credit_history_values_check", sql`${table.previousValue} BETWEEN 0 AND 1000000 AND ${table.newValue} BETWEEN 0 AND 1000000 AND ${table.previousValue} <> ${table.newValue}`),
 ]);

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, customType, integer, pgTable, smallint, timestamp, varchar } from "drizzle-orm/pg-core";
+import { boolean, check, customType, integer, pgTable, primaryKey, smallint, text, timestamp, varchar } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
   dataType: () => "bytea",
@@ -43,3 +43,17 @@ export const smsSettingsTable = pgTable("sms_settings", {
   keyVersion: smallint("key_version").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [check("sms_settings_single_check", sql`${table.id} = 1`)]);
+
+// Superadmin changes to email and SMS templates; a null body means the default wording.
+export const messageTemplatesTable = pgTable("message_templates", {
+  event: varchar("event", { length: 40 }).notNull(),
+  channel: varchar("channel", { length: 8 }).notNull(),
+  subject: varchar("subject", { length: 200 }),
+  html: text("html"),
+  body: text("body"),
+  active: boolean("active").notNull().default(true),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  primaryKey({ name: "message_templates_pkey", columns: [table.event, table.channel] }),
+  check("message_templates_channel_check", sql`${table.channel} IN ('email', 'sms')`),
+]);

@@ -33,6 +33,7 @@ from languages import router as languages_router
 from issues import router as issues_router
 from system_settings import router as settings_router
 from communication_settings import load_email_configuration, router as communication_router
+from message_templates import load_delivery, router as templates_router
 from display_settings import load_display_settings
 from waitlist_export import MEDIA_TYPES, build_csv, build_xlsx, signed_up
 from auth_store import audit, now, provision, reconcile, reconciliation_loop, stamp
@@ -57,6 +58,8 @@ PHONE_PATTERN = re.compile(r"^\+[1-9][0-9]{7,14}$")
 MAX_BODY_BYTES = 4096
 # Agent records carry a 1,000-character introduction; non-Latin or escaped text takes several bytes each.
 MAX_AGENT_BODY_BYTES = 16384
+# Email templates carry a whole HTML document.
+MAX_TEMPLATE_BODY_BYTES = 256 * 1024
 LAUNCH_UPDATE_CAMPAIGN_ID = "hablar-launch-update-v1"
 LAUNCH_UPDATE_APPROVAL = "SEND ONE HABLAR LAUNCH UPDATE"
 logger = logging.getLogger("hablar.waitlist")
@@ -375,6 +378,7 @@ app.include_router(languages_router)
 app.include_router(issues_router)
 app.include_router(settings_router)
 app.include_router(communication_router)
+app.include_router(templates_router)
 app.include_router(agents_router)
 app.include_router(agent_public_router)
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -383,8 +387,10 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 @app.middleware("http")
 async def reject_oversized_requests(request: Request, call_next):
     content_length = request.headers.get("content-length")
-    limit = (MAX_AGENT_BODY_BYTES
-             if request.url.path.startswith(("/api/auth/agents", "/api/agents/")) else MAX_BODY_BYTES)
+    path = request.url.path
+    limit = (MAX_TEMPLATE_BODY_BYTES if path.startswith("/api/auth/templates/")
+             else MAX_AGENT_BODY_BYTES if path.startswith(("/api/auth/agents", "/api/agents/"))
+             else MAX_BODY_BYTES)
     if content_length and content_length.isdigit() and int(content_length) > limit:
         return JSONResponse(status_code=413, content={"detail": "Request is too large."})
     if request.url.path.startswith(("/api/auth/", "/api/agents/")):
@@ -412,6 +418,8 @@ async def validation_error_handler(
                  if _request.url.path == "/api/auth/settings/email"
                  else "Check the SMS settings: provider name, an https:// API URL, API key and sender ID."
                  if _request.url.path == "/api/auth/settings/sms"
+                 else "Check the template: a subject of up to 200 characters, HTML up to 50,000, plain text up to 10,000, and a valid email address."
+                 if _request.url.path.startswith("/api/auth/templates")
                  else "Check the agent details: name, date of birth, pincode, address, email, mobile number and introduction."
                  if _request.url.path.startswith(("/api/auth/agents", "/api/agents/", "/api/pincodes/"))
                  else "Enter an issue name of 1–100 characters, an optional description of up to 2000 characters, and valid filters."
@@ -731,6 +739,13 @@ async def create_waitlist_signup(
     phone_lookup_hash = _contact_lookup_hash(phone, "phone") if phone else None
     mail_config, missing_settings = await load_email_configuration(request.app.state.db_pool)
     smtp_ready = mail_config is not None and not missing_settings
+    # Loading never raises: a template problem cannot lose a signup.
+    confirmation_template, confirmation_blocked = await load_delivery(
+        request.app.state.db_pool, "waitlist_confirmation"
+    )
+    admin_template, admin_blocked = await load_delivery(
+        request.app.state.db_pool, "admin_signup_notice"
+    )
 
     query = """
         INSERT INTO waitlist_signups (
@@ -770,17 +785,23 @@ async def create_waitlist_signup(
                         ", ".join(missing_settings),
                     )
 
-                if email and smtp_ready:
-                    confirmation_status = "queued"
-                    confirmation_reason = None
-                elif not email:
+                if not email:
                     confirmation_status = "skipped"
                     confirmation_reason = "no_email_address"
+                elif confirmation_blocked:
+                    confirmation_status = "skipped"
+                    confirmation_reason = confirmation_blocked
+                elif smtp_ready:
+                    confirmation_status = "queued"
+                    confirmation_reason = None
                 else:
                     confirmation_status = "skipped"
                     confirmation_reason = "smtp_configuration_unavailable"
 
-                if smtp_ready and mail_config.admin_recipient:
+                if admin_blocked:
+                    admin_status = "skipped"
+                    admin_reason = admin_blocked
+                elif smtp_ready and mail_config.admin_recipient:
                     admin_status = "queued"
                     admin_reason = None
                 elif not smtp_ready:
@@ -810,16 +831,22 @@ async def create_waitlist_signup(
 
     if inserted_signup:
         if smtp_ready and mail_config:
-            if email:
+            display = await load_display_settings(request.app.state.db_pool)
+            if email and not confirmation_blocked:
                 background_tasks.add_task(
                     _send_waitlist_email_with_log,
                     request.app.state.db_pool,
                     confirmation_log_id,
                     mail_config,
-                    confirmation_message(email),
+                    confirmation_message(
+                        email,
+                        template=confirmation_template,
+                        submitted_at=inserted_signup["created_at"],
+                        display=display,
+                    ),
                     "Waitlist confirmation email",
                 )
-            if mail_config.admin_recipient:
+            if mail_config.admin_recipient and not admin_blocked:
                 background_tasks.add_task(
                     _send_waitlist_email_with_log,
                     request.app.state.db_pool,
@@ -828,11 +855,12 @@ async def create_waitlist_signup(
                     admin_notification_message(
                         mail_config.admin_recipient,
                         submitted_at=inserted_signup["created_at"],
-                        display=await load_display_settings(request.app.state.db_pool),
+                        display=display,
+                        template=admin_template,
                     ),
                     "Waitlist administrator notification",
                 )
-            else:
+            elif not admin_blocked:
                 if mail_config.admin_recipient_invalid:
                     logger.warning(
                         "Waitlist administrator notification skipped because "

@@ -23,6 +23,23 @@ const EVENTS: Record<string, string> = {
   email_settings_updated: 'Updated email settings', sms_settings_updated: 'Updated SMS settings',
 };
 
+const TEMPLATE_ACTIONS: Record<string, string> = {
+  updated: 'Updated template', restored: 'Restored default template', activated: 'Turned on template',
+  deactivated: 'Turned off template', test_requested: 'Requested a test of template',
+};
+const TEMPLATE_NAMES: Record<string, string> = {
+  waitlist_confirmation: 'Waitlist confirmation', admin_signup_notice: 'Admin new-signup notice',
+  agent_registration: 'New agent registration notice',
+};
+
+/** Template events read "template_<action>.<event>.<channel>". */
+function eventLabel(value: string) {
+  const [action, name, channel] = value.split('.');
+  const verb = TEMPLATE_ACTIONS[action.replace(/^template_/, '')];
+  if (!action.startsWith('template_') || !verb) return label(value, EVENTS);
+  return `${verb}: ${TEMPLATE_NAMES[name] ?? name} (${channel === 'sms' ? 'SMS' : 'Email'})`;
+}
+
 function label(value: string, known: Record<string, string>) {
   return known[value] ?? value.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 }
@@ -151,7 +168,7 @@ function EventsDrawer({ log, onClose, returnFocus, when }: { log: AdminLog | nul
                   {log.events.map((ev) => (
                     <li key={ev.id} className={`aw-event aw-event--${ev.event === 'login' ? 'in' : ev.event === 'logout' ? 'out' : 'other'}`} data-testid={`row-event-${ev.id}`}>
                       <div className="aw-event-top">
-                        <strong>{label(ev.event, EVENTS)}</strong>
+                        <strong>{eventLabel(ev.event)}</strong>
                         <time dateTime={ev.timestamp}>{when(ev.timestamp)}</time>
                       </div>
                       <dl className="aw-fields aw-fields--tight">
@@ -257,7 +274,7 @@ function ActivityLogs({ onAuthLost, when }: Pick<Props, 'onAuthLost'> & { when: 
         <div>
           <span className="section-kicker">Authentication history</span>
           <h1 id="aw-logs-heading" ref={headingRef} tabIndex={-1}>Activity Logs</h1>
-          <p className="aw-muted">Superadmin sign-in, waitlist viewing, export and communication settings history.</p>
+          <p className="aw-muted">Superadmin sign-in, waitlist viewing, export, communication settings and template history.</p>
         </div>
         <div className="aw-logs-actions">
           <button type="button" className="aw-btn aw-filter-toggle" onClick={() => setFiltersOpen((open) => !open)}

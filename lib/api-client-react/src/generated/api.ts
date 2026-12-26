@@ -44,11 +44,20 @@ import type {
   LanguageInput,
   LanguagePage,
   LanguageStatusInput,
+  MessageTemplate,
+  MessageTemplateActive,
+  MessageTemplateContent,
+  MessageTemplateList,
+  MessageTemplatePreview,
+  MessageTemplateTestInput,
+  MessageTemplateTestResult,
   PincodePlace,
   SmsSettings,
   SmsSettingsInput,
   SystemSettings,
   SystemSettingsInput,
+  TemplateChannel,
+  TemplateEvent,
   WaitlistContactPage,
   WaitlistExportInput,
   WaitlistSignupInput,
@@ -1372,6 +1381,603 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getSetLanguageStatusMutationOptions(options));
+    }
+
+export const getGetMessageTemplatesUrl = () => {
+
+
+
+
+  return `/api/auth/templates`
+}
+
+/**
+ * @summary List every email and SMS template
+ */
+export const getMessageTemplates = async ( options?: Parameters<typeof customFetch>[1]): Promise<MessageTemplateList> => {
+
+  return customFetch<MessageTemplateList>(getGetMessageTemplatesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMessageTemplatesQueryKey = () => {
+    return [
+    `/api/auth/templates`
+    ] as const;
+    }
+
+
+export const getGetMessageTemplatesQueryOptions = <TData = Awaited<ReturnType<typeof getMessageTemplates>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMessageTemplates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMessageTemplatesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMessageTemplates>>> = ({ signal }) => getMessageTemplates({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMessageTemplates>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMessageTemplatesQueryResult = NonNullable<Awaited<ReturnType<typeof getMessageTemplates>>>
+export type GetMessageTemplatesQueryError = ErrorType<void>
+
+
+/**
+ * @summary List every email and SMS template
+ */
+
+export function useGetMessageTemplates<TData = Awaited<ReturnType<typeof getMessageTemplates>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMessageTemplates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMessageTemplatesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetMessageTemplateUrl = (event: TemplateEvent,
+    channel: TemplateChannel,) => {
+
+
+
+
+  return `/api/auth/templates/${event}/${channel}`
+}
+
+/**
+ * @summary Read one template
+ */
+export const getMessageTemplate = async (event: TemplateEvent,
+    channel: TemplateChannel, options?: Parameters<typeof customFetch>[1]): Promise<MessageTemplate> => {
+
+  return customFetch<MessageTemplate>(getGetMessageTemplateUrl(event,channel),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMessageTemplateQueryKey = (event: TemplateEvent,
+    channel: TemplateChannel,) => {
+    return [
+    `/api/auth/templates/${event}/${channel}`
+    ] as const;
+    }
+
+
+export const getGetMessageTemplateQueryOptions = <TData = Awaited<ReturnType<typeof getMessageTemplate>>, TError = ErrorType<void>>(event: TemplateEvent,
+    channel: TemplateChannel, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMessageTemplate>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMessageTemplateQueryKey(event,channel);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMessageTemplate>>> = ({ signal }) => getMessageTemplate(event,channel, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: event !== null && event !== undefined && channel !== null && channel !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMessageTemplate>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMessageTemplateQueryResult = NonNullable<Awaited<ReturnType<typeof getMessageTemplate>>>
+export type GetMessageTemplateQueryError = ErrorType<void>
+
+
+/**
+ * @summary Read one template
+ */
+
+export function useGetMessageTemplate<TData = Awaited<ReturnType<typeof getMessageTemplate>>, TError = ErrorType<void>>(
+ event: TemplateEvent,
+    channel: TemplateChannel, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMessageTemplate>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMessageTemplateQueryOptions(event,channel,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveMessageTemplateUrl = (event: TemplateEvent,
+    channel: TemplateChannel,) => {
+
+
+
+
+  return `/api/auth/templates/${event}/${channel}`
+}
+
+/**
+ * @summary Save wording; audited
+ */
+export const saveMessageTemplate = async (event: TemplateEvent,
+    channel: TemplateChannel,
+    messageTemplateContent: MessageTemplateContent, options?: Parameters<typeof customFetch>[1]): Promise<MessageTemplate> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MessageTemplate>(getSaveMessageTemplateUrl(event,channel),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(messageTemplateContent)
+  }
+);}
+
+
+
+
+
+export const getSaveMessageTemplateMutationKey = () => ['saveMessageTemplate'] as const;
+
+export const getSaveMessageTemplateMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMessageTemplate>>, TError,SaveMessageTemplateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveMessageTemplate>>, TError,SaveMessageTemplateMutationVariables, TContext> => {
+
+const mutationKey = getSaveMessageTemplateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveMessageTemplate>>, SaveMessageTemplateMutationVariables> = (props) => {
+          const {event,channel,data} = props ?? {};
+
+          return  saveMessageTemplate(event,channel,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveMessageTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof saveMessageTemplate>>>
+    export type SaveMessageTemplateMutationBody = BodyType<MessageTemplateContent>
+    export type SaveMessageTemplateMutationError = ErrorType<void>
+    export type SaveMessageTemplateMutationVariables = {event: TemplateEvent;channel: TemplateChannel;data: BodyType<MessageTemplateContent>}
+
+    /**
+ * @summary Save wording; audited
+ */
+export const useSaveMessageTemplate = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMessageTemplate>>, TError,SaveMessageTemplateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveMessageTemplate>>,
+        TError,
+        SaveMessageTemplateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveMessageTemplateMutationOptions(options));
+    }
+
+export const getRestoreMessageTemplateUrl = (event: TemplateEvent,
+    channel: TemplateChannel,) => {
+
+
+
+
+  return `/api/auth/templates/${event}/${channel}/restore`
+}
+
+/**
+ * @summary Restore the default wording; audited
+ */
+export const restoreMessageTemplate = async (event: TemplateEvent,
+    channel: TemplateChannel, options?: Parameters<typeof customFetch>[1]): Promise<MessageTemplate> => {
+
+  return customFetch<MessageTemplate>(getRestoreMessageTemplateUrl(event,channel),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRestoreMessageTemplateMutationKey = () => ['restoreMessageTemplate'] as const;
+
+export const getRestoreMessageTemplateMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreMessageTemplate>>, TError,RestoreMessageTemplateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreMessageTemplate>>, TError,RestoreMessageTemplateMutationVariables, TContext> => {
+
+const mutationKey = getRestoreMessageTemplateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreMessageTemplate>>, RestoreMessageTemplateMutationVariables> = (props) => {
+          const {event,channel} = props ?? {};
+
+          return  restoreMessageTemplate(event,channel,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreMessageTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof restoreMessageTemplate>>>
+
+    export type RestoreMessageTemplateMutationError = ErrorType<void>
+    export type RestoreMessageTemplateMutationVariables = {event: TemplateEvent;channel: TemplateChannel}
+
+    /**
+ * @summary Restore the default wording; audited
+ */
+export const useRestoreMessageTemplate = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreMessageTemplate>>, TError,RestoreMessageTemplateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof restoreMessageTemplate>>,
+        TError,
+        RestoreMessageTemplateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRestoreMessageTemplateMutationOptions(options));
+    }
+
+export const getSetMessageTemplateActiveUrl = (event: TemplateEvent,
+    channel: TemplateChannel,) => {
+
+
+
+
+  return `/api/auth/templates/${event}/${channel}/active`
+}
+
+/**
+ * @summary Turn a template on or off; audited
+ */
+export const setMessageTemplateActive = async (event: TemplateEvent,
+    channel: TemplateChannel,
+    messageTemplateActive: MessageTemplateActive, options?: Parameters<typeof customFetch>[1]): Promise<MessageTemplate> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MessageTemplate>(getSetMessageTemplateActiveUrl(event,channel),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(messageTemplateActive)
+  }
+);}
+
+
+
+
+
+export const getSetMessageTemplateActiveMutationKey = () => ['setMessageTemplateActive'] as const;
+
+export const getSetMessageTemplateActiveMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMessageTemplateActive>>, TError,SetMessageTemplateActiveMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setMessageTemplateActive>>, TError,SetMessageTemplateActiveMutationVariables, TContext> => {
+
+const mutationKey = getSetMessageTemplateActiveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setMessageTemplateActive>>, SetMessageTemplateActiveMutationVariables> = (props) => {
+          const {event,channel,data} = props ?? {};
+
+          return  setMessageTemplateActive(event,channel,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetMessageTemplateActiveMutationResult = NonNullable<Awaited<ReturnType<typeof setMessageTemplateActive>>>
+    export type SetMessageTemplateActiveMutationBody = BodyType<MessageTemplateActive>
+    export type SetMessageTemplateActiveMutationError = ErrorType<void>
+    export type SetMessageTemplateActiveMutationVariables = {event: TemplateEvent;channel: TemplateChannel;data: BodyType<MessageTemplateActive>}
+
+    /**
+ * @summary Turn a template on or off; audited
+ */
+export const useSetMessageTemplateActive = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setMessageTemplateActive>>, TError,SetMessageTemplateActiveMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setMessageTemplateActive>>,
+        TError,
+        SetMessageTemplateActiveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetMessageTemplateActiveMutationOptions(options));
+    }
+
+export const getPreviewMessageTemplateUrl = (event: TemplateEvent,
+    channel: TemplateChannel,) => {
+
+
+
+
+  return `/api/auth/templates/${event}/${channel}/preview`
+}
+
+/**
+ * @summary Render unsaved content with sample values
+ */
+export const previewMessageTemplate = async (event: TemplateEvent,
+    channel: TemplateChannel,
+    messageTemplateContent: MessageTemplateContent, options?: Parameters<typeof customFetch>[1]): Promise<MessageTemplatePreview> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MessageTemplatePreview>(getPreviewMessageTemplateUrl(event,channel),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(messageTemplateContent)
+  }
+);}
+
+
+
+
+
+export const getPreviewMessageTemplateMutationKey = () => ['previewMessageTemplate'] as const;
+
+export const getPreviewMessageTemplateMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewMessageTemplate>>, TError,PreviewMessageTemplateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewMessageTemplate>>, TError,PreviewMessageTemplateMutationVariables, TContext> => {
+
+const mutationKey = getPreviewMessageTemplateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewMessageTemplate>>, PreviewMessageTemplateMutationVariables> = (props) => {
+          const {event,channel,data} = props ?? {};
+
+          return  previewMessageTemplate(event,channel,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewMessageTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof previewMessageTemplate>>>
+    export type PreviewMessageTemplateMutationBody = BodyType<MessageTemplateContent>
+    export type PreviewMessageTemplateMutationError = ErrorType<void>
+    export type PreviewMessageTemplateMutationVariables = {event: TemplateEvent;channel: TemplateChannel;data: BodyType<MessageTemplateContent>}
+
+    /**
+ * @summary Render unsaved content with sample values
+ */
+export const usePreviewMessageTemplate = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewMessageTemplate>>, TError,PreviewMessageTemplateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewMessageTemplate>>,
+        TError,
+        PreviewMessageTemplateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewMessageTemplateMutationOptions(options));
+    }
+
+export const getSendTestMessageTemplateUrl = (event: TemplateEvent,) => {
+
+
+
+
+  return `/api/auth/templates/${event}/email/test`
+}
+
+/**
+ * @summary Send the content to one address; audited and rate limited
+ */
+export const sendTestMessageTemplate = async (event: TemplateEvent,
+    messageTemplateTestInput: MessageTemplateTestInput, options?: Parameters<typeof customFetch>[1]): Promise<MessageTemplateTestResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MessageTemplateTestResult>(getSendTestMessageTemplateUrl(event),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(messageTemplateTestInput)
+  }
+);}
+
+
+
+
+
+export const getSendTestMessageTemplateMutationKey = () => ['sendTestMessageTemplate'] as const;
+
+export const getSendTestMessageTemplateMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendTestMessageTemplate>>, TError,SendTestMessageTemplateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendTestMessageTemplate>>, TError,SendTestMessageTemplateMutationVariables, TContext> => {
+
+const mutationKey = getSendTestMessageTemplateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendTestMessageTemplate>>, SendTestMessageTemplateMutationVariables> = (props) => {
+          const {event,data} = props ?? {};
+
+          return  sendTestMessageTemplate(event,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendTestMessageTemplateMutationResult = NonNullable<Awaited<ReturnType<typeof sendTestMessageTemplate>>>
+    export type SendTestMessageTemplateMutationBody = BodyType<MessageTemplateTestInput>
+    export type SendTestMessageTemplateMutationError = ErrorType<void>
+    export type SendTestMessageTemplateMutationVariables = {event: TemplateEvent;data: BodyType<MessageTemplateTestInput>}
+
+    /**
+ * @summary Send the content to one address; audited and rate limited
+ */
+export const useSendTestMessageTemplate = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendTestMessageTemplate>>, TError,SendTestMessageTemplateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendTestMessageTemplate>>,
+        TError,
+        SendTestMessageTemplateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendTestMessageTemplateMutationOptions(options));
     }
 
 export const getGetSystemSettingsUrl = () => {

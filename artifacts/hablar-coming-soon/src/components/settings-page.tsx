@@ -3,6 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { getSystemSettings, updateSystemSettings, type SystemSettings } from '@workspace/api-client-react';
 import { ThemedSelect } from '@/components/themed-select';
 import { EmailSettingsForm, SmsSettingsForm } from '@/components/communication-settings';
+import { TemplatesPage } from '@/components/templates-page';
 import { notify } from '@/hooks/use-toast';
 import { formatDateTime, type DisplaySettings } from '@/lib/display-settings';
 
@@ -100,6 +101,7 @@ function GeneralSettings({ onAuthLost, onSaved }: Props) {
 
 const SMS_PATH = '/admin/settings/communication/sms';
 const EMAIL_PATH = '/admin/settings/communication/email';
+const TEMPLATES_PATH = '/admin/settings/templates';
 
 function SubLink({ href, current, within, label }: { href: string; current: boolean; within?: boolean; label: string }) {
   return (
@@ -116,6 +118,7 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
   const sms = path === SMS_PATH;
   const email = path === EMAIL_PATH;
   const communication = sms || email;
+  const templates = path === TEMPLATES_PATH;
 
   return (
     <section className="aw-logs" aria-labelledby="aw-settings-heading">
@@ -123,12 +126,13 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
         <div>
           <span className="section-kicker">System</span>
           <h1 id="aw-settings-heading">Settings</h1>
-          <p className="aw-muted">{sms ? 'How the system connects to an SMS provider.' : email ? 'How the system sends email.' : 'How dates and times appear across the system.'}</p>
+          <p className="aw-muted">{templates ? 'The messages the app sends for each event.' : sms ? 'How the system connects to an SMS provider.' : email ? 'How the system sends email.' : 'How dates and times appear across the system.'}</p>
         </div>
       </div>
       <nav className="aw-subnav" aria-label="Settings sections">
-        <SubLink href="/admin/settings" current={!communication} label="General" />
+        <SubLink href="/admin/settings" current={!communication && !templates} label="General" />
         <SubLink href={SMS_PATH} current={false} within={communication} label="Communication" />
+        <SubLink href={TEMPLATES_PATH} current={templates} label="Templates" />
       </nav>
       {communication && (
         <nav className="aw-subnav aw-subnav--inner" aria-label="Communication settings">
@@ -136,7 +140,8 @@ export function SettingsPage({ onAuthLost, onSaved }: Props) {
           <SubLink href={EMAIL_PATH} current={email} label="Email" />
         </nav>
       )}
-      {sms ? <SmsSettingsForm onAuthLost={onAuthLost} />
+      {templates ? <TemplatesPage onAuthLost={onAuthLost} />
+        : sms ? <SmsSettingsForm onAuthLost={onAuthLost} />
         : email ? <EmailSettingsForm onAuthLost={onAuthLost} />
         : <GeneralSettings onAuthLost={onAuthLost} onSaved={onSaved} />}
     </section>

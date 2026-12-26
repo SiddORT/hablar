@@ -19,7 +19,9 @@ from admin_auth import actor_names, client_details, locked_session, require_inte
 from auth_crypto import FIELDS, decrypt, decrypt_value, lookup
 from auth_store import insert_record, update_record
 from communication_settings import load_email_configuration
+from display_settings import DisplaySettings, load_display_settings
 from email_delivery import agent_registration_message, send_email
+from message_templates import load_delivery
 from pincodes import PINCODE_PATTERN, LookupUnavailable, lookup_pincode
 
 logger = logging.getLogger("hablar.agents")
@@ -213,9 +215,10 @@ async def set_agent_status(id: UUID, request: Request, payload: AgentStatusInput
         id, payload.status, actor))
 
 
-async def notify_registration(mail_config):
+async def notify_registration(mail_config, template=None, display=DisplaySettings()):
     try:
-        await send_email(mail_config, agent_registration_message(mail_config.admin_recipient))
+        await send_email(mail_config, agent_registration_message(
+            mail_config.admin_recipient, template=template, display=display))
     except Exception:
         # SMTP errors can include addresses, so the exception text is not logged.
         logger.warning("Agent registration notice could not be sent.")
@@ -233,9 +236,13 @@ async def register_agent(request: Request, payload: AgentInput, background_tasks
     except asyncpg.UniqueViolationError:
         raise HTTPException(409, DUPLICATE) from None
     # Sent after the response: a mail problem must not fail a saved registration.
+    template, blocked = await load_delivery(request.app.state.db_pool, "agent_registration")
     mail_config, _ = await load_email_configuration(request.app.state.db_pool)
-    if mail_config and mail_config.admin_recipient:
-        background_tasks.add_task(notify_registration, mail_config)
+    if blocked:
+        logger.info("Agent registration notice skipped: %s.", blocked)
+    elif mail_config and mail_config.admin_recipient:
+        background_tasks.add_task(notify_registration, mail_config, template,
+                                  await load_display_settings(request.app.state.db_pool))
     else:
         logger.warning("Agent registration notice skipped because email is not configured.")
     return {"message": "Thank you. Your registration has been received and will be reviewed."}

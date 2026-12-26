@@ -40,7 +40,8 @@ class FakeConnection:
         return FakeTransaction()
 
     async def fetchrow(self, query, *args):
-        if "system_settings" in query or "smtp_settings" in query:
+        if any(table in query for table in
+               ("system_settings", "smtp_settings", "message_templates")):
             return None  # nothing saved: defaults and environment secrets apply
         self.query = query
         self.args = args

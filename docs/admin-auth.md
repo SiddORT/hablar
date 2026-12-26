@@ -196,7 +196,8 @@ encryption and audit protection. No migration is needed.
 
 ## Settings
 
-`/admin/settings` (from the profile menu) has two sections. **General** holds the
+`/admin/settings` (from the profile menu) has three sections; the third,
+**Templates**, is described [below](#message-templates). **General** holds the
 system timezone, date format and time format. **Communication** holds **SMS**
 and **Email**.
 
@@ -234,6 +235,58 @@ added, is to use these saved settings.
 
 Disposable-schema checks with test data and no real email:
 `COMMUNICATION_POSTGRES_TESTS=1 uv run --locked python -m unittest discover -s artifacts/api-server/tests -p test_communication_settings.py -v`.
+
+## Message templates
+
+`/admin/settings/templates` lists an email and an SMS template for each event,
+filtered by audience, channel and event.
+
+| Event | Audience filter | Sent to | Placeholders |
+|---|---|---|---|
+| Waitlist confirmation | All audiences only | The person signing up | `{{signup_time}}` |
+| Admin new-signup notice | Admin | Administrator notification address | `{{submission_time}}` |
+| New agent registration notice | Admin | Administrator notification address | `{{registration_time}}` |
+
+There are no Callers events, and nothing is filed under Agents yet. The one-time
+launch update is not a template and cannot be edited here.
+
+Apply `0012_message_templates.sql` through the migration process above before
+starting this API version. Without the table the API cannot read the toggles, so
+these three emails are skipped (signups and registrations are still saved).
+
+- **Defaults** are in `artifacts/api-server/email_delivery.py`. Only changes are
+  stored, so applying the migration alters nothing about what is sent, and
+  **Restore default** removes the saved wording (the toggle stays as it is). The
+  agent registration notice is plain text by default; adding HTML sends both.
+- **Editing:** subject (one line, up to 200 characters), HTML (up to 50,000) and
+  plain text (up to 10,000); an SMS has a message of up to 1,000. Only the
+  event's placeholders are accepted, and their values are escaped in HTML.
+  Templates are ordinary (unencrypted) columns: do not put personal data or
+  secrets in them.
+- **Logo:** the inline logo is attached when the HTML refers to
+  `cid:hablar-email-logo`.
+- **Preview** renders what is on screen with the current time as sample data, in
+  a sandboxed frame that cannot run scripts. Remote images in edited HTML do load.
+- **Test send** sends what is on screen to one address with the settings every
+  email uses (saved, otherwise environment), even if the template is inactive.
+  Limited to 5 a minute and 30 an hour per superadmin; the count is held in
+  memory and resets on restart.
+- **Inactive** email is not sent. The waitlist delivery log records `skipped`
+  with reason `template_inactive`. Agent registrations have no delivery log, so
+  the skip appears only in the server log.
+- **Failures:** if a template cannot be read, the email is skipped
+  (`template_unavailable`). If saved wording is unusable, the default is sent.
+  Neither affects the saved signup or registration.
+- **SMS is not sent.** Its wording and toggle are stored for later.
+
+`/api/auth/templates` operations require an active superadmin session; all but
+reads also require the Origin and intent checks. Saving, restoring, turning on or
+off and requesting a test each append a `template_*` audit event naming the
+template, with no wording or addresses, and do nothing if it cannot be written.
+A test event means a send was requested, not that the mail server accepted it.
+
+Disposable-schema checks, no real email:
+`cd artifacts/api-server && COMMUNICATION_POSTGRES_TESTS=1 PYTHONPATH=.:tests uv run --locked python -m unittest test_message_templates -v`.
 
 ## Crawler handling
 

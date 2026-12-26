@@ -5,6 +5,86 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type TemplateEvent = typeof TemplateEvent[keyof typeof TemplateEvent];
+
+
+export const TemplateEvent = {
+  waitlist_confirmation: 'waitlist_confirmation',
+  admin_signup_notice: 'admin_signup_notice',
+  agent_registration: 'agent_registration',
+} as const;
+
+export type TemplateChannel = typeof TemplateChannel[keyof typeof TemplateChannel];
+
+
+export const TemplateChannel = {
+  email: 'email',
+  sms: 'sms',
+} as const;
+
+export interface MessageTemplateSummary {
+  event: TemplateEvent;
+  channel: TemplateChannel;
+  name: string;
+  /** @nullable */
+  audience: string | null;
+  recipient: string;
+  active: boolean;
+  customized: boolean;
+  subject: string;
+}
+
+export interface MessageTemplateList {
+  items: MessageTemplateSummary[];
+}
+
+export interface MessageTemplatePlaceholder {
+  name: string;
+  description: string;
+}
+
+export type MessageTemplate = MessageTemplateSummary & {
+  html: string;
+  text: string;
+  placeholders: MessageTemplatePlaceholder[];
+};
+
+export interface MessageTemplateContent {
+  /** @maxLength 200 */
+  subject?: string;
+  /** @maxLength 50000 */
+  html?: string;
+  /** @maxLength 10000 */
+  text: string;
+}
+
+export interface MessageTemplateTestInput {
+  /** @maxLength 200 */
+  subject?: string;
+  /** @maxLength 50000 */
+  html?: string;
+  /** @maxLength 10000 */
+  text: string;
+  /** @maxLength 254 */
+  recipient: string;
+}
+
+export interface MessageTemplateActive {
+  active: boolean;
+}
+
+export interface MessageTemplatePreview {
+  subject: string;
+  html: string;
+  text: string;
+  characters: number;
+}
+
+export interface MessageTemplateTestResult {
+  sent: boolean;
+  message: string;
+}
+
 export interface AgentInput {
   /**
      * @minLength 1

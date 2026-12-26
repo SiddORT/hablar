@@ -324,6 +324,149 @@ paths:
         "403": {description: Same-origin intent required}
         "404": {description: Language not found}
         "422": {description: Invalid status}
+  /auth/templates:
+    get:
+      operationId: getMessageTemplates
+      tags: [auth]
+      summary: List every email and SMS template
+      responses:
+        "200":
+          description: One entry per event and channel
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MessageTemplateList"}
+        "401": {description: No active superadmin session}
+  /auth/templates/{event}/{channel}:
+    parameters:
+      - {in: path, name: event, required: true, schema: {$ref: "#/components/schemas/TemplateEvent"}}
+      - {in: path, name: channel, required: true, schema: {$ref: "#/components/schemas/TemplateChannel"}}
+    get:
+      operationId: getMessageTemplate
+      tags: [auth]
+      summary: Read one template
+      responses:
+        "200":
+          description: The wording in use
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MessageTemplate"}
+        "401": {description: No active superadmin session}
+        "404": {description: Template not found}
+    put:
+      operationId: saveMessageTemplate
+      tags: [auth]
+      summary: Save wording; audited
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MessageTemplateContent"}
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MessageTemplate"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: Template not found}
+        "422": {description: Invalid content or placeholder}
+  /auth/templates/{event}/{channel}/restore:
+    parameters:
+      - {in: path, name: event, required: true, schema: {$ref: "#/components/schemas/TemplateEvent"}}
+      - {in: path, name: channel, required: true, schema: {$ref: "#/components/schemas/TemplateChannel"}}
+    post:
+      operationId: restoreMessageTemplate
+      tags: [auth]
+      summary: Restore the default wording; audited
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MessageTemplate"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: Template not found}
+  /auth/templates/{event}/{channel}/active:
+    parameters:
+      - {in: path, name: event, required: true, schema: {$ref: "#/components/schemas/TemplateEvent"}}
+      - {in: path, name: channel, required: true, schema: {$ref: "#/components/schemas/TemplateChannel"}}
+    put:
+      operationId: setMessageTemplateActive
+      tags: [auth]
+      summary: Turn a template on or off; audited
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MessageTemplateActive"}
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MessageTemplate"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: Template not found}
+        "422": {description: Invalid content or placeholder}
+  /auth/templates/{event}/{channel}/preview:
+    parameters:
+      - {in: path, name: event, required: true, schema: {$ref: "#/components/schemas/TemplateEvent"}}
+      - {in: path, name: channel, required: true, schema: {$ref: "#/components/schemas/TemplateChannel"}}
+    post:
+      operationId: previewMessageTemplate
+      tags: [auth]
+      summary: Render unsaved content with sample values
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MessageTemplateContent"}
+      responses:
+        "200":
+          description: Rendered preview
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MessageTemplatePreview"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: Template not found}
+        "422": {description: Invalid content or placeholder}
+  /auth/templates/{event}/email/test:
+    parameters:
+      - {in: path, name: event, required: true, schema: {$ref: "#/components/schemas/TemplateEvent"}}
+    post:
+      operationId: sendTestMessageTemplate
+      tags: [auth]
+      summary: Send the content to one address; audited and rate limited
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MessageTemplateTestInput"}
+      responses:
+        "200":
+          description: Whether the mail server accepted it
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MessageTemplateTestResult"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: Template not found}
+        "422": {description: Invalid content or placeholder}
+        "429": {description: Too many test emails}
   /auth/settings:
     get:
       operationId: getSystemSettings
@@ -609,6 +752,85 @@ components:
           schema:
             $ref: "#/components/schemas/AdminSession"
   schemas:
+    TemplateEvent:
+      type: string
+      enum: [waitlist_confirmation, admin_signup_notice, agent_registration]
+    TemplateChannel:
+      type: string
+      enum: [email, sms]
+    MessageTemplateSummary:
+      type: object
+      required: [event, channel, name, audience, recipient, active, customized, subject]
+      properties:
+        event: {$ref: "#/components/schemas/TemplateEvent"}
+        channel: {$ref: "#/components/schemas/TemplateChannel"}
+        name: {type: string}
+        audience: {type: [string, "null"]}
+        recipient: {type: string}
+        active: {type: boolean}
+        customized: {type: boolean}
+        subject: {type: string}
+    MessageTemplateList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/MessageTemplateSummary"}
+    MessageTemplatePlaceholder:
+      type: object
+      required: [name, description]
+      properties:
+        name: {type: string}
+        description: {type: string}
+    MessageTemplate:
+      allOf:
+        - $ref: "#/components/schemas/MessageTemplateSummary"
+        - type: object
+          required: [html, text, placeholders]
+          properties:
+            html: {type: string}
+            text: {type: string}
+            placeholders:
+              type: array
+              items: {$ref: "#/components/schemas/MessageTemplatePlaceholder"}
+    MessageTemplateContent:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        subject: {type: string, maxLength: 200}
+        html: {type: string, maxLength: 50000}
+        text: {type: string, maxLength: 10000}
+    MessageTemplateTestInput:
+      type: object
+      additionalProperties: false
+      required: [text, recipient]
+      properties:
+        subject: {type: string, maxLength: 200}
+        html: {type: string, maxLength: 50000}
+        text: {type: string, maxLength: 10000}
+        recipient: {type: string, maxLength: 254}
+    MessageTemplateActive:
+      type: object
+      additionalProperties: false
+      required: [active]
+      properties:
+        active: {type: boolean}
+    MessageTemplatePreview:
+      type: object
+      required: [subject, html, text, characters]
+      properties:
+        subject: {type: string}
+        html: {type: string}
+        text: {type: string}
+        characters: {type: integer}
+    MessageTemplateTestResult:
+      type: object
+      required: [sent, message]
+      properties:
+        sent: {type: boolean}
+        message: {type: string}
     AgentInput:
       type: object
       additionalProperties: false

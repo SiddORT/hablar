@@ -531,6 +531,229 @@ export const SetLanguageStatusResponse = zod.object({
 })
 
 
+/**
+ * @summary List every email and SMS template
+ */
+export const GetMessageTemplatesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "channel": zod.enum(['email', 'sms']),
+  "name": zod.string(),
+  "audience": zod.string().nullable(),
+  "recipient": zod.string(),
+  "active": zod.boolean(),
+  "customized": zod.boolean(),
+  "subject": zod.string()
+}))
+})
+
+
+/**
+ * @summary Read one template
+ */
+export const GetMessageTemplateParams = zod.object({
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "channel": zod.enum(['email', 'sms'])
+})
+
+export const GetMessageTemplateResponse = zod.object({
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "channel": zod.enum(['email', 'sms']),
+  "name": zod.string(),
+  "audience": zod.string().nullable(),
+  "recipient": zod.string(),
+  "active": zod.boolean(),
+  "customized": zod.boolean(),
+  "subject": zod.string()
+}).and(zod.object({
+  "html": zod.string(),
+  "text": zod.string(),
+  "placeholders": zod.array(zod.object({
+  "name": zod.string(),
+  "description": zod.string()
+}))
+}))
+
+
+/**
+ * @summary Save wording; audited
+ */
+export const SaveMessageTemplateParams = zod.object({
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "channel": zod.enum(['email', 'sms'])
+})
+
+export const SaveMessageTemplateHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const saveMessageTemplateBodySubjectMax = 200;
+
+export const saveMessageTemplateBodyHtmlMax = 50000;
+
+export const saveMessageTemplateBodyTextMax = 10000;
+
+
+
+export const SaveMessageTemplateBody = zod.object({
+  "subject": zod.string().max(saveMessageTemplateBodySubjectMax).optional(),
+  "html": zod.string().max(saveMessageTemplateBodyHtmlMax).optional(),
+  "text": zod.string().max(saveMessageTemplateBodyTextMax)
+})
+
+export const SaveMessageTemplateResponse = zod.object({
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "channel": zod.enum(['email', 'sms']),
+  "name": zod.string(),
+  "audience": zod.string().nullable(),
+  "recipient": zod.string(),
+  "active": zod.boolean(),
+  "customized": zod.boolean(),
+  "subject": zod.string()
+}).and(zod.object({
+  "html": zod.string(),
+  "text": zod.string(),
+  "placeholders": zod.array(zod.object({
+  "name": zod.string(),
+  "description": zod.string()
+}))
+}))
+
+
+/**
+ * @summary Restore the default wording; audited
+ */
+export const RestoreMessageTemplateParams = zod.object({
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "channel": zod.enum(['email', 'sms'])
+})
+
+export const RestoreMessageTemplateHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const RestoreMessageTemplateResponse = zod.object({
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "channel": zod.enum(['email', 'sms']),
+  "name": zod.string(),
+  "audience": zod.string().nullable(),
+  "recipient": zod.string(),
+  "active": zod.boolean(),
+  "customized": zod.boolean(),
+  "subject": zod.string()
+}).and(zod.object({
+  "html": zod.string(),
+  "text": zod.string(),
+  "placeholders": zod.array(zod.object({
+  "name": zod.string(),
+  "description": zod.string()
+}))
+}))
+
+
+/**
+ * @summary Turn a template on or off; audited
+ */
+export const SetMessageTemplateActiveParams = zod.object({
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "channel": zod.enum(['email', 'sms'])
+})
+
+export const SetMessageTemplateActiveHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const SetMessageTemplateActiveBody = zod.object({
+  "active": zod.boolean()
+})
+
+export const SetMessageTemplateActiveResponse = zod.object({
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "channel": zod.enum(['email', 'sms']),
+  "name": zod.string(),
+  "audience": zod.string().nullable(),
+  "recipient": zod.string(),
+  "active": zod.boolean(),
+  "customized": zod.boolean(),
+  "subject": zod.string()
+}).and(zod.object({
+  "html": zod.string(),
+  "text": zod.string(),
+  "placeholders": zod.array(zod.object({
+  "name": zod.string(),
+  "description": zod.string()
+}))
+}))
+
+
+/**
+ * @summary Render unsaved content with sample values
+ */
+export const PreviewMessageTemplateParams = zod.object({
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration']),
+  "channel": zod.enum(['email', 'sms'])
+})
+
+export const PreviewMessageTemplateHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const previewMessageTemplateBodySubjectMax = 200;
+
+export const previewMessageTemplateBodyHtmlMax = 50000;
+
+export const previewMessageTemplateBodyTextMax = 10000;
+
+
+
+export const PreviewMessageTemplateBody = zod.object({
+  "subject": zod.string().max(previewMessageTemplateBodySubjectMax).optional(),
+  "html": zod.string().max(previewMessageTemplateBodyHtmlMax).optional(),
+  "text": zod.string().max(previewMessageTemplateBodyTextMax)
+})
+
+export const PreviewMessageTemplateResponse = zod.object({
+  "subject": zod.string(),
+  "html": zod.string(),
+  "text": zod.string(),
+  "characters": zod.number().int()
+})
+
+
+/**
+ * @summary Send the content to one address; audited and rate limited
+ */
+export const SendTestMessageTemplateParams = zod.object({
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration'])
+})
+
+export const SendTestMessageTemplateHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const sendTestMessageTemplateBodySubjectMax = 200;
+
+export const sendTestMessageTemplateBodyHtmlMax = 50000;
+
+export const sendTestMessageTemplateBodyTextMax = 10000;
+
+export const sendTestMessageTemplateBodyRecipientMax = 254;
+
+
+
+export const SendTestMessageTemplateBody = zod.object({
+  "subject": zod.string().max(sendTestMessageTemplateBodySubjectMax).optional(),
+  "html": zod.string().max(sendTestMessageTemplateBodyHtmlMax).optional(),
+  "text": zod.string().max(sendTestMessageTemplateBodyTextMax),
+  "recipient": zod.string().max(sendTestMessageTemplateBodyRecipientMax)
+})
+
+export const SendTestMessageTemplateResponse = zod.object({
+  "sent": zod.boolean(),
+  "message": zod.string()
+})
+
+
 export const GetSystemSettingsResponse = zod.object({
   "timezone": zod.string(),
   "dateFormat": zod.enum(['DD MMM YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'MMM DD, YYYY']),

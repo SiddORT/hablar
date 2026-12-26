@@ -12,6 +12,7 @@
 !artifacts/api-server/
 !artifacts/api-server/fastapi_app.py
 !artifacts/api-server/email_delivery.py
+!artifacts/api-server/agent_auth.py
 !artifacts/api-server/admin_auth.py
 !artifacts/api-server/auth_crypto.py
 !artifacts/api-server/auth_store.py
@@ -19,9 +20,14 @@
 !artifacts/api-server/issues.py
 !artifacts/api-server/system_settings.py
 !artifacts/api-server/display_settings.py
+!artifacts/api-server/communication_settings.py
+!artifacts/api-server/message_templates.py
+!artifacts/api-server/agents.py
+!artifacts/api-server/pincodes.py
 !artifacts/api-server/waitlist_export.py
 !artifacts/api-server/download_log.py
 !artifacts/api-server/migrate.py
+!artifacts/api-server/encrypted_columns.py
 !artifacts/api-server/assets/
 !artifacts/api-server/assets/hablar-email-logo.png
 !lib/

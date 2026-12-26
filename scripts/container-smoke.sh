@@ -22,10 +22,15 @@ cleanup() {
 }
 trap cleanup EXIT
 "${compose[@]}" config --quiet
-"${compose[@]}" build api website
+python3 scripts/check-api-container-modules.py
+"${compose[@]}" build api
 # No credentials, network, database, mounts, or user override: check the image itself.
 docker run --rm --interactive --network none --read-only --cap-drop ALL \
   "$SMOKE_IMAGE_PREFIX-api:local" python - < docker/check-email-assets.py
+"${compose[@]}" up --no-build --detach --wait --wait-timeout 180 smoke-db
+"${compose[@]}" run --rm --no-deps -T api python migrate.py setup
+"${compose[@]}" up --no-build --detach --wait --wait-timeout 180 api
+"${compose[@]}" build website
 "${compose[@]}" up --no-build --detach --wait --wait-timeout 180 website
 base="http://127.0.0.1:$HTTP_PORT"
 curl -fsS "$base/healthz" | grep -qx ok

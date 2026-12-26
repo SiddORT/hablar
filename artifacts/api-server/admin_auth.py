@@ -6,7 +6,6 @@ import secrets
 import uuid
 from datetime import date
 from urllib.parse import urlsplit
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
@@ -15,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from auth_crypto import VERSION, decrypt, encrypt, lookup, password_hash, password_matches
 from auth_store import (audit, duration, expired, flush_logout, instant, now, save_session,
                         stamp, stop)
+from display_settings import DisplaySettings, load_display_settings
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 COOKIE = "hablar_admin"
@@ -201,6 +201,36 @@ async def current_session(request: Request):
     return session_response(data) if row else unauthorized()
 
 
+# Same wording the Activity Logs table shows.
+STOP_REASONS = {"logout": "Signed out", "idle_timeout": "Timed out",
+                "absolute_expiry": "Session limit reached", "revocation": "Ended by system"}
+
+
+def session_user_name(row):
+    user_data = decrypt("users", {
+        "id": row["user_id"], "payload": row["user_payload"],
+        "key_version": row["user_version"],
+    }) if row.get("user_payload") is not None else {}
+    role_data = decrypt("roles", {
+        "id": row["role_id"], "payload": row["role_payload"],
+        "key_version": row["role_version"],
+    }) if row.get("role_payload") is not None else {}
+    return (user_data.get("display_name") or user_data.get("name")
+            or role_data.get("label", "").capitalize() or "Unknown user")
+
+
+def searchable_text(row, data, display):
+    """The visible table columns, one per line so a match cannot span two."""
+    end = expired(data, now())
+    stopped = stamp(end[0]) if end else data["stop_time"]
+    reason = end[1] if end else data["stop_reason"]
+    values = [session_user_name(row), "Ended" if stopped else "Open",
+              STOP_REASONS.get(reason, (reason or "").replace("_", " "))]
+    values += [display.format(instant(value), seconds=True)
+               for value in (data["start_time"], data["last_activity"], stopped) if value]
+    return "\n".join(values).lower()
+
+
 @router.get("/logs")
 async def activity_logs(
     request: Request,
@@ -208,8 +238,13 @@ async def activity_logs(
     limit: int = Query(default=25, ge=1, le=100),
     startDate: date | None = None,
     endDate: date | None = None,
+    search: str = Query(default="", max_length=200),
 ):
     """Allowlisted session/audit details only; never expose verifiers or tokens."""
+    # Direct calls (tests) receive the Query default object rather than a string.
+    term = search.strip().lower() if isinstance(search, str) else ""
+    display = (await load_display_settings(request.app.state.db_pool)
+               if startDate or endDate or term else DisplaySettings())
     async with request.app.state.db_pool.acquire() as conn, conn.transaction():
         current, _ = await locked_session(conn, request)
         if not current:
@@ -218,9 +253,9 @@ async def activity_logs(
             raise HTTPException(422, "Start date must be on or before end date.")
         rows = []
         cursor = before
-        filtered = startDate is not None or endDate is not None
+        filtered = startDate is not None or endDate is not None or bool(term)
         batch_size = 100 if filtered else limit + 1
-        # Session dates are encrypted: scan bounded batches and filter BEFORE
+        # Session details are encrypted: scan bounded batches and filter BEFORE
         # pagination, so matching records outside the first page are included.
         while len(rows) <= limit:
             batch = await conn.fetch(
@@ -233,9 +268,11 @@ async def activity_logs(
             )
             for row in batch:
                 if filtered:
-                    started = instant(decrypt("auth_sessions", row)["start_time"])
-                    local_date = started.astimezone(ZoneInfo("Asia/Kolkata")).date()
+                    data = decrypt("auth_sessions", row)
+                    local_date = instant(data["start_time"]).astimezone(display.zone).date()
                     if startDate and local_date < startDate or endDate and local_date > endDate:
+                        continue
+                    if term and term not in searchable_text(row, data, display):
                         continue
                 rows.append(row)
                 if len(rows) > limit:
@@ -260,16 +297,7 @@ async def activity_logs(
     items = []
     for row in page:
         data = decrypt("auth_sessions", row)
-        user_data = decrypt("users", {
-            "id": row["user_id"], "payload": row["user_payload"],
-            "key_version": row["user_version"],
-        }) if row.get("user_payload") is not None else {}
-        role_data = decrypt("roles", {
-            "id": row["role_id"], "payload": row["role_payload"],
-            "key_version": row["role_version"],
-        }) if row.get("role_payload") is not None else {}
-        user_name = (user_data.get("display_name") or user_data.get("name")
-                     or role_data.get("label", "").capitalize() or "Unknown user")
+        user_name = session_user_name(row)
         end = expired(data, now())
         items.append({
             "sessionId": str(row["id"]), "userId": str(row["user_id"]),

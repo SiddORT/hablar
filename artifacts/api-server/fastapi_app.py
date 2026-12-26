@@ -28,6 +28,8 @@ from slowapi.util import get_remote_address
 from admin_auth import router as auth_router
 from languages import router as languages_router
 from issues import router as issues_router
+from system_settings import router as settings_router
+from display_settings import load_display_settings
 from auth_store import provision, reconcile, reconciliation_loop
 
 from email_delivery import (
@@ -353,6 +355,7 @@ app.state.limiter = limiter
 app.include_router(auth_router)
 app.include_router(languages_router)
 app.include_router(issues_router)
+app.include_router(settings_router)
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 
@@ -696,6 +699,7 @@ async def create_waitlist_signup(
                         email=email,
                         phone=phone,
                         submitted_at=inserted_signup["created_at"],
+                        display=await load_display_settings(request.app.state.db_pool),
                     ),
                     "Waitlist administrator notification",
                 )

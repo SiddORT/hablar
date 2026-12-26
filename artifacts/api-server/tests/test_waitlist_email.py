@@ -40,6 +40,8 @@ class FakeConnection:
         return FakeTransaction()
 
     async def fetchrow(self, query, *args):
+        if "system_settings" in query:
+            return None  # no saved display settings: defaults apply
         self.query = query
         self.args = args
         return self.inserted_signup
@@ -207,7 +209,7 @@ class WaitlistEmailTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(admin["To"], "admin@example.com")
         admin_text = admin.get_body(preferencelist=("plain",)).get_content()
         self.assertIn(
-            "Submission time (Asia/Kolkata): 28 Oct 2026, 06:04 PM IST",
+            "Submission time: 28 Oct 2026, 06:04 PM",
             admin_text,
         )
         self.assertIn("Email address: person@example.com", admin_text)
@@ -349,7 +351,7 @@ class WaitlistEmailTests(unittest.IsolatedAsyncioTestCase):
             submitted_at=self.submitted_at,
         )
         admin_text = admin.get_body(preferencelist=("plain",)).get_content()
-        self.assertIn("Submission time (Asia/Kolkata)", admin_text)
+        self.assertIn("Submission time:", admin_text)
         self.assertIn("person@example.com", admin_text)
         self.assertIn("+14155550123", admin_text)
         launch_update = launch_update_message("person@example.com")

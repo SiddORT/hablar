@@ -14,11 +14,16 @@ before?: string;
  */
 limit?: number;
 /**
- * Inclusive session start date in Asia/Kolkata
+ * Inclusive session start date in the system timezone
  */
 startDate?: Date;
 /**
- * Inclusive session start date in Asia/Kolkata
+ * Inclusive session start date in the system timezone
  */
 endDate?: Date;
+/**
+ * Matches user, status, stop reason and the displayed dates and times
+ * @maxLength 200
+ */
+search?: string;
 };

@@ -177,3 +177,15 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
   .aw-shell .aw-side { top: calc(var(--aw-bar) + var(--aw-gap) * 2); height: calc(100dvh - var(--aw-bar) - var(--aw-gap) * 3); width: var(--aw-rail); margin: var(--aw-gap) 0 0 var(--aw-gap); }
   .aw-shell .aw-body .aw-main { margin: 0; padding: var(--aw-gap) 0 32px; width: calc(100% - var(--aw-gap)); max-width: none; }
 }
+
+/* Settings and the trimmed activity table */
+.aw-settings { display: grid; gap: 14px; max-width: 420px; padding: 22px; border-radius: 24px; background: var(--theme-surface); box-shadow: var(--panel-shadow); }
+.aw-settings label { display: grid; gap: 6px; font-weight: 700; }
+.aw-settings select { width: 100%; min-height: 44px; }
+.aw-settings .aw-btn { justify-self: start; min-height: 44px; padding-inline: 20px; }
+.aw-shell .aw-table { min-width: 780px; }
+
+/* Activity log pager: arrows and page number only */
+.aw-shell .aw-pager--simple { justify-content: flex-end; gap: 10px; }
+.aw-shell .aw-pager--simple .aw-btn { justify-content: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+.aw-page-number { min-width: 28px; text-align: center; font-weight: 700; }

@@ -16,6 +16,9 @@
 !artifacts/api-server/auth_crypto.py
 !artifacts/api-server/auth_store.py
 !artifacts/api-server/languages.py
+!artifacts/api-server/issues.py
+!artifacts/api-server/system_settings.py
+!artifacts/api-server/display_settings.py
 !artifacts/api-server/migrate.py
 !artifacts/api-server/assets/
 !artifacts/api-server/assets/hablar-email-logo.png

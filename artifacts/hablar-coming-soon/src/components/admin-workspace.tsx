@@ -1,23 +1,33 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
-import { getAdminLogs, type AdminLog } from '@workspace/api-client-react';
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Database, Filter, History, Languages, ListTree, LogOut, Menu, RefreshCw, UserRound, X } from 'lucide-react';
+import { getAdminLogs, getSystemSettings, type AdminLog } from '@workspace/api-client-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Database, Filter, History, Languages, ListTree, LogOut, Menu, RefreshCw, Search, Settings, UserRound, X } from 'lucide-react';
 import { LanguageMaster } from '@/components/language-master';
 import { IssueMaster } from '@/components/issue-master';
 import { BrandLogo } from '@/components/brand-logo';
+import { SettingsPage } from '@/components/settings-page';
+import { DEFAULT_DISPLAY, formatDateTime, type DisplaySettings } from '@/lib/display-settings';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import './admin-workspace.css';
 import './panel-theme.css';
 
-const fmt = new Intl.DateTimeFormat('en-IN', {
-  timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric',
-  hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
-});
+const REASONS: Record<string, string> = {
+  logout: 'Signed out', idle_timeout: 'Timed out', absolute_expiry: 'Session limit reached', revocation: 'Ended by system',
+};
+const EVENTS: Record<string, string> = { login: 'Signed in', logout: 'Signed out' };
 
-function when(value: string | null | undefined) {
-  if (!value) return '—';
-  const t = Date.parse(value);
-  return Number.isNaN(t) ? value : `${fmt.format(t)} IST`;
+function label(value: string, known: Record<string, string>) {
+  return known[value] ?? value.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+}
+
+/** A readable "Browser on system" summary instead of the raw user agent. */
+function device(agent: string) {
+  if (!agent) return '—';
+  const browser = /Edg\//.test(agent) ? 'Edge' : /OPR\//.test(agent) ? 'Opera' : /Firefox\/|FxiOS/.test(agent) ? 'Firefox'
+    : /Chrome\/|CriOS/.test(agent) ? 'Chrome' : /Safari\//.test(agent) ? 'Safari' : 'Unknown browser';
+  const system = /iPhone|iPad/.test(agent) ? 'iOS' : /Android/.test(agent) ? 'Android' : /Windows/.test(agent) ? 'Windows'
+    : /Mac OS X/.test(agent) ? 'macOS' : /Linux/.test(agent) ? 'Linux' : '';
+  return system ? `${browser} on ${system}` : browser;
 }
 
 function statusOf(error: unknown): number | undefined {
@@ -87,6 +97,14 @@ function ProfileMenu({ onLogout, loggingOut }: Pick<Props, 'onLogout' | 'logging
           </button>
           <button
             ref={(el) => { items.current[1] = el; }}
+            role="menuitem" type="button" className="aw-menu-item"
+            onClick={() => { setOpen(false); navigate('/admin/settings'); }}
+            data-testid="menu-settings"
+          >
+            <Settings size={17} aria-hidden="true" /> Settings
+          </button>
+          <button
+            ref={(el) => { items.current[2] = el; }}
             role="menuitem" type="button" className="aw-menu-item aw-menu-item--danger"
             disabled={loggingOut}
             onClick={() => { setOpen(false); onLogout(); }}
@@ -100,9 +118,10 @@ function ProfileMenu({ onLogout, loggingOut }: Pick<Props, 'onLogout' | 'logging
   );
 }
 
+type When = (value: string | null | undefined) => string;
 type Filters = { startDate?: string; endDate?: string };
 
-function EventsDrawer({ log, onClose, returnFocus }: { log: AdminLog | null; onClose: () => void; returnFocus: () => void }) {
+function EventsDrawer({ log, onClose, returnFocus, when }: { log: AdminLog | null; onClose: () => void; returnFocus: () => void; when: When }) {
   return (
     <Sheet open={!!log} onOpenChange={(open) => { if (!open) onClose(); }}>
       <SheetContent side="right" className="aw-drawer" data-testid="drawer-audit-events" onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus(); }}>
@@ -111,11 +130,10 @@ function EventsDrawer({ log, onClose, returnFocus }: { log: AdminLog | null; onC
             <SheetHeader className="aw-drawer-head">
               <SheetTitle className="aw-drawer-title">Audit events</SheetTitle>
               <SheetDescription className="aw-muted">
-                {log.events.length} event{log.events.length === 1 ? '' : 's'} for this session. Times in IST.
+                {log.events.length} event{log.events.length === 1 ? '' : 's'} for this session.
               </SheetDescription>
               <dl className="aw-fields aw-fields--tight aw-drawer-id">
-                <div className="aw-field"><dt>User</dt><dd>{log.userName} <span className="aw-mono aw-sub">{log.userId}</span></dd></div>
-                <div className="aw-field"><dt>Session ID</dt><dd className="aw-mono">{log.sessionId}</dd></div>
+                <div className="aw-field"><dt>User</dt><dd>{log.userName}</dd></div>
                 <div className="aw-field"><dt>Started</dt><dd>{when(log.startTime)}</dd></div>
               </dl>
             </SheetHeader>
@@ -127,13 +145,12 @@ function EventsDrawer({ log, onClose, returnFocus }: { log: AdminLog | null; onC
                   {log.events.map((ev) => (
                     <li key={ev.id} className="aw-event" data-testid={`row-event-${ev.id}`}>
                       <div className="aw-event-top">
-                        <strong>{ev.event}</strong>
+                        <strong>{label(ev.event, EVENTS)}</strong>
                         <time dateTime={ev.timestamp}>{when(ev.timestamp)}</time>
                       </div>
                       <dl className="aw-fields aw-fields--tight">
-                        <div className="aw-field"><dt>Event ID</dt><dd className="aw-mono">{ev.id}</dd></div>
-                        <div className="aw-field"><dt>IP address</dt><dd className="aw-mono">{ev.ip ?? '—'}</dd></div>
-                        <div className="aw-field"><dt>Browser / user agent</dt><dd className="aw-mono">{ev.userAgent || '—'}</dd></div>
+                        <div className="aw-field"><dt>IP address</dt><dd>{ev.ip ?? '—'}</dd></div>
+                        <div className="aw-field"><dt>Browser</dt><dd>{device(ev.userAgent)}</dd></div>
                       </dl>
                     </li>
                   ))}
@@ -147,8 +164,11 @@ function EventsDrawer({ log, onClose, returnFocus }: { log: AdminLog | null; onC
   );
 }
 
-function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
-  const [pageSize, setPageSize] = useState(20);
+function ActivityLogs({ onAuthLost, when }: Pick<Props, 'onAuthLost'> & { when: When }) {
+  const pageSize = 20;
+  const [search, setSearch] = useState('');
+  const [draftSearch, setDraftSearch] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
   const [stack, setStack] = useState<(string | undefined)[]>([undefined]);
   const cursor = stack[stack.length - 1];
   const [filters, setFilters] = useState<Filters>({});
@@ -168,10 +188,11 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
     const ctrl = new AbortController();
     setSelected(null);
     setState({ kind: 'loading' });
-    const params: { before?: string; limit: number; startDate?: string; endDate?: string } = { limit: pageSize };
+    const params: { before?: string; limit: number; startDate?: string; endDate?: string; search?: string } = { limit: pageSize };
     if (cursor) params.before = cursor;
     if (filters.startDate) params.startDate = filters.startDate;
     if (filters.endDate) params.endDate = filters.endDate;
+    if (search) params.search = search;
     getAdminLogs(params, { credentials: 'same-origin', signal: ctrl.signal })
       .then((res) => { if (!ctrl.signal.aborted) setState({ kind: 'ok', items: res.items, next: res.nextCursor }); })
       .catch((err) => {
@@ -185,7 +206,14 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
         setState({ kind: 'error', message: s === 400 ? 'Those dates could not be used. Please check the range.' : err instanceof TypeError ? 'The connection was interrupted.' : 'We could not load activity logs.' });
       });
     return () => ctrl.abort();
-  }, [cursor, filters, tick, pageSize]);
+  }, [cursor, filters, search, tick]);
+
+  useEffect(() => {
+    const term = draftSearch.trim();
+    if (term === search) return;
+    const timer = window.setTimeout(() => { setSelected(null); setStack([undefined]); setSearch(term); }, 300);
+    return () => window.clearTimeout(timer);
+  }, [draftSearch, search]);
 
   const refresh = useCallback(() => { setSelected(null); setTick((t) => t + 1); }, []);
   const page = stack.length;
@@ -223,7 +251,7 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
         <div>
           <span className="section-kicker">Authentication history</span>
           <h1 id="aw-logs-heading" ref={headingRef} tabIndex={-1}>Activity Logs</h1>
-          <p className="aw-muted">Superadmin sessions and audit history. Times shown in India Standard Time. Pages use stable session ID order.</p>
+          <p className="aw-muted">Superadmin sign-in history.</p>
         </div>
         <div className="aw-logs-actions">
           <button type="button" className="aw-btn aw-filter-toggle" onClick={() => setFiltersOpen((open) => !open)}
@@ -239,9 +267,9 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
         </div>
       </div>
 
-      <form id="aw-date-filters" className="aw-filters" hidden={!filtersOpen} onSubmit={apply} noValidate aria-label="Filter by session start date (IST)">
+      <form id="aw-date-filters" className="aw-filters" hidden={!filtersOpen} onSubmit={apply} noValidate aria-label="Filter by session start date">
         <div className="aw-filter-field">
-          <label htmlFor="aw-start">From (session start, IST)</label>
+          <label htmlFor="aw-start">From (session start)</label>
           <input id="aw-start" type="date" value={draftStart} max={draftEnd || undefined} onChange={(e) => setDraftStart(e.target.value)}
             aria-invalid={!!filterError} aria-describedby={filterError ? 'aw-filter-error' : undefined} data-testid="input-start-date" />
         </div>
@@ -257,6 +285,21 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
         {filterError && <p id="aw-filter-error" className="form-status form-status--error aw-filter-error" role="alert">{filterError}</p>}
       </form>
 
+      <div className="lm-toolbar">
+        <div className="im-search" role="search">
+          <label htmlFor="aw-log-search" className="visually-hidden">Search activity logs</label>
+          <span className="im-search-field">
+            <Search size={15} aria-hidden="true" />
+            <input id="aw-log-search" ref={searchRef} type="search" className="lm-input" placeholder="Search activity logs"
+              value={draftSearch} maxLength={200} onChange={(e) => setDraftSearch(e.target.value)} data-testid="input-search-logs" />
+            {draftSearch && <button type="button" className="im-search-clear" aria-label="Clear log search" data-testid="button-clear-search-logs"
+              onClick={() => { setDraftSearch(''); setSearch(''); setStack([undefined]); searchRef.current?.focus(); }}>
+              <X size={15} aria-hidden="true" />
+            </button>}
+          </span>
+        </div>
+      </div>
+
       <div aria-live="polite" aria-busy={loading}>
         {loading && <span className="visually-hidden" role="status">Loading activity logs</span>}
         {state.kind === 'error' && (
@@ -268,7 +311,7 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
         {state.kind === 'ok' && state.items.length === 0 && (
           <div className="aw-state" data-testid="text-logs-empty">
             <History size={28} aria-hidden="true" />
-            <p>{filtered ? 'No sessions started in that date range.' : page > 1 ? 'No more sessions.' : 'No sessions have been recorded yet.'}</p>
+            <p>{search ? 'No sessions match your search.' : filtered ? 'No sessions started in that date range.' : page > 1 ? 'No more sessions.' : 'No sessions have been recorded yet.'}</p>
           </div>
         )}
         {(loading || (state.kind === 'ok' && state.items.length > 0)) && (
@@ -278,39 +321,31 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
                 <tr>
                   <th scope="col">Sr. No.</th>
                   <th scope="col">User</th>
-                  <th scope="col">Session ID</th>
                   <th scope="col">Status</th>
                   <th scope="col">Started</th>
                   <th scope="col">Last activity</th>
-                  <th scope="col">Idle deadline</th>
-                  <th scope="col">Absolute deadline</th>
                   <th scope="col">Stopped</th>
                   <th scope="col">Stop reason</th>
-                  <th scope="col">Processed</th>
                   <th scope="col"><span className="visually-hidden">Audit events</span></th>
                 </tr>
               </thead>
               <tbody>
                 {loading
                   ? [0, 1, 2, 3].map((i) => (
-                    <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 12 }, (_, j) => <td key={j}><i /></td>)}</tr>
+                    <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 8 }, (_, j) => <td key={j}><i /></td>)}</tr>
                   ))
                   : state.kind === 'ok' && state.items.map((log, index) => (
                     <tr key={log.sessionId} data-testid={`row-session-${log.sessionId}`}>
                       <td>{(page - 1) * pageSize + index + 1}</td>
-                      <td><span className="aw-user">{log.userName}</span><span className="aw-mono aw-sub">{log.userId}</span></td>
-                      <td className="aw-mono aw-id">{log.sessionId}</td>
+                      <td><span className="aw-user">{log.userName}</span></td>
                       <td><span className={`aw-pill ${log.stopTime ? '' : 'aw-pill--live'}`}>{log.stopTime ? 'Ended' : 'Open'}</span></td>
                       <td>{when(log.startTime)}</td>
                       <td>{when(log.lastActivity)}</td>
-                      <td>{when(log.idleDeadline)}</td>
-                      <td>{when(log.absoluteDeadline)}</td>
                       <td>{when(log.stopTime)}</td>
-                      <td className="aw-reason-cell">{log.stopReason ?? '—'}</td>
-                      <td>{when(log.processedAt)}</td>
+                      <td className="aw-reason-cell">{log.stopReason ? label(log.stopReason, REASONS) : '—'}</td>
                       <td>
                         <button type="button" className="aw-btn aw-btn--sm" onClick={(event) => { eventsTrigger.current = event.currentTarget; setSelected(log); }}
-                          aria-label={`View ${log.events.length} audit events for session ${log.sessionId}`} data-testid={`button-events-${log.sessionId}`}>
+                          aria-label={`View ${log.events.length} audit events for the session started ${when(log.startTime)}`} data-testid={`button-events-${log.sessionId}`}>
                           <ListTree size={15} aria-hidden="true" /> Events ({log.events.length})
                         </button>
                       </td>
@@ -322,31 +357,21 @@ function ActivityLogs({ onAuthLost }: Pick<Props, 'onAuthLost'>) {
         )}
       </div>
 
-      <nav className="aw-pager" aria-label="Activity log pages">
-        <label className="aw-page-size">
-          Rows per page
-          <select value={pageSize} disabled={loading} data-testid="select-logs-page-size"
-            onChange={(event) => { setSelected(null); setStack([undefined]); setPageSize(Number(event.target.value)); }}>
-            {[10, 20, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
-          </select>
-        </label>
-        <div className="aw-page-controls">
-        <button type="button" className="aw-btn" disabled={page <= 1 || loading}
+      <nav className="aw-pager aw-pager--simple" aria-label="Activity log pages">
+        <button type="button" className="aw-btn" disabled={page <= 1 || loading} aria-label="Previous page"
           onClick={() => go((s) => s.slice(0, -1))} data-testid="button-prev-logs">
-          <ChevronLeft size={16} aria-hidden="true" /> Previous
+          <ChevronLeft size={16} aria-hidden="true" />
         </button>
-        <span className="aw-muted aw-page-summary" data-testid="text-logs-page" aria-live="polite">
-          Page {page}
-          {state.kind === 'ok' && <small>{state.items.length ? `Rows ${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + state.items.length}` : '0 rows'}</small>}
+        <span className="aw-page-number" data-testid="text-logs-page" aria-live="polite">
+          <span className="visually-hidden">Page </span>{page}
         </span>
-        <button type="button" className="aw-btn" disabled={state.kind !== 'ok' || !state.next}
+        <button type="button" className="aw-btn" disabled={state.kind !== 'ok' || !state.next} aria-label="Next page"
           onClick={() => { if (state.kind === 'ok' && state.next) { const n = state.next; go((s) => [...s, n]); } }} data-testid="button-next-logs">
-          Next <ChevronRight size={16} aria-hidden="true" />
+          <ChevronRight size={16} aria-hidden="true" />
         </button>
-        </div>
       </nav>
 
-      <EventsDrawer log={selected} onClose={() => setSelected(null)} returnFocus={() => { if (eventsTrigger.current?.isConnected) eventsTrigger.current.focus(); }} />
+      <EventsDrawer when={when} log={selected} onClose={() => setSelected(null)} returnFocus={() => { if (eventsTrigger.current?.isConnected) eventsTrigger.current.focus(); }} />
     </section>
   );
 }
@@ -407,6 +432,16 @@ export function AdminWorkspace({ onLogout, loggingOut, error, onAuthLost }: Prop
   const isLogs = path === '/admin/activity-logs';
   const isLanguages = path === '/admin/masters/languages';
   const isIssues = path === '/admin/masters/issues';
+  const isSettings = path === '/admin/settings';
+  const [display, setDisplay] = useState<DisplaySettings>(DEFAULT_DISPLAY);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    getSystemSettings({ credentials: 'same-origin', signal: ctrl.signal })
+      .then((data) => { if (!ctrl.signal.aborted && data.timezone) setDisplay(data); })
+      .catch(() => { /* keep the defaults; the page requests report sign-out */ });
+    return () => ctrl.abort();
+  }, []);
+  const when = useCallback((value: string | null | undefined) => formatDateTime(value, display), [display]);
   const [sideOpen, setSideOpen] = useState(false);
   useEffect(() => { setSideOpen(false); }, [path]);
   const [collapsed, setCollapsed] = useState(() => {
@@ -438,9 +473,10 @@ export function AdminWorkspace({ onLogout, loggingOut, error, onAuthLost }: Prop
       <div className={`aw-body${collapsed ? ' aw-body--collapsed' : ''}`}>
         <Sidebar open={sideOpen} onClose={() => setSideOpen(false)} path={path}
           collapsed={collapsed} onCollapse={() => setCollapsed((v) => !v)} />
-        <main className={`aw-main${isLogs || isLanguages || isIssues ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
+        <main className={`aw-main${isLogs || isLanguages || isIssues || isSettings ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
           {error && <p className="form-status form-status--error aw-error" role="alert">{error}</p>}
-          {isLogs ? <ActivityLogs onAuthLost={onAuthLost} />
+          {isLogs ? <ActivityLogs onAuthLost={onAuthLost} when={when} />
+            : isSettings ? <SettingsPage onAuthLost={onAuthLost} onSaved={setDisplay} />
             : isLanguages ? <LanguageMaster onAuthLost={onAuthLost} />
             : isIssues ? <IssueMaster onAuthLost={onAuthLost} />
             : <h1 className="visually-hidden" id="admin-heading">HABLAR admin</h1>}

@@ -102,6 +102,33 @@ class ActivityLogTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(payload["nextCursor"])
         self.assertEqual(conn.fetch.await_count, 3)
 
+    async def test_search_matches_visible_columns_across_batches(self):
+        uid = uuid.uuid4()
+        def row(reason):
+            return {
+                "id": uuid.uuid4(), "user_id": uid, "user_payload": b"user", "user_version": 1,
+                "data": {
+                    "start_time": "2026-11-19T05:47:33+00:00", "last_activity": "2026-11-19T05:47:33+00:00",
+                    "idle_deadline": "2099-01-01T00:00:00+00:00", "absolute_deadline": "2099-01-02T00:00:00+00:00",
+                    "stop_time": "2026-11-19T06:00:00+00:00", "stop_reason": reason, "processed_at": None,
+                },
+            }
+        def decode(table, entry):
+            return {"name": "Test Admin"} if table == "users" else entry["data"]
+        for term in ("timed OUT", "19 Nov 2026, 11:17:33"):
+            match = row("idle_timeout")
+            request, conn = self.request()
+            conn.fetchrow = AsyncMock(return_value=None)
+            first = [row("logout") for _ in range(100)]
+            if ":" in term:
+                for entry in first:
+                    entry["data"]["start_time"] = entry["data"]["last_activity"] = "2026-11-18T01:00:00+00:00"
+            conn.fetch.side_effect = [first, [match], []]
+            with patch.object(admin_auth, "locked_session", AsyncMock(return_value=({"id": uid}, {}))), \
+                 patch.object(admin_auth, "decrypt", side_effect=decode):
+                response = await admin_auth.activity_logs(request, None, 25, None, None, term)
+            self.assertEqual([v["sessionId"] for v in json.loads(response.body)["items"]], [str(match["id"])])
+
     async def test_inverted_dates_rejected(self):
         request, conn = self.request()
         with patch.object(admin_auth, "locked_session", AsyncMock(return_value=({"id": uuid.uuid4()}, {}))):

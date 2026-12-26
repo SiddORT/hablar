@@ -2,6 +2,7 @@ export * from "./waitlist";
 export * from "./auth";
 export * from "./languages";
 export * from "./issues";
+export * from "./settings";
 // Export your models here. Add one export per file
 // export * from "./posts";
 //

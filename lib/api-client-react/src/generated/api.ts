@@ -36,6 +36,8 @@ import type {
   LanguageInput,
   LanguagePage,
   LanguageStatusInput,
+  SystemSettings,
+  SystemSettingsInput,
   WaitlistSignupInput,
   WaitlistSignupResponse
 } from './api.schemas';
@@ -859,6 +861,159 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getSetLanguageStatusMutationOptions(options));
+    }
+
+export const getGetSystemSettingsUrl = () => {
+
+
+
+
+  return `/api/auth/settings`
+}
+
+export const getSystemSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<SystemSettings> => {
+
+  return customFetch<SystemSettings>(getGetSystemSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSystemSettingsQueryKey = () => {
+    return [
+    `/api/auth/settings`
+    ] as const;
+    }
+
+
+export const getGetSystemSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getSystemSettings>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSystemSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSystemSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSystemSettings>>> = ({ signal }) => getSystemSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSystemSettings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSystemSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getSystemSettings>>>
+export type GetSystemSettingsQueryError = ErrorType<void>
+
+
+
+export function useGetSystemSettings<TData = Awaited<ReturnType<typeof getSystemSettings>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSystemSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSystemSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateSystemSettingsUrl = () => {
+
+
+
+
+  return `/api/auth/settings`
+}
+
+export const updateSystemSettings = async (systemSettingsInput: SystemSettingsInput, options?: Parameters<typeof customFetch>[1]): Promise<SystemSettings> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SystemSettings>(getUpdateSystemSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(systemSettingsInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateSystemSettingsMutationKey = () => ['updateSystemSettings'] as const;
+
+export const getUpdateSystemSettingsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSystemSettings>>, TError,UpdateSystemSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSystemSettings>>, TError,UpdateSystemSettingsMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSystemSettingsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSystemSettings>>, UpdateSystemSettingsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateSystemSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSystemSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateSystemSettings>>>
+    export type UpdateSystemSettingsMutationBody = BodyType<SystemSettingsInput>
+    export type UpdateSystemSettingsMutationError = ErrorType<void>
+    export type UpdateSystemSettingsMutationVariables = {data: BodyType<SystemSettingsInput>}
+
+    export const useUpdateSystemSettings = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSystemSettings>>, TError,UpdateSystemSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateSystemSettings>>,
+        TError,
+        UpdateSystemSettingsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSystemSettingsMutationOptions(options));
     }
 
 export const getGetAdminLogsUrl = (params?: GetAdminLogsParams,) => {

@@ -16,7 +16,7 @@ COPY --from=build /app/.venv /app/.venv
 COPY artifacts/api-server/fastapi_app.py ./
 COPY artifacts/api-server/email_delivery.py ./
 COPY artifacts/api-server/admin_auth.py artifacts/api-server/auth_crypto.py artifacts/api-server/auth_store.py ./
-COPY artifacts/api-server/languages.py ./
+COPY artifacts/api-server/languages.py artifacts/api-server/issues.py artifacts/api-server/system_settings.py artifacts/api-server/display_settings.py ./
 COPY --chmod=0755 artifacts/api-server/assets/ ./assets/
 RUN chmod 0644 /app/assets/hablar-email-logo.png
 COPY artifacts/api-server/migrate.py ./

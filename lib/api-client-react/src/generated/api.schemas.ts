@@ -95,6 +95,61 @@ export interface LanguagePage {
   totalPages: number;
 }
 
+export type SystemSettingsInputDateFormat = typeof SystemSettingsInputDateFormat[keyof typeof SystemSettingsInputDateFormat];
+
+
+export const SystemSettingsInputDateFormat = {
+  DD_MMM_YYYY: 'DD MMM YYYY',
+  'DD/MM/YYYY': 'DD/MM/YYYY',
+  'MM/DD/YYYY': 'MM/DD/YYYY',
+  'YYYY-MM-DD': 'YYYY-MM-DD',
+  'MMM_DD,_YYYY': 'MMM DD, YYYY',
+} as const;
+
+export type SystemSettingsInputTimeFormat = typeof SystemSettingsInputTimeFormat[keyof typeof SystemSettingsInputTimeFormat];
+
+
+export const SystemSettingsInputTimeFormat = {
+  '12h': '12h',
+  '24h': '24h',
+} as const;
+
+export interface SystemSettingsInput {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  timezone: string;
+  dateFormat: SystemSettingsInputDateFormat;
+  timeFormat: SystemSettingsInputTimeFormat;
+}
+
+export type SystemSettingsDateFormat = typeof SystemSettingsDateFormat[keyof typeof SystemSettingsDateFormat];
+
+
+export const SystemSettingsDateFormat = {
+  DD_MMM_YYYY: 'DD MMM YYYY',
+  'DD/MM/YYYY': 'DD/MM/YYYY',
+  'MM/DD/YYYY': 'MM/DD/YYYY',
+  'YYYY-MM-DD': 'YYYY-MM-DD',
+  'MMM_DD,_YYYY': 'MMM DD, YYYY',
+} as const;
+
+export type SystemSettingsTimeFormat = typeof SystemSettingsTimeFormat[keyof typeof SystemSettingsTimeFormat];
+
+
+export const SystemSettingsTimeFormat = {
+  '12h': '12h',
+  '24h': '24h',
+} as const;
+
+export interface SystemSettings {
+  timezone: string;
+  dateFormat: SystemSettingsDateFormat;
+  timeFormat: SystemSettingsTimeFormat;
+  timezones: string[];
+}
+
 export interface AdminLogEvent {
   id: string;
   event: string;
@@ -253,12 +308,17 @@ before?: string;
  */
 limit?: number;
 /**
- * Inclusive session start date in Asia/Kolkata
+ * Inclusive session start date in the system timezone
  */
 startDate?: string;
 /**
- * Inclusive session start date in Asia/Kolkata
+ * Inclusive session start date in the system timezone
  */
 endDate?: string;
+/**
+ * Matches user, status, stop reason and the displayed dates and times
+ * @maxLength 200
+ */
+search?: string;
 };
 

@@ -202,6 +202,36 @@ paths:
         "403": {description: Same-origin intent required}
         "404": {description: Language not found}
         "422": {description: Invalid status}
+  /auth/settings:
+    get:
+      operationId: getSystemSettings
+      tags: [auth]
+      responses:
+        "200":
+          description: System-wide display settings and the selectable timezones
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SystemSettings"}
+        "401": {description: No active superadmin session}
+    put:
+      operationId: updateSystemSettings
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SystemSettingsInput"}
+      responses:
+        "200":
+          description: Settings saved
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SystemSettings"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "422": {description: Invalid setting}
   /auth/logs:
     get:
       operationId: getAdminLogs
@@ -216,12 +246,16 @@ paths:
           schema: {type: integer, minimum: 1, maximum: 100, default: 25}
         - in: query
           name: startDate
-          description: Inclusive session start date in Asia/Kolkata
+          description: Inclusive session start date in the system timezone
           schema: {type: string, format: date}
         - in: query
           name: endDate
-          description: Inclusive session start date in Asia/Kolkata
+          description: Inclusive session start date in the system timezone
           schema: {type: string, format: date}
+        - in: query
+          name: search
+          description: Matches user, status, stop reason and the displayed dates and times
+          schema: {type: string, maxLength: 200}
       responses:
         "200":
           description: Session history in stable ID order; timestamps are UTC
@@ -406,6 +440,24 @@ components:
         page: {type: integer}
         pageSize: {type: integer}
         totalPages: {type: integer}
+    SystemSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [timezone, dateFormat, timeFormat]
+      properties:
+        timezone: {type: string, minLength: 1, maxLength: 64}
+        dateFormat: {type: string, enum: ["DD MMM YYYY", "DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD", "MMM DD, YYYY"]}
+        timeFormat: {type: string, enum: ["12h", "24h"]}
+    SystemSettings:
+      type: object
+      required: [timezone, dateFormat, timeFormat, timezones]
+      properties:
+        timezone: {type: string}
+        dateFormat: {type: string, enum: ["DD MMM YYYY", "DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD", "MMM DD, YYYY"]}
+        timeFormat: {type: string, enum: ["12h", "24h"]}
+        timezones:
+          type: array
+          items: {type: string}
     AdminLogs:
       type: object
       required: [items, nextCursor]

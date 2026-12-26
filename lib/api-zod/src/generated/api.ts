@@ -235,19 +235,52 @@ export const SetLanguageStatusResponse = zod.object({
 })
 
 
+export const GetSystemSettingsResponse = zod.object({
+  "timezone": zod.string(),
+  "dateFormat": zod.enum(['DD MMM YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'MMM DD, YYYY']),
+  "timeFormat": zod.enum(['12h', '24h']),
+  "timezones": zod.array(zod.string())
+})
+
+
+export const UpdateSystemSettingsHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const updateSystemSettingsBodyTimezoneMax = 64;
+
+
+
+export const UpdateSystemSettingsBody = zod.object({
+  "timezone": zod.string().min(1).max(updateSystemSettingsBodyTimezoneMax),
+  "dateFormat": zod.enum(['DD MMM YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'MMM DD, YYYY']),
+  "timeFormat": zod.enum(['12h', '24h'])
+})
+
+export const UpdateSystemSettingsResponse = zod.object({
+  "timezone": zod.string(),
+  "dateFormat": zod.enum(['DD MMM YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD', 'MMM DD, YYYY']),
+  "timeFormat": zod.enum(['12h', '24h']),
+  "timezones": zod.array(zod.string())
+})
+
+
 /**
  * @summary Read superadmin session history and authentication audit events
  */
 export const getAdminLogsQueryLimitDefault = 25;
 export const getAdminLogsQueryLimitMax = 100;
 
+export const getAdminLogsQuerySearchMax = 200;
+
 
 
 export const GetAdminLogsQueryParams = zod.object({
   "before": zod.coerce.string().uuid().optional(),
   "limit": zod.coerce.number().int().min(1).max(getAdminLogsQueryLimitMax).default(getAdminLogsQueryLimitDefault),
-  "startDate": zod.date().optional().describe('Inclusive session start date in Asia/Kolkata'),
-  "endDate": zod.date().optional().describe('Inclusive session start date in Asia/Kolkata')
+  "startDate": zod.date().optional().describe('Inclusive session start date in the system timezone'),
+  "endDate": zod.date().optional().describe('Inclusive session start date in the system timezone'),
+  "search": zod.coerce.string().max(getAdminLogsQuerySearchMax).optional().describe('Matches user, status, stop reason and the displayed dates and times')
 })
 
 export const GetAdminLogsResponse = zod.object({

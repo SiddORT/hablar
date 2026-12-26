@@ -244,7 +244,7 @@ function Cards({ channel, items, disabled, onEdit, onDefault, onDelete }: {
               aria-label={item.isDefault ? `${item.name} is the default` : `Set ${item.name} as default`}
               data-testid={`button-default-${channel}-${item.id}`}>{item.isDefault ? 'Default' : 'Set as default'}</button>
             {!item.isDefault && (
-              <button type="button" disabled={disabled} onClick={(e) => onDelete(item, e.currentTarget)}
+              <button type="button" className="is-destructive" disabled={disabled} onClick={(e) => onDelete(item, e.currentTarget)}
                 aria-label={`Delete ${item.name}`} data-testid={`button-delete-${channel}-${item.id}`}>
                 <Trash2 size={15} aria-hidden="true" /> Delete
               </button>
@@ -415,7 +415,7 @@ export function CommunicationSettings({ channel, onAuthLost }: Props & { channel
               <AlertPrimitive.Cancel asChild>
                 <button type="button" className="aw-btn" disabled={deleteBusy} data-testid="button-cancel-delete-configuration">Cancel</button>
               </AlertPrimitive.Cancel>
-              <button type="button" className="aw-btn aw-btn--primary" disabled={deleteBusy} onClick={deleteConfiguration}
+              <button type="button" className="aw-btn aw-btn--primary is-destructive" disabled={deleteBusy} onClick={deleteConfiguration}
                 data-testid="button-confirm-delete-configuration">
                 {deleteBusy ? 'Deleting…' : 'Delete configuration'}
               </button>

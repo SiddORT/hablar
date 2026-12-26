@@ -47,7 +47,6 @@ html body:has(.aw-shell) { --popup-highlight: linear-gradient(90deg, #ffe6c7, #f
 
 /* Admin panel: controls, cards and tables */
 .aw-shell .aw-btn { border-color: transparent; box-shadow: 0 3px 12px rgb(30 24 45 / 8%); }
-.aw-shell .aw-btn:hover:not(:disabled) { border-color: var(--theme-accent); }
 .aw-shell .aw-btn--primary, .lm-dialog .aw-btn--primary { background: var(--theme-accent); border-color: var(--theme-accent); color: #fff; }
 .aw-shell .lm-seg { border-color: transparent; box-shadow: 0 3px 12px rgb(30 24 45 / 6%); }
 .aw-shell .lm-seg-btn.is-on { background: var(--theme-accent); color: #fff; }
@@ -68,7 +67,6 @@ html body:has(.aw-shell) { --popup-highlight: linear-gradient(90deg, #ffe6c7, #f
 /* Dialogs and the audit drawer */
 body:has(.aw-shell) .lm-dialog { background: var(--theme-surface); border-color: #fff; border-radius: 28px; }
 body:has(.aw-shell) .lm-dialog .aw-btn { border-radius: 999px; }
-body:has(.aw-shell) .lm-dialog .aw-btn:not(.aw-btn--primary):hover:not(:disabled) { border-color: var(--theme-accent); }
 body:has(.aw-shell) .aw-event { background: var(--theme-surface); box-shadow: 0 6px 18px rgb(30 24 45 / 7%); }
 body:has(.aw-shell) .aw-events-list { border-left-color: var(--theme-border); }
 
@@ -260,12 +258,11 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 .aw-settings-content-body .aw-settings-field { align-content: start; font-size: 13px; }
 .aw-settings-content-body :is(.lm-input, .themed-select) { min-height: 44px; border-radius: 14px; }
 .aw-settings-content-body :is(input.lm-input, textarea.lm-input) { padding-inline: 14px; }
-.aw-settings-content-body :is(.lm-input, .themed-select):hover:not(:disabled) { border-color: #bbb7c3; }
+.aw-settings-content-body .lm-input:not(.themed-select):hover:not(:disabled) { border-color: #bbb7c3; }
 .aw-settings-content-body .lm-input[aria-invalid="true"] { border-color: #c0392b; }
 .aw-settings-content-body textarea.lm-input { padding-block: 12px; }
 .aw-settings-content-body .aw-settings-note { padding: 11px 16px; border-radius: 14px; background: #f6f1ff; line-height: 1.5; }
 .aw-shell .aw-settings-content .aw-btn:not(.aw-btn--primary) { border-color: var(--theme-border); }
-.aw-shell .aw-settings-content .aw-btn:not(.aw-btn--primary):hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--theme-accent); }
 .aw-settings-general { display: grid; gap: 14px; min-width: 0; }
 .aw-settings-general > .aw-btn { justify-self: start; min-height: 44px; padding-inline: 20px; }
 .aw-settings-general-card { max-width: none; }

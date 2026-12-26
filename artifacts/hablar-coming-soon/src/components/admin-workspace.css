@@ -49,7 +49,6 @@
   display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 7px 12px; font-size: 12px;
   border-radius: 999px; border: 1px solid var(--theme-border); background: var(--theme-surface); color: var(--theme-text); font-weight: 700; cursor: pointer;
 }
-.aw-btn:hover:not(:disabled) { border-color: var(--theme-accent); color: var(--theme-accent); }
 .aw-btn:disabled { opacity: .5; cursor: not-allowed; }
 .aw-spin { animation: aw-spin 1s linear infinite; }
 @keyframes aw-spin { to { transform: rotate(360deg); } }
@@ -114,7 +113,6 @@
 .aw-filter-actions { display: flex; gap: 8px; }
 .aw-filter-error { flex-basis: 100%; margin: 0; }
 .aw-btn--primary { background: var(--theme-accent-button); border-color: var(--theme-accent-button); color: #fff; }
-.aw-btn--primary:hover:not(:disabled) { color: #fff; filter: brightness(1.06); }
 .aw-btn--sm { min-height: 32px; padding: 5px 9px; font-size: 12px; white-space: nowrap; }
 .aw-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--theme-border); border-radius: 18px; background: var(--theme-surface); }
 .aw-table-wrap:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }

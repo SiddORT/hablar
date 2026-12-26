@@ -103,8 +103,7 @@
   transition: background .2s, color .2s, border-color .2s;
 }
 
-.pm-cue:hover,
-.pm-cue:focus-visible { color: #fff; background: #454545; border-color: #454545; }
+.pm-cue:focus-visible:not(:hover) { color: #fff; background: #454545; border-color: #454545; }
 .pm-cue:focus-visible { outline: 3px solid #f5c7d7; outline-offset: 3px; }
 
 .pm-back {

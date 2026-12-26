@@ -1,0 +1,59 @@
+/* Shared button hover gradients. Every new button style belongs in one of these lists.
+   !important keeps older `background:` shorthands from overriding the gradient.
+   :where() keeps the lists equal in weight, so the later list wins: soft, primary, status, destructive. */
+:root {
+  --hover-soft: linear-gradient(90deg, #ffe6c7, #ffd9e7 28%, #eadcff 52%, #d8e8ff 76%, #d2f4ea);
+  --hover-primary: linear-gradient(90deg, #bc175b, #7834ac 55%, #245bc1);
+  --hover-destructive: linear-gradient(90deg, #a1261b, #c0262d 50%, #9f1450);
+  --hover-destructive-soft: linear-gradient(90deg, #ffe1dd, #ffc9c4 55%, #ffd5e3);
+}
+/* Public colour themes. Every stop keeps white text readable. */
+html[data-theme="blue-green"] { --hover-primary: linear-gradient(90deg, #245bc1, #00687a 55%, #126b55); }
+html[data-theme="soft-lavender"] { --hover-primary: linear-gradient(90deg, #5b30ad, #7834ac 45%, #a13768); }
+html[data-theme="yellow-orange"] { --hover-primary: linear-gradient(90deg, #a3360b, #b9430b 45%, #7a5b00); }
+/* Portals, sign-in and workspaces do not follow the public theme. */
+html .portal-page, html body:has(.aw-shell), html .hb-toasts { --hover-primary: linear-gradient(90deg, #bc175b, #7834ac 55%, #245bc1); }
+
+/* Text-like buttons get room around their words without moving anything. */
+button.admin-back { padding-inline: 12px; margin-inline: -12px; border-radius: 999px; }
+.aw-switch { padding-inline: 10px; margin-inline: -8px; }
+
+/* Soft: secondary, outline and icon buttons. */
+:where(
+  .aw-btn, .lm-seg-btn, .aw-profile-trigger, .aw-side-toggle, .aw-side-collapse, .aw-side-item, .aw-side-link,
+  .aw-settings-nav-link, .aw-template-tab, .cm-tab, .cm-card-actions button, .aw-switch,
+  .lm-x, .lm-close, .im-search-clear, .hb-toast-close, .aw-drawer > button,
+  .themed-select, .phone-country-select, .admin-password-toggle, button.admin-back, .agent-back,
+  .return-top-button, .instagram-sticky-cta, .hero-instagram-cta, .pm-cue
+):where(:not(:disabled, [aria-disabled="true"])):hover {
+  background-image: var(--hover-soft) !important;
+  background-origin: border-box !important;
+}
+
+/* Primary: filled buttons, including the selected item in a button group. */
+:where(
+  .button-primary, .nav-cta, .launch-sticky-cta, .aw-btn--primary, .hover-primary,
+  .aw-shell .lm-seg-btn.is-on, .aw-side-item.is-active, .aw-side-link.is-active, .aw-settings-nav-link.is-active,
+  .aw-template-tab[data-state="active"], .cm-tab[data-state="active"]
+):where(:not(:disabled, [aria-disabled="true"])):hover {
+  background-image: var(--hover-primary) !important;
+  background-origin: border-box !important;
+  color: #fff !important;
+}
+
+/* Status row actions keep their own colour. */
+:where(.aw-act):where(:not(:disabled, [aria-disabled="true"])):hover {
+  background-image: linear-gradient(120deg, var(--tint), color-mix(in srgb, var(--act) 12%, var(--tint))) !important;
+  background-origin: border-box !important;
+}
+
+/* Destructive: red, soft on outline buttons and deep on filled ones. */
+:where(.is-destructive):where(:not(:disabled)):hover {
+  background-image: var(--hover-destructive-soft) !important;
+  background-origin: border-box !important;
+  color: #8f1d14 !important;
+}
+:where(.aw-btn--primary.is-destructive):where(:not(:disabled)):hover {
+  background-image: var(--hover-destructive) !important;
+  color: #fff !important;
+}

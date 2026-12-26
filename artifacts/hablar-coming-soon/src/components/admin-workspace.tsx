@@ -17,7 +17,10 @@ import './panel-theme.css';
 const REASONS: Record<string, string> = {
   logout: 'Signed out', idle_timeout: 'Timed out', absolute_expiry: 'Session limit reached', revocation: 'Ended by system',
 };
-const EVENTS: Record<string, string> = { login: 'Signed in', logout: 'Signed out', contacts_viewed: 'Viewed waitlist contacts' };
+const EVENTS: Record<string, string> = {
+  login: 'Signed in', logout: 'Signed out', contacts_viewed: 'Viewed waitlist contacts',
+  contacts_exported_csv: 'Exported waitlist contacts (CSV)', contacts_exported_xlsx: 'Exported waitlist contacts (Excel)',
+};
 
 function label(value: string, known: Record<string, string>) {
   return known[value] ?? value.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
@@ -253,7 +256,7 @@ function ActivityLogs({ onAuthLost, when }: Pick<Props, 'onAuthLost'> & { when: 
         <div>
           <span className="section-kicker">Authentication history</span>
           <h1 id="aw-logs-heading" ref={headingRef} tabIndex={-1}>Activity Logs</h1>
-          <p className="aw-muted">Superadmin sign-in and waitlist viewing history.</p>
+          <p className="aw-muted">Superadmin sign-in, waitlist viewing and export history.</p>
         </div>
         <div className="aw-logs-actions">
           <button type="button" className="aw-btn aw-filter-toggle" onClick={() => setFiltersOpen((open) => !open)}

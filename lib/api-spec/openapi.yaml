@@ -375,6 +375,32 @@ paths:
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
         "422": {description: Invalid pagination}
+  /auth/waitlist/export:
+    post:
+      operationId: exportWaitlistContacts
+      tags: [auth]
+      summary: Download every waitlist contact, newest first; every successful call is audited
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/WaitlistExportInput"}
+      responses:
+        "200":
+          description: The complete waitlist as an attachment with a dated filename
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+          content:
+            text/csv:
+              schema: {type: string, format: binary}
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "422": {description: Unknown format}
   /auth/logs:
     get:
       operationId: getAdminLogs
@@ -661,6 +687,12 @@ components:
       properties:
         page: {type: integer, minimum: 1, maximum: 1000000, default: 1}
         pageSize: {type: integer, minimum: 1, maximum: 100, default: 10}
+    WaitlistExportInput:
+      type: object
+      additionalProperties: false
+      required: [format]
+      properties:
+        format: {type: string, enum: [csv, xlsx]}
     WaitlistContact:
       type: object
       required: [id, email, phone, signedUpAt]

@@ -1,4 +1,6 @@
 """Real-Postgres/ASGI checks in a disposable schema; no real contacts are read."""
+import csv
+import io
 import json
 import os
 from pathlib import Path
@@ -6,7 +8,9 @@ import secrets
 import sys
 import unittest
 import uuid
+import zipfile
 from datetime import timedelta
+from xml.etree import ElementTree
 
 import asyncpg
 
@@ -72,8 +76,8 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         await self.admin.close()
 
     async def view(self, body=None, *, authenticated=True, intent=True,
-                   origin="https://contacts.invalid"):
-        path, raw = "/api/auth/waitlist/view", json.dumps(body or {}).encode()
+                   origin="https://contacts.invalid", action="view"):
+        path, raw = f"/api/auth/waitlist/{action}", json.dumps(body or {}).encode()
         headers = [(b"host", b"contacts.invalid"), (b"origin", origin.encode()),
                    (b"content-type", b"application/json")]
         if authenticated:
@@ -97,8 +101,123 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         start = next(m for m in messages if m["type"] == "http.response.start")
         content = b"".join(m.get("body", b"") for m in messages
                            if m["type"] == "http.response.body")
-        self.assertEqual(dict(start["headers"])[b"cache-control"], b"no-store")
-        return start["status"], content.decode()
+        self.headers = dict(start["headers"])
+        self.assertEqual(self.headers[b"cache-control"], b"no-store")
+        self.content = content
+        return start["status"], content.decode(errors="replace")
+
+    async def export(self, format, **options):
+        return await self.view({"format": format}, action="export", **options)
+
+    async def add(self, field, value, days_ago):
+        await self.pool.execute(
+            f"INSERT INTO waitlist_signups ({field}_ciphertext, {field}_lookup_hash,"
+            " encryption_key_version, consent_version, privacy_notice_version,"
+            " terms_version, created_at) VALUES($1,$2,1,'v','v','v',$3)",
+            _encrypt_contact(value, field), _contact_lookup_hash(value, field),
+            now() - timedelta(days=days_ago))
+
+    def csv_rows(self):
+        self.assertTrue(self.content.startswith(b"\xef\xbb\xbf"))
+        return list(csv.reader(io.StringIO(self.content.decode("utf-8-sig"), newline="")))
+
+    def xlsx_rows(self):
+        """Cell values as (type, text); also proves the workbook holds no formulas."""
+        ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        with zipfile.ZipFile(io.BytesIO(self.content)) as book:
+            self.assertIsNone(book.testzip())
+            strings = ["".join(item.itertext()) for item in ElementTree.fromstring(
+                book.read("xl/sharedStrings.xml")).findall("m:si", ns)]
+            sheet = ElementTree.fromstring(book.read("xl/worksheets/sheet1.xml"))
+        self.assertEqual(sheet.findall(".//m:f", ns), [])
+        rows = []
+        for row in sheet.findall(".//m:row", ns):
+            cells = []
+            for cell in row.findall("m:c", ns):
+                value = cell.findtext("m:v", "", ns)
+                cells.append(("text", strings[int(value)]) if cell.get("t") == "s"
+                             else ("number", value))
+            rows.append(cells)
+        return rows
+
+    async def test_exports_hold_every_contact_newest_first_and_are_logged(self):
+        # More than the largest page, so a paged export would be caught.
+        for index in range(105):
+            await self.add("email", f"bulk{index}@example.com", 10 + index)
+        status, _ = await self.export("csv")
+        self.assertEqual(status, 200)
+        self.assertEqual(self.headers[b"content-type"], b"text/csv; charset=utf-8")
+        self.assertRegex(self.headers[b"content-disposition"].decode(),
+                         r'^attachment; filename="hablar-waitlist-\d{4}-\d\d-\d\d\.csv"$')
+        rows = self.csv_rows()
+        self.assertEqual(rows[0], ["Sr. No.", "Email", "Phone", "Signed up"])
+        self.assertEqual(len(rows), 108)
+        self.assertEqual(rows[1][:3], ["1", "", f'="{PHONE}"'])
+        self.assertEqual(rows[2][:3], ["2", EMAIL, ""])
+        self.assertEqual(rows[-1][:3], ["107", "bulk104@example.com", ""])
+        self.assertRegex(rows[1][3], r" UTC\+05:30$")
+
+        status, _ = await self.export("xlsx")
+        self.assertEqual(status, 200)
+        self.assertIn(b'.xlsx"', self.headers[b"content-disposition"])
+        book = self.xlsx_rows()
+        self.assertEqual([text for _, text in book[0]], rows[0])
+        self.assertEqual(len(book), 108)
+        self.assertEqual(book[1][:3], [("number", "1"), ("text", ""), ("text", PHONE)])
+        self.assertEqual(book[2][:3], [("number", "2"), ("text", EMAIL), ("text", "")])
+        self.assertEqual(book[-1][1], ("text", "bulk104@example.com"))
+
+        events = [data for _, data in await self.audits()]
+        self.assertEqual(sorted(data["event"] for data in events),
+                         ["contacts_exported_csv", "contacts_exported_xlsx"])
+        for data in events:
+            self.assertEqual(set(data), {"event", "timestamp", "ip", "user_agent"})
+
+    async def test_formula_like_values_cannot_run(self):
+        hostile = ["=1+1@example.com", "+sum@example.com", "-2@example.com",
+                   "@cmd", "\t=1", "\uff1d1+1", '=HYPERLINK("x","y")']
+        for index, value in enumerate(hostile):
+            await self.add("email", value, -1 - index)
+        await self.add("phone", "=1+1", -100)
+        self.assertEqual((await self.export("csv"))[0], 200)
+        rows = self.csv_rows()
+        self.assertEqual(rows[1][2], "'=1+1")
+        # Added oldest first above (days_ago falls as index rises), so newest is last added.
+        self.assertEqual([row[1] for row in rows[2:9]], [f"'{v}" for v in reversed(hostile)])
+        self.assertEqual((await self.export("xlsx"))[0], 200)
+        texts = [text for row in self.xlsx_rows() for kind, text in row if kind == "text"]
+        for value in [*hostile, "=1+1"]:
+            self.assertIn(value, texts)
+
+    async def test_empty_waitlist_exports_headings_only(self):
+        await self.pool.execute("DELETE FROM waitlist_signups")
+        self.assertEqual((await self.export("csv"))[0], 200)
+        self.assertEqual(self.csv_rows(), [["Sr. No.", "Email", "Phone", "Signed up"]])
+        self.assertEqual((await self.export("xlsx"))[0], 200)
+        self.assertEqual(len(self.xlsx_rows()), 1)
+        self.assertEqual(len(await self.audits()), 2)
+
+    async def test_refused_exports_return_nothing_and_log_nothing(self):
+        for format in ("csv", "xlsx"):
+            for expected, options in ((401, {"authenticated": False}), (403, {"intent": False}),
+                                      (403, {"origin": "https://evil.invalid"})):
+                status, content = await self.export(format, **options)
+                self.assertEqual(status, expected)
+                self.assertNotIn(EMAIL, content)
+                self.assertNotIn(b"content-disposition", self.headers)
+        self.assertEqual((await self.export("pdf"))[0], 422)
+        await update_record(self.pool, "roles", self.role, {"label": "listener"})
+        status, content = await self.export("csv")
+        self.assertEqual(status, 401)
+        self.assertNotIn(EMAIL, content)
+        self.assertEqual(await self.audits(), [])
+
+    async def test_no_file_is_returned_when_the_log_cannot_be_saved(self):
+        await self.pool.execute("ALTER TABLE auth_audit ADD CONSTRAINT refuse CHECK (false)")
+        for format in ("csv", "xlsx"):
+            with self.assertRaises(asyncpg.CheckViolationError):
+                await self.export(format)
+        self.assertEqual(await self.audits(), [])
 
     async def audits(self):
         rows = await self.pool.fetch("SELECT * FROM auth_audit")

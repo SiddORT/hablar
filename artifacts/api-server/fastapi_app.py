@@ -12,7 +12,7 @@ import uuid
 from contextlib import suppress
 from contextlib import asynccontextmanager
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
 import asyncpg
@@ -21,7 +21,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_validator, model_validator
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -33,6 +33,7 @@ from languages import router as languages_router
 from issues import router as issues_router
 from system_settings import router as settings_router
 from display_settings import load_display_settings
+from waitlist_export import MEDIA_TYPES, build_csv, build_xlsx, signed_up
 from auth_store import audit, now, provision, reconcile, reconciliation_loop, stamp
 
 from email_delivery import (
@@ -287,6 +288,12 @@ class WaitlistViewInput(BaseModel):
     pageSize: int = Field(default=10, ge=1, le=100)
 
 
+class WaitlistExportInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    format: Literal["csv", "xlsx"]
+
+
 def _require_launch_operator(request: Request) -> None:
     expected_token = os.environ.get("LAUNCH_UPDATE_ADMIN_TOKEN", "")
     if len(expected_token.encode("utf-8")) < 32:
@@ -403,6 +410,8 @@ async def validation_error_handler(
                  if _request.url.path.startswith("/api/auth/issues")
                  else "Enter a language name of 1–100 characters and a valid status, page, and page size."
                  if _request.url.path.startswith("/api/auth/languages")
+                 else "Choose CSV or Excel."
+                 if _request.url.path == "/api/auth/waitlist/export"
                  else "Choose a valid page and page size."
                  if _request.url.path.startswith("/api/auth/waitlist")
                  else "Check your email and password." if _request.url.path.startswith("/api/auth/")
@@ -641,6 +650,53 @@ async def view_waitlist_contacts(request: Request, payload: WaitlistViewInput):
         "pageSize": payload.pageSize,
         "totalPages": total_pages,
     }
+
+
+@app.post("/api/auth/waitlist/export")
+async def export_waitlist_contacts(request: Request, payload: WaitlistExportInput):
+    """Superadmin only. Every contact in one file; every export is audited."""
+    require_intent(request)
+    display = await load_display_settings(request.app.state.db_pool)
+    # One transaction: if the audit entry cannot be saved, no contacts are returned.
+    async with request.app.state.db_pool.acquire() as connection, connection.transaction():
+        session, _ = await locked_session(connection, request)
+        if not session:
+            return unauthorized()
+        records = await connection.fetch(
+            """
+            SELECT email_ciphertext, phone_ciphertext, created_at
+            FROM waitlist_signups
+            ORDER BY created_at DESC, id DESC
+            """
+        )
+        rows = [
+            (
+                *(
+                    _decrypt_contact(bytes(record[f"{field}_ciphertext"]), field)
+                    if record[f"{field}_ciphertext"] is not None else None
+                    for field in ("email", "phone")
+                ),
+                signed_up(record["created_at"], display),
+            )
+            for record in records
+        ]
+        content = (build_csv(rows, PHONE_PATTERN) if payload.format == "csv"
+                   else build_xlsx(rows))
+        # The log records who, when and the format, never the contact details.
+        await audit(
+            connection,
+            uuid.uuid4(),
+            session["user_id"],
+            session["id"],
+            {"event": f"contacts_exported_{payload.format}", "timestamp": stamp(now()),
+             **client_details(request)},
+        )
+    filename = f"hablar-waitlist-{now().astimezone(display.zone):%Y-%m-%d}.{payload.format}"
+    return Response(
+        content,
+        media_type=MEDIA_TYPES[payload.format],
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.get("/", response_model=HealthResponse, include_in_schema=False)

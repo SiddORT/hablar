@@ -38,7 +38,7 @@
 .aw-menu-item:disabled { opacity: .6; cursor: progress; }
 .aw-main { width: min(1040px, calc(100% - 24px)); margin: 0 auto; padding: 18px 0 32px; outline: none; }
 .aw-logs-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
-.aw-logs-actions { display: flex; align-items: center; gap: 8px; }
+.aw-logs-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .aw-filter-toggle { position: relative; justify-content: center; width: 44px; padding: 10px; }
 .aw-filter-toggle[aria-expanded="true"] { color: var(--theme-accent); border-color: var(--theme-accent); background: var(--theme-accent-soft); }
 .aw-filter-dot { position: absolute; right: 7px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--theme-accent); }

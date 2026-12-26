@@ -52,6 +52,8 @@ export * from './systemSettingsInputTimeFormat';
 export * from './systemSettingsTimeFormat';
 export * from './waitlistContact';
 export * from './waitlistContactPage';
+export * from './waitlistExportInput';
+export * from './waitlistExportInputFormat';
 export * from './waitlistSignupInput';
 export * from './waitlistSignupResponse';
 export * from './waitlistViewInput';

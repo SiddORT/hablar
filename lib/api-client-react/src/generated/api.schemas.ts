@@ -227,6 +227,18 @@ export interface WaitlistViewInput {
   pageSize?: number;
 }
 
+export type WaitlistExportInputFormat = typeof WaitlistExportInputFormat[keyof typeof WaitlistExportInputFormat];
+
+
+export const WaitlistExportInputFormat = {
+  csv: 'csv',
+  xlsx: 'xlsx',
+} as const;
+
+export interface WaitlistExportInput {
+  format: WaitlistExportInputFormat;
+}
+
 export interface WaitlistContact {
   id: string;
   /** @nullable */

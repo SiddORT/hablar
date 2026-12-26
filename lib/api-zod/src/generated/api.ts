@@ -580,6 +580,20 @@ export const ViewWaitlistContactsResponse = zod.object({
 
 
 /**
+ * @summary Download every waitlist contact, newest first; every successful call is audited
+ */
+export const ExportWaitlistContactsHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const ExportWaitlistContactsBody = zod.object({
+  "format": zod.enum(['csv', 'xlsx'])
+})
+
+export const ExportWaitlistContactsResponse = zod.unknown()
+
+
+/**
  * @summary Read superadmin session history and authentication audit events
  */
 export const getAdminLogsQueryLimitDefault = 25;

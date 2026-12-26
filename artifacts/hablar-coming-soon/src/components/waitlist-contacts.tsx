@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { viewWaitlistContacts, type WaitlistContactPage } from '@workspace/api-client-react';
-import { Contact, RefreshCw } from 'lucide-react';
+import { getExportWaitlistContactsUrl, viewWaitlistContacts, type WaitlistContactPage, type WaitlistExportInput } from '@workspace/api-client-react';
+import { Contact, Download, RefreshCw } from 'lucide-react';
 import { TablePager } from '@/components/table-pager';
 
 type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ok'; data: WaitlistContactPage };
+
+type Format = WaitlistExportInput['format'];
+const FORMATS: { format: Format; name: string }[] = [{ format: 'csv', name: 'CSV' }, { format: 'xlsx', name: 'Excel' }];
 
 type Props = {
   onAuthLost: (message: string) => void;
@@ -36,6 +39,56 @@ export function WaitlistContacts({ onAuthLost, when }: Props) {
     return () => ctrl.abort();
   }, [request]);
 
+  const [exporting, setExporting] = useState<Format | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  // A ref, so a second click is refused even before the buttons re-render as disabled.
+  const exportRef = useRef<AbortController | null>(null);
+  useEffect(() => () => exportRef.current?.abort(), []);
+
+  // Fetched directly, not through the generated function, to read the server's dated filename.
+  async function exportFile(format: Format) {
+    if (exportRef.current) return;
+    const ctrl = new AbortController();
+    exportRef.current = ctrl;
+    setExporting(format);
+    setExportError(null);
+    try {
+      const response = await fetch(getExportWaitlistContactsUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Hablar-Intent': 'admin' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+        body: JSON.stringify({ format }),
+        signal: ctrl.signal,
+      });
+      if (response.status === 401 || response.status === 403) {
+        authRef.current('You were signed out. Please sign in again.');
+        return;
+      }
+      if (!response.ok) throw new Error('Export failed');
+      const file = await response.blob();
+      if (ctrl.signal.aborted) return;
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? `hablar-waitlist.${format}`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      // Some browsers read the file after the click returns.
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      if (ctrl.signal.aborted) return;
+      const name = format === 'csv' ? 'CSV' : 'Excel';
+      setExportError(err instanceof TypeError ? `The connection was interrupted. The ${name} file was not downloaded.` : `We could not export the ${name} file. Please try again.`);
+    } finally {
+      if (exportRef.current === ctrl) {
+        exportRef.current = null;
+        setExporting(null);
+      }
+    }
+  }
+
   const loading = state.kind === 'loading';
   const data = state.kind === 'ok' ? state.data : null;
   const page = data?.page ?? request.page;
@@ -52,15 +105,26 @@ export function WaitlistContacts({ onAuthLost, when }: Props) {
         <div>
           <span className="section-kicker">Private contact data</span>
           <h1 id="aw-waitlist-heading" ref={headingRef} tabIndex={-1}>Waitlist</h1>
-          <p className="aw-muted">Newest signups first. Each viewing is recorded in Activity Logs.</p>
+          <p className="aw-muted">Newest signups first. Each viewing and export is recorded in Activity Logs.</p>
         </div>
         <div className="aw-logs-actions">
           {data && <span className="aw-muted" data-testid="text-waitlist-total">{data.total} contact{data.total === 1 ? '' : 's'}</span>}
           <button type="button" className="aw-btn" onClick={refresh} disabled={loading} data-testid="button-refresh-waitlist">
             <RefreshCw size={16} aria-hidden="true" className={loading ? 'aw-spin' : undefined} /> Refresh
           </button>
+          {FORMATS.map(({ format, name }) => (
+            <button key={format} type="button" className="aw-btn" onClick={() => void exportFile(format)} disabled={exporting !== null}
+              aria-busy={exporting === format} data-testid={`button-export-${format}`}>
+              {exporting === format
+                ? <RefreshCw size={16} aria-hidden="true" className="aw-spin" />
+                : <Download size={16} aria-hidden="true" />}
+              {exporting === format ? `Exporting ${name}…` : `Export ${name}`}
+            </button>
+          ))}
         </div>
       </div>
+
+      {exportError && <p className="form-status form-status--error" role="alert" data-testid="text-export-error">{exportError}</p>}
 
       <div aria-live="polite" aria-busy={loading}>
         {loading && <span className="visually-hidden" role="status">Loading waitlist contacts</span>}

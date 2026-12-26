@@ -181,8 +181,18 @@ active session plus the same Origin and intent checks as other writes. Each
 successful call, including every page change and refresh, appends a
 `contacts_viewed` audit event (no contact details) in the same transaction, so
 contacts are not returned if the event cannot be saved. The events appear under
-the viewing session in Activity Logs. There is no edit, delete or export. No
-migration is needed.
+the viewing session in Activity Logs. There is no edit or delete.
+
+Export CSV and Export Excel call `POST /api/auth/waitlist/export` with the same
+superadmin, Origin and intent checks, and download every contact, newest first.
+Each call appends `contacts_exported_csv` or `contacts_exported_xlsx` in the same
+transaction. Files are built in memory and sent with `Cache-Control: no-store`.
+In the CSV, a valid phone number is written as the constant formula
+`="+919876543210"` so Excel keeps the `+` and every digit; other tools reading
+the CSV will see that wrapper. Other values starting with a formula character get
+a leading apostrophe. The workbook stores every contact value as a text cell.
+A downloaded file holds readable contacts and is outside the application's
+encryption and audit protection. No migration is needed.
 
 ## Crawler handling
 

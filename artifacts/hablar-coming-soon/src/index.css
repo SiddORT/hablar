@@ -1127,7 +1127,7 @@ html[data-theme="yellow-orange"] {
 .portal-top .brand-logo { margin: -13% 0 -21%; }
 .portal-page .portal-top { padding-top: 16px; }
 /* Portals page only: silver grey, with logo, heading and cards centred as one group. */
-.portal-page:not(.portal-page--admin) { background: #e2e4e7; }
+.portal-page:not(.portal-page--admin) { background: #f1f2f4; }
 .portal-page:not(.portal-page--admin)::before { opacity: .3; }
 .portal-page:not(.portal-page--admin) .portal-top { margin-top: auto; }
 .portal-page:not(.portal-page--admin) .portal-main { flex: 0 0 auto; }

@@ -791,6 +791,39 @@ export interface SignupCredit {
   totalPages: number;
 }
 
+export interface TalkTimeRateInput {
+  /**
+     * @minimum 1
+     * @maximum 1440
+     */
+  minutes: number;
+}
+
+export interface TalkTimeRateSaved {
+  minutes: number;
+  changed: boolean;
+}
+
+export interface TalkTimeRateChange {
+  id: number;
+  /** @nullable */
+  previousValue: number | null;
+  newValue: number;
+  /** @nullable */
+  changedBy: string | null;
+  changedAt: string;
+}
+
+export interface TalkTimeRate {
+  /** @nullable */
+  minutes: number | null;
+  items: TalkTimeRateChange[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 export type EmailSettingsInputSecurity = typeof EmailSettingsInputSecurity[keyof typeof EmailSettingsInputSecurity];
 
 
@@ -1120,6 +1153,19 @@ export const GetLanguagesStatus = {
 } as const;
 
 export type GetSignupCreditParams = {
+/**
+ * @minimum 1
+ * @maximum 1000000
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+};
+
+export type GetTalkTimeRateParams = {
 /**
  * @minimum 1
  * @maximum 1000000

@@ -6,6 +6,7 @@ import { ThemedSelect } from '@/components/themed-select';
 import { CommunicationSettings } from '@/components/communication-settings';
 import { TemplatesPage } from '@/components/templates-page';
 import { SignupCreditSettings } from '@/components/signup-credit';
+import { TalkTimeRateSettings } from '@/components/talk-time-rate';
 import { notify } from '@/hooks/use-toast';
 import { formatDateTime, type DisplaySettings } from '@/lib/display-settings';
 import { Rainbow } from '@/components/rainbow-text';
@@ -118,6 +119,7 @@ const SMS_PATH = '/admin/settings/communication/sms';
 const EMAIL_PATH = '/admin/settings/communication/email';
 const TEMPLATES_PATH = '/admin/settings/templates';
 const SIGNUP_CREDIT_PATH = '/admin/settings/signup-credit';
+const TALK_TIME_RATE_PATH = '/admin/settings/talk-time-rate';
 
 function SettingsLink({ href, current, within, label, testId }: { href: string; current: boolean; within?: boolean; label: string; testId: string }) {
   return (
@@ -137,7 +139,8 @@ export function SettingsPage({ onAuthLost, onSaved, when }: Props & { when: (val
   const communication = path === COMMUNICATION_PATH || sms || email;
   const templates = path === TEMPLATES_PATH;
   const signupCredit = path === SIGNUP_CREDIT_PATH;
-  const general = path === GENERAL_PATH || !communication && !templates && !signupCredit;
+  const talkTimeRate = path === TALK_TIME_RATE_PATH;
+  const general = path === GENERAL_PATH || !communication && !templates && !signupCredit && !talkTimeRate;
   const [expanded, setExpanded] = useState(true);
   const [collapsedInSearch, setCollapsedInSearch] = useState(false);
   // Arriving on an Email or SMS page opens the submenu; it can still be collapsed afterwards.
@@ -151,14 +154,17 @@ export function SettingsPage({ onAuthLost, onSaved, when }: Props & { when: (val
   const showGeneral = !normalizedSearch || matches('General');
   const showTemplates = !normalizedSearch || matches('Templates');
   const showSignupCredit = !normalizedSearch || matches('Signup credit');
+  const showTalkTimeRate = !normalizedSearch || matches('Talk time rate');
   const showCommunication = !normalizedSearch || matches('Communication') || matches('Email') || matches('SMS');
   const showEmail = !normalizedSearch || matches('Communication') || matches('Email');
   const showSms = !normalizedSearch || matches('Communication') || matches('SMS');
-  const hasResults = showGeneral || showCommunication || showTemplates || showSignupCredit;
+  const hasResults = showGeneral || showCommunication || showTemplates || showSignupCredit || showTalkTimeRate;
   const content = templates
     ? { title: 'Message templates', description: '' }
     : signupCredit
     ? { title: 'Signup credit', description: 'Set the HABLAR coins a caller will receive on registration.' }
+    : talkTimeRate
+    ? { title: 'Talk time rate', description: 'Set how many minutes of talk time 1 HABLAR coin is worth.' }
     : { title: 'General', description: 'Set how dates and times appear across the system.' };
 
   return (
@@ -198,6 +204,7 @@ export function SettingsPage({ onAuthLost, onSaved, when }: Props & { when: (val
             </li>}
             {showTemplates && <li><SettingsLink href={TEMPLATES_PATH} current={templates} label="Templates" testId="link-settings-templates" /></li>}
             {showSignupCredit && <li><SettingsLink href={SIGNUP_CREDIT_PATH} current={signupCredit} label="Signup credit" testId="link-settings-signup-credit" /></li>}
+            {showTalkTimeRate && <li><SettingsLink href={TALK_TIME_RATE_PATH} current={talkTimeRate} label="Talk time rate" testId="link-settings-talk-time-rate" /></li>}
           </ul>
           {!hasResults && <p className="aw-settings-search-empty" role="status" data-testid="text-settings-search-empty">No settings match “{search.trim()}”.</p>}
         </nav>
@@ -211,6 +218,7 @@ export function SettingsPage({ onAuthLost, onSaved, when }: Props & { when: (val
               <div className="aw-settings-content-body">
                 {templates ? <TemplatesPage onAuthLost={onAuthLost} />
                   : signupCredit ? <SignupCreditSettings onAuthLost={onAuthLost} when={when} />
+                  : talkTimeRate ? <TalkTimeRateSettings onAuthLost={onAuthLost} when={when} />
                   : <GeneralSettings onAuthLost={onAuthLost} onSaved={onSaved} />}
               </div>
             </>

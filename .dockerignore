@@ -20,6 +20,7 @@
 !artifacts/api-server/issues.py
 !artifacts/api-server/system_settings.py
 !artifacts/api-server/signup_credit.py
+!artifacts/api-server/talk_time_rate.py
 !artifacts/api-server/display_settings.py
 !artifacts/api-server/communication_settings.py
 !artifacts/api-server/message_templates.py

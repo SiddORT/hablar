@@ -715,6 +715,42 @@ paths:
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
         "422": {description: Not a whole number from 0 to 1000000}
+  /auth/settings/talk-time-rate:
+    get:
+      operationId: getTalkTimeRate
+      tags: [auth]
+      summary: Minutes of talk time per HABLAR coin and its change history, newest first
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+      responses:
+        "200":
+          description: Current rate (null until first saved) and one page of history, with page clamped to available pages
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TalkTimeRate"}
+        "401": {description: No active superadmin session}
+        "422": {description: Invalid query}
+    put:
+      operationId: updateTalkTimeRate
+      tags: [auth]
+      summary: Set the talk time rate; adds one history entry only when the value changes
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TalkTimeRateInput"}
+      responses:
+        "200":
+          description: Value saved, or left as it was
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TalkTimeRateSaved"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "422": {description: Not a whole number from 1 to 1440}
   /auth/settings/email:
     get:
       operationId: getEmailSettings
@@ -1740,6 +1776,39 @@ components:
         items:
           type: array
           items: {$ref: "#/components/schemas/SignupCreditChange"}
+        total: {type: integer}
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalPages: {type: integer}
+    TalkTimeRateInput:
+      type: object
+      additionalProperties: false
+      required: [minutes]
+      properties:
+        minutes: {type: integer, minimum: 1, maximum: 1440}
+    TalkTimeRateSaved:
+      type: object
+      required: [minutes, changed]
+      properties:
+        minutes: {type: integer}
+        changed: {type: boolean}
+    TalkTimeRateChange:
+      type: object
+      required: [id, previousValue, newValue, changedBy, changedAt]
+      properties:
+        id: {type: integer}
+        previousValue: {type: ["integer", "null"]}
+        newValue: {type: integer}
+        changedBy: {type: ["string", "null"]}
+        changedAt: {type: string, format: date-time}
+    TalkTimeRate:
+      type: object
+      required: [minutes, items, total, page, pageSize, totalPages]
+      properties:
+        minutes: {type: ["integer", "null"]}
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/TalkTimeRateChange"}
         total: {type: integer}
         page: {type: integer}
         pageSize: {type: integer}

@@ -90,3 +90,24 @@ export const signupCreditHistoryTable = pgTable("signup_credit_history", {
 }, (table) => [
   check("signup_credit_history_values_check", sql`${table.previousValue} BETWEEN 0 AND 1000000 AND ${table.newValue} BETWEEN 0 AND 1000000 AND ${table.previousValue} <> ${table.newValue}`),
 ]);
+
+// Minutes of talk time per HABLAR coin; null until first saved. Recorded only: nothing uses it yet.
+export const talkTimeRateTable = pgTable("talk_time_rate", {
+  id: smallint("id").primaryKey().default(1),
+  minutes: integer("minutes"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  check("talk_time_rate_single_check", sql`${table.id} = 1`),
+  check("talk_time_rate_minutes_check", sql`${table.minutes} BETWEEN 1 AND 1440`),
+]);
+
+// Append-only; the triggers that enforce this are in the tracked SQL migration.
+export const talkTimeRateHistoryTable = pgTable("talk_time_rate_history", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  previousValue: integer("previous_value"),
+  newValue: integer("new_value").notNull(),
+  changedBy: uuid("changed_by").notNull().references(() => usersTable.id),
+  changedAt: timestamp("changed_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+}, (table) => [
+  check("talk_time_rate_history_values_check", sql`${table.previousValue} BETWEEN 1 AND 1440 AND ${table.newValue} BETWEEN 1 AND 1440 AND ${table.previousValue} IS DISTINCT FROM ${table.newValue}`),
+]);

@@ -1091,6 +1091,59 @@ export const UpdateSignupCreditResponse = zod.object({
 
 
 /**
+ * @summary Minutes of talk time per HABLAR coin and its change history, newest first
+ */
+export const getTalkTimeRateQueryPageDefault = 1;
+export const getTalkTimeRateQueryPageMax = 1000000;
+
+export const getTalkTimeRateQueryPageSizeDefault = 10;
+export const getTalkTimeRateQueryPageSizeMax = 100;
+
+
+
+export const GetTalkTimeRateQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(getTalkTimeRateQueryPageMax).default(getTalkTimeRateQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(getTalkTimeRateQueryPageSizeMax).default(getTalkTimeRateQueryPageSizeDefault)
+})
+
+export const GetTalkTimeRateResponse = zod.object({
+  "minutes": zod.number().int().nullable(),
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "previousValue": zod.number().int().nullable(),
+  "newValue": zod.number().int(),
+  "changedBy": zod.string().nullable(),
+  "changedAt": zod.coerce.date()
+})),
+  "total": zod.number().int(),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+/**
+ * @summary Set the talk time rate; adds one history entry only when the value changes
+ */
+export const UpdateTalkTimeRateHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const updateTalkTimeRateBodyMinutesMax = 1440;
+
+
+
+export const UpdateTalkTimeRateBody = zod.object({
+  "minutes": zod.number().int().min(1).max(updateTalkTimeRateBodyMinutesMax)
+})
+
+export const UpdateTalkTimeRateResponse = zod.object({
+  "minutes": zod.number().int(),
+  "changed": zod.boolean()
+})
+
+
+/**
  * @summary List saved SMTP configurations; secrets are never returned
  */
 export const GetEmailSettingsResponse = zod.object({

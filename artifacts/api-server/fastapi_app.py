@@ -36,6 +36,7 @@ from listeners import public_router as listener_public_router, router as listene
 from issues import router as issues_router
 from system_settings import router as settings_router
 from signup_credit import router as signup_credit_router
+from talk_time_rate import router as talk_time_rate_router
 from communication_settings import load_email_configuration, router as communication_router
 from message_templates import load_delivery, router as templates_router
 from display_settings import load_display_settings
@@ -392,6 +393,7 @@ app.include_router(languages_router)
 app.include_router(issues_router)
 app.include_router(settings_router)
 app.include_router(signup_credit_router)
+app.include_router(talk_time_rate_router)
 app.include_router(communication_router)
 app.include_router(templates_router)
 app.include_router(agents_router)
@@ -434,6 +436,8 @@ async def validation_error_handler(
         status_code=422,
         content={"detail": "Enter a whole number of HABLAR coins from 0 to 1,000,000."
                  if _request.url.path.startswith("/api/auth/settings/signup-credit")
+                 else "Enter a whole number of minutes from 1 to 1,440."
+                 if _request.url.path.startswith("/api/auth/settings/talk-time-rate")
                  else "Check your details and try again."
                  if _request.url.path.startswith("/api/listeners")
                  else "Choose a valid page and page size."

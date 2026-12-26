@@ -454,3 +454,62 @@ test('signup credit validates, saves, lists history, and fits a phone', async (t
   await page.getByTestId('select-signup-credit-page-size').scrollIntoViewIfNeeded();
   await shot('signup-credit-phone-history');
 });
+
+test('talk time rate starts unset, validates, saves, lists history, and fits a phone', async (t) => {
+  const { page } = await openSettings();
+  t.after(() => page.close());
+  const shots = process.env.SCREENSHOT_DIR;
+  const shot = async (name) => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true }); };
+  const saves = [];
+  let minutes = null;
+  const items = [];
+  await page.route('**/api/auth/settings/talk-time-rate**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'PUT') {
+      const body = request.postDataJSON();
+      saves.push(body);
+      const changed = body.minutes !== minutes;
+      if (changed) {
+        items.unshift({ id: items.length + 1, previousValue: minutes, newValue: body.minutes,
+          changedBy: 'Superadmin', changedAt: '2026-12-26T10:30:00+00:00' });
+        minutes = body.minutes;
+      }
+      await route.fulfill({ json: { minutes, changed } });
+    } else {
+      await route.fulfill({ json: { minutes, items, total: items.length, page: 1, pageSize: 10, totalPages: 1 } });
+    }
+  });
+
+  await page.getByTestId('input-settings-search').fill('talk');
+  await page.getByTestId('link-settings-talk-time-rate').click();
+  await page.getByTestId('text-talk-time-rate-empty').waitFor();
+  assert.equal(await page.getByTestId('link-settings-talk-time-rate').getAttribute('aria-current'), 'page');
+  assert.match(await page.getByTestId('text-talk-time-rate-note').textContent(), /not used yet/);
+  assert.match(await page.getByTestId('text-talk-time-rate-current').textContent(), /Not set/);
+  const input = page.getByTestId('input-talk-time-rate');
+  assert.equal(await input.inputValue(), '');
+  await shot('talk-time-rate-unset');
+
+  for (const [value, message] of [['', /Enter the number/], ['0', /1 minute or more/], ['-1', /whole number/], ['1.5', /whole number/],
+    ['abc', /whole number/], ['1441', /no more than 1,440/]]) {
+    await input.fill(value);
+    await page.getByTestId('button-save-talk-time-rate').click();
+    await page.getByRole('alert').filter({ hasText: message }).waitFor();
+  }
+  assert.equal(saves.length, 0, 'refused values are never sent');
+
+  await input.fill('5');
+  await page.getByTestId('button-save-talk-time-rate').click();
+  await page.getByTestId('row-talk-time-rate-1').waitFor();
+  assert.deepEqual(saves, [{ minutes: 5 }]);
+  assert.match(await page.getByTestId('row-talk-time-rate-1').textContent(), /Not set5 minutesSuperadmin26 Dec 2026, 10:30:00 am/);
+  assert.match(await page.getByTestId('text-talk-time-rate-current').textContent(), /1 HABLAR coin = 5 minutes of talk time/);
+  await shot('talk-time-rate-desktop');
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.locator('.aw-side').waitFor({ state: 'hidden' });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal overflow');
+  await shot('talk-time-rate-phone');
+  await page.getByTestId('select-talk-time-rate-page-size').scrollIntoViewIfNeeded();
+  await shot('talk-time-rate-phone-history');
+});

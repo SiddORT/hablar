@@ -1103,6 +1103,8 @@ components:
         timestamp: {type: string}
         ip: {type: [string, "null"]}
         userAgent: {type: string}
+        signupStartDate: {type: [string, "null"], format: date}
+        signupEndDate: {type: [string, "null"], format: date}
     AdminLoginInput:
       type: object
       additionalProperties: false

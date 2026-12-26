@@ -13,4 +13,8 @@ export interface AdminLogEvent {
   /** @nullable */
   ip: string | null;
   userAgent: string;
+  /** @nullable */
+  signupStartDate?: Date | null;
+  /** @nullable */
+  signupEndDate?: Date | null;
 }

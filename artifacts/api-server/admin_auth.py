@@ -316,11 +316,16 @@ async def activity_logs(
     grouped = {}
     for event in events:
         data = decrypt("auth_audit", event)
-        grouped.setdefault(event["session_id"], []).append({
+        item = {
             "id": str(event["id"]), "event": data["event"],
             "timestamp": data["timestamp"], "ip": data.get("ip"),
             "userAgent": data.get("user_agent") or "",
-        })
+        }
+        if (data["event"] in {"contacts_exported_csv", "contacts_exported_xlsx"}
+                and data.get("date_range_recorded") is True):
+            item["signupStartDate"] = data.get("start_date")
+            item["signupEndDate"] = data.get("end_date")
+        grouped.setdefault(event["session_id"], []).append(item)
     items = []
     for row in page:
         data = decrypt("auth_sessions", row)

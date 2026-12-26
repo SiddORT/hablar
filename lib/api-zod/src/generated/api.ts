@@ -973,7 +973,9 @@ export const GetAdminLogsResponse = zod.object({
   "event": zod.string(),
   "timestamp": zod.string(),
   "ip": zod.string().nullable(),
-  "userAgent": zod.string()
+  "userAgent": zod.string(),
+  "signupStartDate": zod.coerce.date().nullish(),
+  "signupEndDate": zod.coerce.date().nullish()
 }))
 }))
 })

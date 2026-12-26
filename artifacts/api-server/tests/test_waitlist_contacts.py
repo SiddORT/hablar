@@ -171,7 +171,16 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sorted(data["event"] for data in events),
                          ["contacts_exported_csv", "contacts_exported_xlsx"])
         for data in events:
-            self.assertEqual(set(data), {"event", "timestamp", "ip", "user_agent"})
+            self.assertEqual(
+                set(data),
+                {"event", "timestamp", "ip", "user_agent", "start_date", "end_date",
+                 "date_range_recorded"},
+            )
+            self.assertIsNone(data["start_date"])
+            self.assertIsNone(data["end_date"])
+            self.assertTrue(data["date_range_recorded"])
+            self.assertNotIn(EMAIL, json.dumps(data))
+            self.assertNotIn(PHONE, json.dumps(data))
 
     async def test_formula_like_values_cannot_run(self):
         hostile = ["=1+1@example.com", "+sum@example.com", "-2@example.com",
@@ -247,8 +256,22 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual([row[1][1] for row in self.xlsx_rows()[1:]], expected)
         events = [data for _, data in await self.audits()]
         self.assertEqual(len(events), 2 * len(cases))
+        actual_ranges = []
         for data in events:
-            self.assertEqual(set(data), {"event", "timestamp", "ip", "user_agent"})
+            self.assertEqual(
+                set(data),
+                {"event", "timestamp", "ip", "user_agent", "start_date", "end_date",
+                 "date_range_recorded"},
+            )
+            self.assertTrue(data["date_range_recorded"])
+            self.assertNotIn(EMAIL, json.dumps(data))
+            self.assertNotIn(PHONE, json.dumps(data))
+            actual_ranges.append((data["start_date"], data["end_date"]))
+        expected_ranges = [
+            (dates.get("startDate"), dates.get("endDate"))
+            for dates, _ in cases for _ in range(2)
+        ]
+        self.assertEqual(sorted(actual_ranges), sorted(expected_ranges))
 
     async def test_invalid_date_ranges_are_refused_and_not_logged(self):
         for dates in ({"startDate": "2026-03-11", "endDate": "2026-03-10"},

@@ -725,13 +725,17 @@ async def export_waitlist_contacts(request: Request, payload: WaitlistExportInpu
         ]
         content = (build_csv(rows, PHONE_PATTERN) if payload.format == "csv"
                    else build_xlsx(rows))
-        # The log records who, when and the format, never the contact details.
+        # The log records who, when, format and requested signup-date bounds,
+        # never contact details.
         await audit(
             connection,
             uuid.uuid4(),
             session["user_id"],
             session["id"],
             {"event": f"contacts_exported_{payload.format}", "timestamp": stamp(now()),
+             "start_date": payload.startDate.isoformat() if payload.startDate else None,
+             "end_date": payload.endDate.isoformat() if payload.endDate else None,
+             "date_range_recorded": True,
              **client_details(request)},
         )
     filename = f"hablar-waitlist-{now().astimezone(display.zone):%Y-%m-%d}.{payload.format}"

@@ -485,6 +485,10 @@ export interface AdminLogEvent {
   /** @nullable */
   ip: string | null;
   userAgent: string;
+  /** @nullable */
+  signupStartDate?: string | null;
+  /** @nullable */
+  signupEndDate?: string | null;
 }
 
 export interface AdminLog {

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import admin_auth
+import auth_crypto
 
 
 def stored(table, record_id, column, value, version):
@@ -64,9 +65,51 @@ class ActivityLogTests(unittest.IsolatedAsyncioTestCase):
         item = payload["items"][0]
         self.assertEqual(item["stopReason"], "idle_timeout")
         self.assertEqual(item["events"][0]["userAgent"], "Test browser")
+        self.assertNotIn("signupStartDate", item["events"][0])
         self.assertNotIn("must-not-appear", response.body.decode())
         self.assertEqual(response.headers["cache-control"], "no-store")
         self.assertEqual(conn.fetch.call_args_list[0].args[1:], (sid, 2))
+
+    async def test_export_date_bounds_are_allowlisted_for_export_events_only(self):
+        sid, uid, eid = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+        rows = [{"id": sid, "user_id": uid}]
+        events = [{"id": eid, "session_id": sid}]
+        request, _ = self.request(rows, events)
+        at = datetime.now(timezone.utc).isoformat()
+        session = {
+            "start_time": at, "last_activity": at,
+            "idle_deadline": (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat(),
+            "absolute_deadline": (datetime.now(timezone.utc) + timedelta(hours=8)).isoformat(),
+            "stop_time": None, "stop_reason": None, "processed_at": None,
+        }
+        export_event = {
+            "event": "contacts_exported_csv", "timestamp": at, "ip": None,
+            "user_agent": "Test browser", "start_date": "2026-03-10",
+            "end_date": None, "date_range_recorded": True,
+            "email": "must-not-appear", "phone": "must-not-appear",
+        }
+        with patch.object(admin_auth, "locked_session", AsyncMock(return_value=({"id": sid}, {}))), \
+             patch.object(admin_auth, "decrypt", side_effect=lambda table, row: export_event if table == "auth_audit" else session), \
+             patch.object(admin_auth, "decrypt_value", side_effect=stored):
+            response = await admin_auth.activity_logs(request, sid, 25)
+        payload = json.loads(response.body)
+        item = payload["items"][0]["events"][0]
+        self.assertEqual(item["signupStartDate"], "2026-03-10")
+        self.assertIsNone(item["signupEndDate"])
+        self.assertNotIn("must-not-appear", response.body.decode())
+
+    async def test_export_date_bounds_round_trip_through_encrypted_audit_fields(self):
+        event_id = uuid.uuid4()
+        event = {
+            "event": "contacts_exported_xlsx", "timestamp": "2026-03-10T12:00:00+00:00",
+            "ip": None, "user_agent": "Test browser", "start_date": "2026-03-10",
+            "end_date": None, "date_range_recorded": True,
+        }
+        with patch.object(auth_crypto, "key", return_value=b"\0" * 32):
+            encrypted = auth_crypto.seal("auth_audit", event_id, event)
+            decoded = auth_crypto.decrypt(
+                "auth_audit", {"id": event_id, "key_version": auth_crypto.VERSION, **encrypted})
+        self.assertEqual(decoded, event)
 
     async def test_empty_history(self):
         request, conn = self.request()

@@ -32,6 +32,17 @@ const TEMPLATE_NAMES: Record<string, string> = {
   agent_registration: 'New agent registration notice',
 };
 
+function exportDateRange(event: AdminLog['events'][number]) {
+  if (!event.event.startsWith('contacts_exported_')) return null;
+  if (event.signupStartDate === undefined || event.signupEndDate === undefined) {
+    return 'Signup dates not recorded';
+  }
+  if (!event.signupStartDate && !event.signupEndDate) return 'All contacts';
+  if (!event.signupEndDate) return `From ${event.signupStartDate} onward`;
+  if (!event.signupStartDate) return `Through ${event.signupEndDate}`;
+  return `${event.signupStartDate} to ${event.signupEndDate} (inclusive)`;
+}
+
 /** Template events read "template_<action>.<event>.<channel>". */
 function eventLabel(value: string) {
   const [action, name, channel] = value.split('.');
@@ -171,6 +182,11 @@ function EventsDrawer({ log, onClose, returnFocus, when }: { log: AdminLog | nul
                         <strong>{eventLabel(ev.event)}</strong>
                         <time dateTime={ev.timestamp}>{when(ev.timestamp)}</time>
                       </div>
+                      {exportDateRange(ev) && (
+                        <p className="aw-muted" data-testid={`text-export-date-range-${ev.id}`}>
+                          Signup dates covered: {exportDateRange(ev)}
+                        </p>
+                      )}
                       <dl className="aw-fields aw-fields--tight">
                         <div className="aw-field"><dt>IP address</dt><dd>{ev.ip ?? '—'}</dd></div>
                         <div className="aw-field"><dt>Browser</dt><dd>{device(ev.userAgent)}</dd></div>

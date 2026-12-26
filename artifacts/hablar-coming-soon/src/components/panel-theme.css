@@ -223,6 +223,8 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 .aw-settings .aw-btn { justify-self: start; min-height: 44px; padding-inline: 20px; }
 .aw-settings-field .lm-input { width: 100%; min-width: 0; min-height: 44px; font-weight: 400; }
 .aw-settings-field .aw-muted { font-weight: 400; }
+.aw-talk-time-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 150px); gap: 8px; }
+.aw-talk-time-row .themed-select { min-width: 0; }
 .aw-settings-note { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 .aw-subnav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .aw-subnav--inner { padding-left: 12px; border-left: 2px solid var(--theme-border); }

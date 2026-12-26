@@ -791,16 +791,26 @@ export interface SignupCredit {
   totalPages: number;
 }
 
+export type TalkTimeUnit = typeof TalkTimeUnit[keyof typeof TalkTimeUnit];
+
+
+export const TalkTimeUnit = {
+  seconds: 'seconds',
+  minutes: 'minutes',
+} as const;
+
 export interface TalkTimeRateInput {
   /**
      * @minimum 1
-     * @maximum 1440
+     * @maximum 86400
      */
-  minutes: number;
+  value: number;
+  unit: TalkTimeUnit;
 }
 
 export interface TalkTimeRateSaved {
-  minutes: number;
+  value: number;
+  unit: TalkTimeUnit;
   changed: boolean;
 }
 
@@ -808,7 +818,9 @@ export interface TalkTimeRateChange {
   id: number;
   /** @nullable */
   previousValue: number | null;
+  previousUnit: TalkTimeUnit | null;
   newValue: number;
+  newUnit: TalkTimeUnit;
   /** @nullable */
   changedBy: string | null;
   changedAt: string;
@@ -816,7 +828,8 @@ export interface TalkTimeRateChange {
 
 export interface TalkTimeRate {
   /** @nullable */
-  minutes: number | null;
+  value: number | null;
+  unit: TalkTimeUnit | null;
   items: TalkTimeRateChange[];
   total: number;
   page: number;

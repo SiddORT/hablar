@@ -1107,11 +1107,14 @@ export const GetTalkTimeRateQueryParams = zod.object({
 })
 
 export const GetTalkTimeRateResponse = zod.object({
-  "minutes": zod.number().int().nullable(),
+  "value": zod.number().int().nullable(),
+  "unit": zod.union([zod.enum(['seconds', 'minutes']),zod.null()]),
   "items": zod.array(zod.object({
   "id": zod.number().int(),
   "previousValue": zod.number().int().nullable(),
+  "previousUnit": zod.union([zod.enum(['seconds', 'minutes']),zod.null()]),
   "newValue": zod.number().int(),
+  "newUnit": zod.enum(['seconds', 'minutes']),
   "changedBy": zod.string().nullable(),
   "changedAt": zod.coerce.date()
 })),
@@ -1129,16 +1132,18 @@ export const UpdateTalkTimeRateHeader = zod.object({
   "X-Hablar-Intent": zod.enum(['admin'])
 })
 
-export const updateTalkTimeRateBodyMinutesMax = 1440;
+export const updateTalkTimeRateBodyValueMax = 86400;
 
 
 
 export const UpdateTalkTimeRateBody = zod.object({
-  "minutes": zod.number().int().min(1).max(updateTalkTimeRateBodyMinutesMax)
+  "value": zod.number().int().min(1).max(updateTalkTimeRateBodyValueMax),
+  "unit": zod.enum(['seconds', 'minutes'])
 })
 
 export const UpdateTalkTimeRateResponse = zod.object({
-  "minutes": zod.number().int(),
+  "value": zod.number().int(),
+  "unit": zod.enum(['seconds', 'minutes']),
   "changed": zod.boolean()
 })
 

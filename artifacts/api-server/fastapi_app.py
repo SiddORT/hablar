@@ -36,6 +36,7 @@ from listeners import public_router as listener_public_router, router as listene
 from issues import router as issues_router
 from system_settings import router as settings_router
 from signup_credit import router as signup_credit_router
+from talk_time_rate import refusal_message as talk_time_rate_refusal
 from talk_time_rate import router as talk_time_rate_router
 from communication_settings import load_email_configuration, router as communication_router
 from message_templates import load_delivery, router as templates_router
@@ -429,14 +430,14 @@ async def reject_oversized_requests(request: Request, call_next):
 
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(
-    _request: Request, _exception: RequestValidationError
+    _request: Request, exception: RequestValidationError
 ) -> JSONResponse:
     # Do not echo Pydantic's `input` field: it can contain contact information.
     return JSONResponse(
         status_code=422,
         content={"detail": "Enter a whole number of HABLAR coins from 0 to 1,000,000."
                  if _request.url.path.startswith("/api/auth/settings/signup-credit")
-                 else "Enter a whole number of minutes from 1 to 1,440."
+                 else talk_time_rate_refusal(exception.body)
                  if _request.url.path.startswith("/api/auth/settings/talk-time-rate")
                  else "Check your details and try again."
                  if _request.url.path.startswith("/api/listeners")

@@ -105,6 +105,7 @@ export * from './talkTimeRate';
 export * from './talkTimeRateChange';
 export * from './talkTimeRateInput';
 export * from './talkTimeRateSaved';
+export * from './talkTimeUnit';
 export * from './templateChannel';
 export * from './templateEvent';
 export * from './waitlistContact';

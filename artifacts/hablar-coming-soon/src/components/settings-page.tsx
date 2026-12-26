@@ -164,7 +164,7 @@ export function SettingsPage({ onAuthLost, onSaved, when }: Props & { when: (val
     : signupCredit
     ? { title: 'Signup credit', description: 'Set the HABLAR coins a caller will receive on registration.' }
     : talkTimeRate
-    ? { title: 'Talk time rate', description: 'Set how many minutes of talk time 1 HABLAR coin is worth.' }
+    ? { title: 'Talk time rate', description: 'Set how much talk time 1 HABLAR coin is worth.' }
     : { title: 'General', description: 'Set how dates and times appear across the system.' };
 
   return (

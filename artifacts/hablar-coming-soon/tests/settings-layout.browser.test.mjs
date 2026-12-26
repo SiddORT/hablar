@@ -430,7 +430,7 @@ async function checkPhoneHistory(page, id) {
 }
 
 test('change history drawers page, retry, keep typing, and close', async (t) => {
-  for (const [id, field, unit, previous] of [['signup-credit', 'coins', '', '1'], ['talk-time-rate', 'minutes', ' minutes', 'Not set']]) {
+  for (const [id, field, unit, previous] of [['signup-credit', 'coins', '', '1'], ['talk-time-rate', 'value', ' minutes', 'Not set']]) {
     const { page } = await openSettings();
     t.after(() => page.close());
     const requested = [];
@@ -444,7 +444,8 @@ test('change history drawers page, retry, keep typing, and close', async (t) => 
       if (held) await held;
       if (fail) { await route.fulfill({ status: 500, json: {} }); return; }
       const item = { id: number, previousValue: id === 'talk-time-rate' ? null : 1, newValue: 7, changedBy: null, changedAt: '2026-12-26T10:30:00+00:00' };
-      await route.fulfill({ json: { [field]: 7, items: [item], total: 25, page: number, pageSize: 10, totalPages: 3 } });
+      if (id === 'talk-time-rate') Object.assign(item, { previousUnit: null, newUnit: 'minutes' });
+      await route.fulfill({ json: { [field]: 7, unit: 'minutes', items: [item], total: 25, page: number, pageSize: 10, totalPages: 3 } });
     });
     await page.getByTestId(`link-settings-${id}`).click();
     const input = page.getByTestId(`input-${id}`);
@@ -543,22 +544,23 @@ test('talk time rate starts unset, validates, saves, lists history, and fits a p
   const shots = process.env.SCREENSHOT_DIR;
   const shot = async (name) => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true }); };
   const saves = [];
-  let minutes = null;
+  let value = null;
+  let unit = null;
   const items = [];
   await page.route('**/api/auth/settings/talk-time-rate**', async (route) => {
     const request = route.request();
     if (request.method() === 'PUT') {
       const body = request.postDataJSON();
       saves.push(body);
-      const changed = body.minutes !== minutes;
+      const changed = body.value !== value || body.unit !== unit;
       if (changed) {
-        items.unshift({ id: items.length + 1, previousValue: minutes, newValue: body.minutes,
+        items.unshift({ id: items.length + 1, previousValue: value, previousUnit: unit, newValue: body.value, newUnit: body.unit,
           changedBy: 'Superadmin', changedAt: '2026-12-26T10:30:00+00:00' });
-        minutes = body.minutes;
+        ({ value, unit } = body);
       }
-      await route.fulfill({ json: { minutes, changed } });
+      await route.fulfill({ json: { value, unit, changed } });
     } else {
-      await route.fulfill({ json: { minutes, items, total: items.length, page: 1, pageSize: 10, totalPages: 1 } });
+      await route.fulfill({ json: { value, unit, items, total: items.length, page: 1, pageSize: 10, totalPages: 1 } });
     }
   });
 
@@ -577,29 +579,73 @@ test('talk time rate starts unset, validates, saves, lists history, and fits a p
   assert.equal(await input.inputValue(), '');
   await shot('talk-time-rate-unset');
 
-  for (const [value, message] of [['', /Enter the number/], ['0', /1 minute or more/], ['-1', /whole number/], ['1.5', /whole number/],
-    ['abc', /whole number/], ['1441', /no more than 1,440/]]) {
-    await input.fill(value);
-    await page.getByTestId('button-save-talk-time-rate').click();
-    await page.getByRole('alert').filter({ hasText: message }).waitFor();
-  }
+  const select = page.getByTestId('select-talk-time-rate-unit');
+  assert.equal(await select.getAttribute('data-value'), 'minutes');
+  assert.equal(await page.getByRole('combobox', { name: 'Unit' }).count(), 1, 'the dropdown is named');
+  const choose = async (label) => {
+    await select.click();
+    await page.getByRole('option', { name: label, exact: true }).click();
+  };
+  const refuse = async (cases) => {
+    for (const [text, message] of cases) {
+      await input.fill(text);
+      await page.getByTestId('button-save-talk-time-rate').click();
+      await page.getByRole('alert').filter({ hasText: message }).waitFor();
+    }
+  };
+  await refuse([['', /number of minutes/], ['0', /1 minute or more/], ['-1', /whole number of minutes/],
+    ['1.5', /whole number of minutes/], ['abc', /whole number of minutes/], ['1441', /no more than 1,440 minutes/]]);
+  await choose('Seconds');
+  assert.equal(await page.getByRole('alert').count(), 0, 'changing the unit clears the old message');
+  await refuse([['', /number of seconds/], ['0', /1 second or more/], ['1.5', /whole number of seconds/],
+    ['86401', /no more than 86,400 seconds/]]);
   assert.equal(saves.length, 0, 'refused values are never sent');
 
-  await input.fill('5');
-  await page.getByTestId('button-save-talk-time-rate').click();
-  await page.getByText('Talk time rate saved.').waitFor();
-  await openHistory(page, 'talk-time-rate');
-  await page.getByTestId('row-talk-time-rate-1').waitFor();
-  assert.deepEqual(saves, [{ minutes: 5 }]);
-  assert.match(await page.getByTestId('row-talk-time-rate-1').textContent(), /Not set5 minutesSuperadmin26 Dec 2026, 10:30:00 am/);
-  assert.match(await page.getByTestId('text-talk-time-rate-current').textContent(), /1 HABLAR coin = 5 minutes of talk time/);
+  const save = async (count) => {
+    await page.getByTestId('button-save-talk-time-rate').click();
+    await page.waitForFunction(() => !document.querySelector('[data-testid="button-save-talk-time-rate"]').disabled);
+    await openHistory(page, 'talk-time-rate');
+    const row = page.getByTestId(`row-talk-time-rate-${count}`);
+    await row.waitFor();
+    const text = await row.textContent();
+    await closeHistory(page, 'talk-time-rate', 'Escape');
+    return text;
+  };
+  const current = page.getByTestId('text-talk-time-rate-current');
+  await input.fill('90');
+  assert.match(await save(1), /Not set90 secondsSuperadmin26 Dec 2026, 10:30:00 am/);
+  assert.match(await current.textContent(), /1 HABLAR coin = 90 seconds of talk time/);
+  await input.fill('1');
+  assert.match(await save(2), /90 seconds1 second/);
+  assert.match(await current.textContent(), /= 1 second of talk time/);
+
+  // By keyboard: from the number box to the dropdown, then pick Minutes.
+  await input.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'option' && document.activeElement.textContent === 'Seconds');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'option' && document.activeElement.textContent === 'Minutes');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('[data-testid="select-talk-time-rate-unit"]').getAttribute('data-value') === 'minutes');
+  assert.match(await save(3), /1 second1 minute/);
+  await input.fill('60');
+  await choose('Seconds');
+  assert.match(await save(4), /1 minute60 seconds/);
+  assert.deepEqual(saves, [{ value: 90, unit: 'seconds' }, { value: 1, unit: 'seconds' },
+    { value: 1, unit: 'minutes' }, { value: 60, unit: 'seconds' }]);
   await shot('talk-time-rate-desktop');
-  await closeHistory(page, 'talk-time-rate', 'Escape');
 
   await page.setViewportSize({ width: 360, height: 740 });
   await page.locator('.aw-side').waitFor({ state: 'hidden' });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal overflow');
+  const numberBox = await input.boundingBox();
+  const unitBox = await select.boundingBox();
+  assert.ok(numberBox.x + numberBox.width <= unitBox.x && unitBox.x + unitBox.width <= 360, 'the dropdown sits beside the number');
+  assert.ok(unitBox.height >= 44, 'the dropdown is a full-size touch target');
   await shot('talk-time-rate-phone');
+  await choose('Minutes');
+  assert.equal(await select.getAttribute('data-value'), 'minutes');
   await openHistory(page, 'talk-time-rate');
   await checkPhoneHistory(page, 'talk-time-rate');
   await shot('talk-time-rate-phone-history');

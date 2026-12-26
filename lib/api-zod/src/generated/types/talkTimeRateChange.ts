@@ -5,12 +5,15 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { TalkTimeUnit } from './talkTimeUnit';
 
 export interface TalkTimeRateChange {
   id: number;
   /** @nullable */
   previousValue: number | null;
+  previousUnit: TalkTimeUnit | null;
   newValue: number;
+  newUnit: TalkTimeUnit;
   /** @nullable */
   changedBy: string | null;
   changedAt: Date;

@@ -91,23 +91,28 @@ export const signupCreditHistoryTable = pgTable("signup_credit_history", {
   check("signup_credit_history_values_check", sql`${table.previousValue} BETWEEN 0 AND 1000000 AND ${table.newValue} BETWEEN 0 AND 1000000 AND ${table.previousValue} <> ${table.newValue}`),
 ]);
 
-// Minutes of talk time per HABLAR coin; null until first saved. Recorded only: nothing uses it yet.
+// Talk time per HABLAR coin: a number and its unit; null until first saved. Recorded only: nothing uses it yet.
 export const talkTimeRateTable = pgTable("talk_time_rate", {
   id: smallint("id").primaryKey().default(1),
-  minutes: integer("minutes"),
+  // The column is still called "minutes"; it holds the number in `unit`.
+  value: integer("minutes"),
+  unit: varchar("unit", { length: 7 }).notNull().default("minutes"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   check("talk_time_rate_single_check", sql`${table.id} = 1`),
-  check("talk_time_rate_minutes_check", sql`${table.minutes} BETWEEN 1 AND 1440`),
+  check("talk_time_rate_value_unit_check", sql`${table.unit} IN ('seconds', 'minutes') AND ${table.value} BETWEEN 1 AND CASE ${table.unit} WHEN 'seconds' THEN 86400 ELSE 1440 END`),
 ]);
 
 // Append-only; the triggers that enforce this are in the tracked SQL migration.
 export const talkTimeRateHistoryTable = pgTable("talk_time_rate_history", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
   previousValue: integer("previous_value"),
+  // Means nothing where previousValue is null.
+  previousUnit: varchar("previous_unit", { length: 7 }).default("minutes"),
   newValue: integer("new_value").notNull(),
+  newUnit: varchar("new_unit", { length: 7 }).notNull().default("minutes"),
   changedBy: uuid("changed_by").notNull().references(() => usersTable.id),
   changedAt: timestamp("changed_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
 }, (table) => [
-  check("talk_time_rate_history_values_check", sql`${table.previousValue} BETWEEN 1 AND 1440 AND ${table.newValue} BETWEEN 1 AND 1440 AND ${table.previousValue} IS DISTINCT FROM ${table.newValue}`),
+  check("talk_time_rate_history_value_unit_check", sql`${table.newUnit} IN ('seconds', 'minutes') AND ${table.newValue} BETWEEN 1 AND CASE ${table.newUnit} WHEN 'seconds' THEN 86400 ELSE 1440 END AND (${table.previousValue} IS NULL OR (${table.previousUnit} IS NOT NULL AND ${table.previousUnit} IN ('seconds', 'minutes') AND ${table.previousValue} BETWEEN 1 AND CASE ${table.previousUnit} WHEN 'seconds' THEN 86400 ELSE 1440 END AND (${table.previousValue} <> ${table.newValue} OR ${table.previousUnit} <> ${table.newUnit})))`),
 ]);

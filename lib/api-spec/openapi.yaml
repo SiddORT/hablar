@@ -1780,32 +1780,43 @@ components:
         page: {type: integer}
         pageSize: {type: integer}
         totalPages: {type: integer}
+    TalkTimeUnit:
+      type: string
+      enum: [seconds, minutes]
     TalkTimeRateInput:
       type: object
       additionalProperties: false
-      required: [minutes]
+      required: [value, unit]
       properties:
-        minutes: {type: integer, minimum: 1, maximum: 1440}
+        # At most 24 hours: 86,400 seconds or 1,440 minutes.
+        value: {type: integer, minimum: 1, maximum: 86400}
+        unit: {$ref: "#/components/schemas/TalkTimeUnit"}
     TalkTimeRateSaved:
       type: object
-      required: [minutes, changed]
+      required: [value, unit, changed]
       properties:
-        minutes: {type: integer}
+        value: {type: integer}
+        unit: {$ref: "#/components/schemas/TalkTimeUnit"}
         changed: {type: boolean}
     TalkTimeRateChange:
       type: object
-      required: [id, previousValue, newValue, changedBy, changedAt]
+      required: [id, previousValue, previousUnit, newValue, newUnit, changedBy, changedAt]
       properties:
         id: {type: integer}
         previousValue: {type: ["integer", "null"]}
+        previousUnit:
+          oneOf: [{$ref: "#/components/schemas/TalkTimeUnit"}, {type: "null"}]
         newValue: {type: integer}
+        newUnit: {$ref: "#/components/schemas/TalkTimeUnit"}
         changedBy: {type: ["string", "null"]}
         changedAt: {type: string, format: date-time}
     TalkTimeRate:
       type: object
-      required: [minutes, items, total, page, pageSize, totalPages]
+      required: [value, unit, items, total, page, pageSize, totalPages]
       properties:
-        minutes: {type: ["integer", "null"]}
+        value: {type: ["integer", "null"]}
+        unit:
+          oneOf: [{$ref: "#/components/schemas/TalkTimeUnit"}, {type: "null"}]
         items:
           type: array
           items: {$ref: "#/components/schemas/TalkTimeRateChange"}

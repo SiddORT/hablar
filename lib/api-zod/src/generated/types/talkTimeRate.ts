@@ -6,10 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { TalkTimeRateChange } from './talkTimeRateChange';
+import type { TalkTimeUnit } from './talkTimeUnit';
 
 export interface TalkTimeRate {
   /** @nullable */
-  minutes: number | null;
+  value: number | null;
+  unit: TalkTimeUnit | null;
   items: TalkTimeRateChange[];
   total: number;
   page: number;

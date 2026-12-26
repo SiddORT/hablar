@@ -5,11 +5,13 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { TalkTimeUnit } from './talkTimeUnit';
 
 export interface TalkTimeRateInput {
   /**
      * @minimum 1
-     * @maximum 1440
+     * @maximum 86400
      */
-  minutes: number;
+  value: number;
+  unit: TalkTimeUnit;
 }

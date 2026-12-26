@@ -5,8 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { TalkTimeUnit } from './talkTimeUnit';
 
 export interface TalkTimeRateSaved {
-  minutes: number;
+  value: number;
+  unit: TalkTimeUnit;
   changed: boolean;
 }

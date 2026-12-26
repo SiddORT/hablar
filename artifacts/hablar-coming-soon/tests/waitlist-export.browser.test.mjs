@@ -201,3 +201,44 @@ test('export progress, failure feedback, and signed-out response remain intact',
   await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
   assert.deepEqual(exports.map(({ format }) => format), ['csv', 'csv', 'xlsx']);
 });
+
+test('selected signup dates are sent with the export, and bad ranges are stopped', async (t) => {
+  const { page, exports } = await openWaitlist();
+  t.after(() => page.close());
+  await page.setViewportSize({ width: 320, height: 740 });
+
+  const start = page.getByTestId('input-export-start-date');
+  const end = page.getByTestId('input-export-end-date');
+  const chooseCsv = async () => {
+    await page.getByTestId('button-export-waitlist').click();
+    await page.getByTestId('item-export-csv').click();
+    await page.getByRole('menu').waitFor({ state: 'hidden' });
+  };
+  const download = async () => {
+    const pending = page.waitForEvent('download');
+    await chooseCsv();
+    await pending;
+  };
+
+  await start.fill('2026-03-11');
+  await end.fill('2026-03-10');
+  await chooseCsv();
+  await page.getByRole('alert').filter({ hasText: 'Start date must be on or before end date.' }).waitFor();
+  assert.equal(exports.length, 0);
+
+  await end.fill('2026-03-12');
+  await download();
+  assert.deepEqual(exports[0], { format: 'csv', startDate: '2026-03-11', endDate: '2026-03-12' });
+
+  await page.getByTestId('button-clear-export-dates').click();
+  await start.focus();
+  await page.keyboard.type('03');
+  await chooseCsv();
+  await page.getByRole('alert').filter({ hasText: 'Enter complete, valid dates or clear them.' }).waitFor();
+  assert.equal(exports.length, 1);
+
+  await page.getByTestId('button-clear-export-dates').click();
+  await download();
+  assert.deepEqual(exports[1], { format: 'csv' });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+});

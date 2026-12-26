@@ -922,14 +922,16 @@ export const ViewWaitlistContactsResponse = zod.object({
 
 
 /**
- * @summary Download every waitlist contact, newest first; every successful call is audited
+ * @summary Download waitlist contacts, all or by signup date, newest first; every successful call is audited
  */
 export const ExportWaitlistContactsHeader = zod.object({
   "X-Hablar-Intent": zod.enum(['admin'])
 })
 
 export const ExportWaitlistContactsBody = zod.object({
-  "format": zod.enum(['csv', 'xlsx'])
+  "format": zod.enum(['csv', 'xlsx']),
+  "startDate": zod.coerce.date().optional().describe('Inclusive first signup date in the system timezone; omit for no lower bound'),
+  "endDate": zod.coerce.date().optional().describe('Inclusive last signup date in the system timezone; omit for no upper bound')
 })
 
 export const ExportWaitlistContactsResponse = zod.unknown()

@@ -2560,7 +2560,7 @@ export const getExportWaitlistContactsUrl = () => {
 }
 
 /**
- * @summary Download every waitlist contact, newest first; every successful call is audited
+ * @summary Download waitlist contacts, all or by signup date, newest first; every successful call is audited
  */
 export const exportWaitlistContacts = async (waitlistExportInput: WaitlistExportInput, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
 
@@ -2626,7 +2626,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ExportWaitlistContactsMutationVariables = {data: BodyType<WaitlistExportInput>}
 
     /**
- * @summary Download every waitlist contact, newest first; every successful call is audited
+ * @summary Download waitlist contacts, all or by signup date, newest first; every successful call is audited
  */
 export const useExportWaitlistContacts = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportWaitlistContacts>>, TError,ExportWaitlistContactsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}

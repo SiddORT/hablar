@@ -9,7 +9,7 @@ import sys
 import unittest
 import uuid
 import zipfile
-from datetime import timedelta
+from datetime import datetime, timedelta
 from xml.etree import ElementTree
 
 import asyncpg
@@ -106,8 +106,8 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         self.content = content
         return start["status"], content.decode(errors="replace")
 
-    async def export(self, format, **options):
-        return await self.view({"format": format}, action="export", **options)
+    async def export(self, format, dates=None, **options):
+        return await self.view({"format": format, **(dates or {})}, action="export", **options)
 
     async def add(self, field, value, days_ago):
         await self.pool.execute(
@@ -217,6 +217,49 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         for format in ("csv", "xlsx"):
             with self.assertRaises(asyncpg.CheckViolationError):
                 await self.export(format)
+        self.assertEqual(await self.audits(), [])
+
+    async def test_exports_only_the_selected_signup_dates_in_the_system_timezone(self):
+        await self.pool.execute("DELETE FROM waitlist_signups")
+        # Default timezone is Asia/Kolkata (UTC+05:30): these sit either side of its midnights.
+        for name, at in (("before", "2026-03-09T18:29:59+00:00"), ("first", "2026-03-09T18:30:00+00:00"),
+                         ("last", "2026-03-11T18:29:59+00:00"), ("after", "2026-03-11T18:30:00+00:00")):
+            await self.pool.execute(
+                "INSERT INTO waitlist_signups (email_ciphertext, email_lookup_hash,"
+                " encryption_key_version, consent_version, privacy_notice_version,"
+                " terms_version, created_at) VALUES($1,$2,1,'v','v','v',$3)",
+                _encrypt_contact(f"{name}@example.com", "email"),
+                _contact_lookup_hash(f"{name}@example.com", "email"), datetime.fromisoformat(at))
+        cases = (
+            ({"startDate": "2026-03-10", "endDate": "2026-03-11"}, ["last", "first"]),
+            ({"startDate": "2026-03-10", "endDate": "2026-03-10"}, ["first"]),
+            ({"startDate": "2026-03-11"}, ["after", "last"]),
+            ({"endDate": "2026-03-10"}, ["first", "before"]),
+            ({"startDate": "2027-01-01", "endDate": "9999-12-31"}, []),
+            ({"startDate": None, "endDate": None}, ["after", "last", "first", "before"]),
+        )
+        for dates, names in cases:
+            expected = [f"{name}@example.com" for name in names]
+            with self.subTest(dates=dates):
+                self.assertEqual((await self.export("csv", dates))[0], 200)
+                self.assertEqual([row[1] for row in self.csv_rows()[1:]], expected)
+                self.assertEqual((await self.export("xlsx", dates))[0], 200)
+                self.assertEqual([row[1][1] for row in self.xlsx_rows()[1:]], expected)
+        events = [data for _, data in await self.audits()]
+        self.assertEqual(len(events), 2 * len(cases))
+        for data in events:
+            self.assertEqual(set(data), {"event", "timestamp", "ip", "user_agent"})
+
+    async def test_invalid_date_ranges_are_refused_and_not_logged(self):
+        for dates in ({"startDate": "2026-03-11", "endDate": "2026-03-10"},
+                      {"startDate": "2026-02-30"}, {"endDate": "10/03/2026"}, {"startDate": ""},
+                      {"startDate": 0}, {"endDate": "2026-03-10T00:00:00"}):
+            for format in ("csv", "xlsx"):
+                with self.subTest(dates=dates, format=format):
+                    status, content = await self.export(format, dates)
+                    self.assertEqual(status, 422)
+                    self.assertIn("valid dates", content)
+                    self.assertNotIn(b"content-disposition", self.headers)
         self.assertEqual(await self.audits(), [])
 
     async def audits(self):

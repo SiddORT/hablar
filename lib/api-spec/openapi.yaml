@@ -586,7 +586,7 @@ paths:
     post:
       operationId: exportWaitlistContacts
       tags: [auth]
-      summary: Download every waitlist contact, newest first; every successful call is audited
+      summary: Download waitlist contacts, all or by signup date, newest first; every successful call is audited
       parameters:
         - $ref: "#/components/parameters/AuthIntent"
       requestBody:
@@ -596,7 +596,7 @@ paths:
             schema: {$ref: "#/components/schemas/WaitlistExportInput"}
       responses:
         "200":
-          description: The complete waitlist as an attachment with a dated filename
+          description: The matching contacts as an attachment with a dated filename
           headers:
             Content-Disposition:
               schema: {type: string}
@@ -607,7 +607,7 @@ paths:
               schema: {type: string, format: binary}
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
-        "422": {description: Unknown format}
+        "422": {description: "Unknown format, invalid date or start date after end date"}
   /auth/logs:
     get:
       operationId: getAdminLogs
@@ -981,6 +981,14 @@ components:
       required: [format]
       properties:
         format: {type: string, enum: [csv, xlsx]}
+        startDate:
+          type: string
+          format: date
+          description: Inclusive first signup date in the system timezone; omit for no lower bound
+        endDate:
+          type: string
+          format: date
+          description: Inclusive last signup date in the system timezone; omit for no upper bound
     WaitlistContact:
       type: object
       required: [id, email, phone, signedUpAt]

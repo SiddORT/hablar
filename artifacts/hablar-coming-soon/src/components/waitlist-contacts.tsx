@@ -46,20 +46,46 @@ export function WaitlistContacts({ onAuthLost, when }: Props) {
   const exportRef = useRef<AbortController | null>(null);
   useEffect(() => () => exportRef.current?.abort(), []);
 
+  // Signup dates limit exports only; the table always lists every contact.
+  const [range, setRange] = useState({ startDate: '', endDate: '' });
+  const [rangeError, setRangeError] = useState<string | null>(null);
+  const startRef = useRef<HTMLInputElement>(null);
+  const endRef = useRef<HTMLInputElement>(null);
+
+  function changeRange(next: Partial<typeof range>) {
+    setRange((r) => ({ ...r, ...next }));
+    setRangeError(null);
+  }
+
+  function clearRange() {
+    // Also wipe half-typed dates, which state holds as '' already.
+    for (const ref of [startRef, endRef]) if (ref.current) ref.current.value = '';
+    changeRange({ startDate: '', endDate: '' });
+  }
+
   // Fetched directly, not through the generated function, to read the server's dated filename.
   async function exportFile(format: Format) {
     if (exportRef.current) return;
+    // A half-typed date reads as blank, which would silently export everyone.
+    const invalid = [startRef, endRef].some((ref) => ref.current?.validity.badInput)
+      ? 'Enter complete, valid dates or clear them.'
+      : range.startDate && range.endDate && range.startDate > range.endDate
+        ? 'Start date must be on or before end date.'
+        : null;
+    setRangeError(invalid);
+    setExportError(null);
+    if (invalid) return;
     const ctrl = new AbortController();
     exportRef.current = ctrl;
     setExporting(format);
-    setExportError(null);
     try {
       const response = await fetch(getExportWaitlistContactsUrl(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Hablar-Intent': 'admin' },
         credentials: 'same-origin',
         cache: 'no-store',
-        body: JSON.stringify({ format }),
+        // Blank dates are left out, so no range means every contact.
+        body: JSON.stringify({ format, startDate: range.startDate || undefined, endDate: range.endDate || undefined }),
         signal: ctrl.signal,
       });
       if (response.status === 401 || response.status === 403) {
@@ -135,6 +161,26 @@ export function WaitlistContacts({ onAuthLost, when }: Props) {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+      </div>
+
+      <div className="aw-filters" role="group" aria-label="Signup dates to export">
+        <div className="aw-filter-field">
+          <label htmlFor="aw-export-start">Export signups from</label>
+          <input id="aw-export-start" ref={startRef} type="date" value={range.startDate} max={range.endDate || undefined}
+            onChange={(e) => changeRange({ startDate: e.target.value })} aria-invalid={!!rangeError}
+            aria-describedby={rangeError ? 'aw-export-range-error' : 'aw-export-range-hint'} data-testid="input-export-start-date" />
+        </div>
+        <div className="aw-filter-field">
+          <label htmlFor="aw-export-end">To (inclusive)</label>
+          <input id="aw-export-end" ref={endRef} type="date" value={range.endDate} min={range.startDate || undefined}
+            onChange={(e) => changeRange({ endDate: e.target.value })} aria-invalid={!!rangeError}
+            aria-describedby={rangeError ? 'aw-export-range-error' : 'aw-export-range-hint'} data-testid="input-export-end-date" />
+        </div>
+        <div className="aw-filter-actions">
+          <button type="button" className="aw-btn" onClick={clearRange} data-testid="button-clear-export-dates">Clear dates</button>
+        </div>
+        <p id="aw-export-range-hint" className="aw-muted aw-filter-error">Leave both blank to export every contact. Dates do not filter the table below.</p>
+        {rangeError && <p id="aw-export-range-error" className="form-status form-status--error aw-filter-error" role="alert">{rangeError}</p>}
       </div>
 
       {exportError && <p className="form-status form-status--error" role="alert" data-testid="text-export-error">{exportError}</p>}

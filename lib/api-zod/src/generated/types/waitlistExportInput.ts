@@ -9,4 +9,8 @@ import type { WaitlistExportInputFormat } from './waitlistExportInputFormat';
 
 export interface WaitlistExportInput {
   format: WaitlistExportInputFormat;
+  /** Inclusive first signup date in the system timezone; omit for no lower bound */
+  startDate?: Date;
+  /** Inclusive last signup date in the system timezone; omit for no upper bound */
+  endDate?: Date;
 }

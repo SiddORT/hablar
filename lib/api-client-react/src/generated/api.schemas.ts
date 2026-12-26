@@ -323,6 +323,10 @@ export const WaitlistExportInputFormat = {
 
 export interface WaitlistExportInput {
   format: WaitlistExportInputFormat;
+  /** Inclusive first signup date in the system timezone; omit for no lower bound */
+  startDate?: string;
+  /** Inclusive last signup date in the system timezone; omit for no upper bound */
+  endDate?: string;
 }
 
 export interface WaitlistContact {

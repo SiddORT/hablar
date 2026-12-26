@@ -11,6 +11,7 @@ import smtplib
 import uuid
 from contextlib import suppress
 from contextlib import asynccontextmanager
+from datetime import date
 from functools import lru_cache
 from typing import Annotated, Literal
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
@@ -297,6 +298,25 @@ class WaitlistExportInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     format: Literal["csv", "xlsx"]
+    # Inclusive signup dates in the system timezone; omitted means unbounded.
+    startDate: date | None = None
+    endDate: date | None = None
+
+    @field_validator("startDate", "endDate", mode="before")
+    @classmethod
+    def calendar_date_only(cls, value):
+        # Pydantic would otherwise also accept timestamps and date-times.
+        if value is not None and not (
+            isinstance(value, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", value)
+        ):
+            raise ValueError("Use a YYYY-MM-DD date.")
+        return value
+
+    @model_validator(mode="after")
+    def ordered_range(self) -> "WaitlistExportInput":
+        if self.startDate and self.endDate and self.startDate > self.endDate:
+            raise ValueError("Start date must be on or before end date.")
+        return self
 
 
 def _require_launch_operator(request: Request) -> None:
@@ -426,7 +446,7 @@ async def validation_error_handler(
                  if _request.url.path.startswith("/api/auth/issues")
                  else "Enter a language name of 1–100 characters and a valid status, page, and page size."
                  if _request.url.path.startswith("/api/auth/languages")
-                 else "Choose CSV or Excel."
+                 else "Choose CSV or Excel and valid dates, with the start date on or before the end date."
                  if _request.url.path == "/api/auth/waitlist/export"
                  else "Choose a valid page and page size."
                  if _request.url.path.startswith("/api/auth/waitlist")
@@ -670,7 +690,7 @@ async def view_waitlist_contacts(request: Request, payload: WaitlistViewInput):
 
 @app.post("/api/auth/waitlist/export")
 async def export_waitlist_contacts(request: Request, payload: WaitlistExportInput):
-    """Superadmin only. Every contact in one file; every export is audited."""
+    """Superadmin only. All or a signup date range in one file; every export is audited."""
     require_intent(request)
     display = await load_display_settings(request.app.state.db_pool)
     # One transaction: if the audit entry cannot be saved, no contacts are returned.
@@ -685,6 +705,13 @@ async def export_waitlist_contacts(request: Request, payload: WaitlistExportInpu
             ORDER BY created_at DESC, id DESC
             """
         )
+        if payload.startDate or payload.endDate:
+            start, end = payload.startDate or date.min, payload.endDate or date.max
+            # The signup's calendar date as shown in the system timezone.
+            records = [
+                record for record in records
+                if start <= record["created_at"].astimezone(display.zone).date() <= end
+            ]
         rows = [
             (
                 *(

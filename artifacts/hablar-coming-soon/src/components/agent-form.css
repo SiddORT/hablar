@@ -120,7 +120,7 @@ html .agent-auth-card .admin-form .contact-input:focus-visible { background: #ff
 @media (max-width: 900px) {
   .register-split { grid-template-columns: minmax(0, 1fr); max-width: 680px; }
   .register-art { height: 220px; min-height: 0; }
-  .register-art__image { object-position: center 70%; }
+  .register-art__image { object-position: center 80%; }
   .register-logo { top: 12px; left: 12px; width: 112px; padding: 6px 10px; }
   .agent-card { padding: 22px 28px 10px; }
 }

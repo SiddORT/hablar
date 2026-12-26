@@ -7,7 +7,7 @@ import {
 import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff } from 'lucide-react';
 import { BrandLogo } from '@/components/brand-logo';
 import { PortalShell } from '@/components/portal-shell';
-import listeningArt from '@/assets/agent-register-listening.webp';
+import listeningArt from '@/assets/agent-register-armchairs.webp';
 import { Rainbow } from '@/components/rainbow-text';
 
 const WRITE = { headers: { 'X-Hablar-Intent': 'agent' }, credentials: 'same-origin' as const };
@@ -32,7 +32,7 @@ function AgentCard({ children, busy = false, split = false }: { children: ReactN
       {split ? (
         <div className="register-split">
           <div className="register-art">
-            <img className="register-art__image" src={listeningArt} alt="Illustration of two people talking and listening over tea" width={900} height={1200} />
+            <img className="register-art__image" src={listeningArt} alt="Illustration of two empty armchairs and two steaming cups on a small table by an arched sunset window, with speech bubbles and plants" width={900} height={1200} />
             <Link href="/" className="register-logo" aria-label="HABLAR home">
               <BrandLogo src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`} alt="HABLAR — Your safe space to express" />
             </Link>

@@ -180,6 +180,17 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         auto_filter = sheet.find("m:autoFilter", ns)
         return auto_filter.get("ref") if auto_filter is not None else None
 
+    def xlsx_print_title_rows(self):
+        """Print-title row settings declared for the workbook's worksheet."""
+        ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        with zipfile.ZipFile(io.BytesIO(self.content)) as book:
+            workbook = ElementTree.fromstring(book.read("xl/workbook.xml"))
+        return [
+            defined_name.text
+            for defined_name in workbook.findall(".//m:definedName", ns)
+            if defined_name.get("name") == "_xlnm.Print_Titles"
+        ]
+
     async def test_exports_hold_every_contact_newest_first_and_are_logged(self):
         # More than the largest page, so a paged export would be caught.
         for index in range(105):
@@ -206,6 +217,7 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
             (color.removeprefix("#"), True, "151417", "solid")
             for color in XLSX_HEADER_COLORS[:4]
         ])
+        self.assertEqual(self.xlsx_print_title_rows(), ["Waitlist!$1:$1"])
         self.assertEqual(len(book), 108)
         self.assertEqual(self.xlsx_filter_range(), "A1:D108")
         self.assertEqual(book[1][:3], [("number", "1"), ("text", ""), ("text", PHONE)])
@@ -249,6 +261,7 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.csv_rows(), [["Sr. No.", "Email", "Phone", "Signed up"]])
         self.assertEqual((await self.export("xlsx"))[0], 200)
         self.assertEqual(len(self.xlsx_rows()), 1)
+        self.assertEqual(self.xlsx_print_title_rows(), ["Waitlist!$1:$1"])
         self.assertEqual(self.xlsx_header_styles(), [
             (color.removeprefix("#"), True, "151417", "solid")
             for color in XLSX_HEADER_COLORS[:4]
@@ -542,6 +555,7 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(rows[1][2], "'=1+1")
                     else:
                         rows = [[text for _, text in row] for row in self.xlsx_rows()]
+                        self.assertEqual(self.xlsx_print_title_rows(), ["'Download Logs'!$1:$1"])
                         self.assertEqual(
                             self.xlsx_header_styles(),
                             [(color.removeprefix("#"), True, "151417", "solid")
@@ -564,6 +578,7 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
         status, _ = await self.logs({"format": "xlsx"}, "export")
         self.assertEqual(status, 200)
         self.assertEqual(len(self.xlsx_rows()), 1)
+        self.assertEqual(self.xlsx_print_title_rows(), ["'Download Logs'!$1:$1"])
         self.assertEqual(
             self.xlsx_header_styles(),
             [(color.removeprefix("#"), True, "151417", "solid")

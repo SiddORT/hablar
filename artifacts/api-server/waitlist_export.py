@@ -55,6 +55,7 @@ def xlsx_file(title, headers, widths, rows) -> bytes:
         for column, width in enumerate(widths):
             sheet.set_column(column, column, width)
         sheet.freeze_panes(1, 0)
+        sheet.repeat_rows(0)
         for column, header in enumerate(headers):
             sheet.write(0, column, header, header_formats[column])
         last_row = 0

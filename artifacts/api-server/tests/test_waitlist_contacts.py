@@ -13,8 +13,9 @@ import asyncpg
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fastapi_app import (app, _contact_lookup_hash, _database_connection_args,
                          _encrypt_contact)
-from auth_crypto import VERSION, decrypt, encrypt, lookup
-from auth_store import now, stamp
+from auth_crypto import decrypt, lookup
+from auth_store import insert_record, now, stamp, update_record
+from migrate import CONVERSIONS
 
 ROOT = Path(__file__).resolve().parents[3]
 EMAIL, PHONE = "contact@example.com", "+919876543210"
@@ -44,19 +45,18 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
             # Every migration, so the waitlist and audit tables match the real ones.
             for path in sorted((ROOT / "lib/db/drizzle").glob("*.sql")):
                 await conn.execute(path.read_text())
+                if path.name in CONVERSIONS:
+                    await CONVERSIONS[path.name](conn)
             # Guard against touching real data if a migration ever pins a schema.
             self.assertEqual(await conn.fetchval(
                 "SELECT relnamespace::regnamespace::text FROM pg_class "
                 "WHERE oid='waitlist_signups'::regclass"), self.schema)
-            await conn.execute("INSERT INTO roles VALUES($1,$2,$3,$4)",
-                               self.role, lookup("role", str(self.role)),
-                               encrypt("roles", self.role, {"label": "superadmin"}), VERSION)
-            await conn.execute("INSERT INTO users VALUES($1,$2,$3,$4,$5)",
-                               self.user, self.role, lookup("email", str(self.user)),
-                               encrypt("users", self.user, {"enabled": True}), VERSION)
-            await conn.execute("INSERT INTO auth_sessions VALUES($1,$2,$3,$4,$5)",
-                               self.sid, self.user, lookup("session", self.token),
-                               encrypt("auth_sessions", self.sid, session), VERSION)
+            await insert_record(conn, "roles", self.role, {"label": "superadmin"},
+                                id=self.role, lookup_hash=lookup("role", str(self.role)))
+            await insert_record(conn, "users", self.user, {"enabled": True}, id=self.user,
+                                role_id=self.role, email_lookup_hash=lookup("email", str(self.user)))
+            await insert_record(conn, "auth_sessions", self.sid, session,
+                                id=self.sid, user_id=self.user, token_hash=lookup("session", self.token))
             for field, value, age in (("email", EMAIL, 2), ("phone", PHONE, 1)):
                 await conn.execute(
                     f"INSERT INTO waitlist_signups ({field}_ciphertext, {field}_lookup_hash,"
@@ -127,8 +127,7 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(status, expected)
             self.assertNotIn(EMAIL, content)
         self.assertEqual((await self.view({"pageSize": 101}))[0], 422)
-        await self.pool.execute("UPDATE roles SET payload=$2 WHERE id=$1", self.role,
-                                encrypt("roles", self.role, {"label": "listener"}))
+        await update_record(self.pool, "roles", self.role, {"label": "listener"})
         status, content = await self.view()
         self.assertEqual(status, 401)
         self.assertNotIn(EMAIL, content)

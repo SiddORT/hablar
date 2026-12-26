@@ -13,7 +13,9 @@ import asyncpg
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fastapi_app import app, _database_connection_args
-from auth_crypto import VERSION, encrypt, lookup
+from auth_crypto import lookup
+from auth_store import insert_record, update_record
+from migrate import CONVERSIONS
 from auth_store import now, stamp
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -34,16 +36,17 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
         async with self.pool.acquire() as conn:
             # 0008 alters all three tables; each must exist here, never fall through to public.
             for filename in ("0001_admin_auth.sql", "0002_languages.sql", "0003_issues.sql",
-                            "0004_optional_issue_description.sql", "0007_agents.sql", "0008_audit_details.sql"):
+                            "0004_optional_issue_description.sql", "0007_agents.sql", "0008_audit_details.sql",
+                            "0009_encrypted_columns.sql"):
                 await conn.execute((ROOT / "lib/db/drizzle" / filename).read_text())
+                if filename in CONVERSIONS:
+                    await CONVERSIONS[filename](conn)
             self.role, self.user, self.sid = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
             self.token = secrets.token_urlsafe(32)
-            await conn.execute("INSERT INTO roles VALUES($1,$2,$3,$4)",
-                               self.role, lookup("role", str(self.role)),
-                               encrypt("roles", self.role, {"label": "superadmin"}), VERSION)
-            await conn.execute("INSERT INTO users VALUES($1,$2,$3,$4,$5)",
-                               self.user, self.role, lookup("email", str(self.user)),
-                               encrypt("users", self.user, {"enabled": True}), VERSION)
+            await insert_record(conn, "roles", self.role, {"label": "superadmin"},
+                                id=self.role, lookup_hash=lookup("role", str(self.role)))
+            await insert_record(conn, "users", self.user, {"enabled": True}, id=self.user,
+                                role_id=self.role, email_lookup_hash=lookup("email", str(self.user)))
             at = now()
             self.session = {
                 "start_time": stamp(at), "last_activity": stamp(at),
@@ -52,9 +55,8 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
                 "stop_time": None, "stop_reason": None, "processed_at": None,
                 "login_event_id": str(uuid.uuid4()), "logout_event_id": None,
             }
-            await conn.execute("INSERT INTO auth_sessions VALUES($1,$2,$3,$4,$5)",
-                               self.sid, self.user, lookup("session", self.token),
-                               encrypt("auth_sessions", self.sid, self.session), VERSION)
+            await insert_record(conn, "auth_sessions", self.sid, self.session,
+                                id=self.sid, user_id=self.user, token_hash=lookup("session", self.token))
 
     async def asyncTearDown(self):
         app.state.db_pool = self.previous_pool
@@ -111,15 +113,12 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await self.request(method, suffix, body, intent=False))[0], 403)
                 self.assertEqual((await self.request(method, suffix, body, origin="https://evil.invalid"))[0], 403)
                 self.assertEqual((await self.request(method, suffix, body, site="cross-site"))[0], 403)
-        await self.pool.execute("UPDATE roles SET payload=$2 WHERE id=$1", self.role,
-                                encrypt("roles", self.role, {"label": "listener"}))
+        await update_record(self.pool, "roles", self.role, {"label": "listener"})
         self.assertEqual((await self.request())[0], 401)
-        await self.pool.execute("UPDATE roles SET payload=$2 WHERE id=$1", self.role,
-                                encrypt("roles", self.role, {"label": "superadmin"}))
+        await update_record(self.pool, "roles", self.role, {"label": "superadmin"})
         self.session["idle_deadline"] = stamp(now() - timedelta(seconds=1))
-        await self.pool.execute("UPDATE auth_sessions SET token_hash=$2,payload=$3 WHERE id=$1",
-                                self.sid, lookup("session", self.token),
-                                encrypt("auth_sessions", self.sid, self.session))
+        await update_record(self.pool, "auth_sessions", self.sid, self.session,
+                            token_hash=lookup("session", self.token))
         self.assertEqual((await self.request())[0], 401)
         self.assertEqual(await self.pool.fetchval("SELECT count(*) FROM languages"), 0)
 
@@ -188,8 +187,7 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
                          (201, "Superadmin", None, None))
         for forged in ("createdBy", "updatedBy", "updatedAt"):
             self.assertEqual((await self.request("POST", body={"name": "Forged", forged: "x"}))[0], 422)
-        await self.pool.execute("UPDATE users SET payload=$2 WHERE id=$1", self.user,
-                                encrypt("users", self.user, {"enabled": True, "display_name": "Meera"}))
+        await update_record(self.pool, "users", self.user, {"enabled": True, "display_name": "Meera"})
         _, edited = await self.request("PUT", "/" + item["id"], {"name": "Telugu"})
         self.assertEqual((edited["createdAt"], edited["updatedBy"]), (item["createdAt"], "Meera"))
         self.assertGreater(edited["updatedAt"], edited["createdAt"])

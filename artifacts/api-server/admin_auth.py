@@ -11,9 +11,9 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from auth_crypto import VERSION, decrypt, encrypt, lookup, password_hash, password_matches
-from auth_store import (audit, duration, expired, flush_logout, instant, now, save_session,
-                        stamp, stop)
+from auth_crypto import VERSION, decrypt, decrypt_value, lookup, password_hash, password_matches
+from auth_store import (audit, duration, expired, flush_logout, insert_record, instant, now,
+                        save_session, stamp, stop)
 from display_settings import DisplaySettings, load_display_settings
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -94,19 +94,28 @@ async def throttle(pool, email, ip):
     blocked = False
     async with pool.acquire() as conn, conn.transaction():
         for digest, limit in keys:
-            record_id = digest.hex()
+            # The row carries no data itself: it serializes attempts for this key.
             await conn.execute(
-                "INSERT INTO auth_throttles VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
-                digest, encrypt("auth_throttles", record_id, {"attempts": []}), VERSION)
-            row = await conn.fetchrow(
-                "SELECT * FROM auth_throttles WHERE lookup_hash=$1 FOR UPDATE", digest)
-            data = decrypt("auth_throttles", row, record_id)
-            attempts = [t for t in data["attempts"] if (at - instant(t)).total_seconds() < 900]
-            blocked |= len(attempts) >= limit
-            if len(attempts) < limit:
-                attempts.append(stamp(at))
-            await conn.execute("UPDATE auth_throttles SET payload=$2,key_version=$3 WHERE lookup_hash=$1",
-                               digest, encrypt("auth_throttles", record_id, {"attempts": attempts}), VERSION)
+                "INSERT INTO auth_throttles(lookup_hash,key_version) VALUES($1,$2) "
+                "ON CONFLICT DO NOTHING", digest, VERSION)
+            await conn.fetchrow(
+                "SELECT lookup_hash FROM auth_throttles WHERE lookup_hash=$1 FOR UPDATE", digest)
+            recent, stale = 0, []
+            for row in await conn.fetch(
+                    "SELECT * FROM auth_throttle_attempts WHERE throttle_lookup_hash=$1", digest):
+                if (at - instant(decrypt("auth_throttle_attempts", row)["attempted_at"])
+                        ).total_seconds() < 900:
+                    recent += 1
+                else:
+                    stale.append(row["id"])
+            if stale:
+                await conn.execute("DELETE FROM auth_throttle_attempts WHERE id = ANY($1::uuid[])", stale)
+            blocked |= recent >= limit
+            if recent < limit:
+                attempt_id = uuid.uuid4()
+                await insert_record(conn, "auth_throttle_attempts", attempt_id,
+                                    {"attempted_at": stamp(at)},
+                                    id=attempt_id, throttle_lookup_hash=digest)
     if blocked:
         raise HTTPException(429, "Too many sign-in attempts. Try again later.",
                             headers={"Retry-After": "900"})
@@ -114,13 +123,14 @@ async def throttle(pool, email, ip):
 
 async def authorized(conn, row):
     user = await conn.fetchrow(
-        "SELECT u.*,r.payload AS role_payload,r.key_version AS role_version "
+        "SELECT u.id,u.role_id,u.enabled,u.key_version,"
+        "r.label AS role_label,r.key_version AS role_version "
         "FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=$1", row["user_id"])
     if not user:
         return False
-    role = decrypt("roles", {"id": user["role_id"], "payload": user["role_payload"],
-                            "key_version": user["role_version"]})
-    return decrypt("users", user).get("enabled") is True and role["label"] == "superadmin"
+    label = decrypt_value("roles", user["role_id"], "label", user["role_label"], user["role_version"])
+    enabled = decrypt_value("users", user["id"], "enabled", user["enabled"], user["key_version"])
+    return enabled is True and label == "superadmin"
 
 
 async def locked_session(conn, request):
@@ -182,9 +192,8 @@ async def login(request: Request, payload: LoginInput):
                    "absolute_deadline": stamp(absolute), "stop_time": None,
                    "stop_reason": None, "processed_at": None,
                    "login_event_id": str(event_id), "logout_event_id": None}
-        await conn.execute("INSERT INTO auth_sessions VALUES($1,$2,$3,$4,$5)",
-                           sid, user["id"], lookup("session", token),
-                           encrypt("auth_sessions", sid, content), VERSION)
+        await insert_record(conn, "auth_sessions", sid, content,
+                            id=sid, user_id=user["id"], token_hash=lookup("session", token))
         await audit(conn, event_id, user["id"], sid,
                     {"event": "login", "timestamp": stamp(at), **details})
     response = JSONResponse(session_response(content))
@@ -206,17 +215,20 @@ STOP_REASONS = {"logout": "Signed out", "idle_timeout": "Timed out",
                 "absolute_expiry": "Session limit reached", "revocation": "Ended by system"}
 
 
+# The columns needed to show a session's or actor's name.
+NAME_COLUMNS = ("u.display_name AS user_display_name, u.name AS user_full_name, "
+                "u.key_version AS user_version, u.role_id, r.label AS role_label, "
+                "r.key_version AS role_version")
+
+
 def session_user_name(row):
-    user_data = decrypt("users", {
-        "id": row["user_id"], "payload": row["user_payload"],
-        "key_version": row["user_version"],
-    }) if row.get("user_payload") is not None else {}
-    role_data = decrypt("roles", {
-        "id": row["role_id"], "payload": row["role_payload"],
-        "key_version": row["role_version"],
-    }) if row.get("role_payload") is not None else {}
-    return (user_data.get("display_name") or user_data.get("name")
-            or role_data.get("label", "").capitalize() or "Unknown user")
+    for column, alias in (("display_name", "user_display_name"), ("name", "user_full_name")):
+        name = decrypt_value("users", row["user_id"], column, row.get(alias), row.get("user_version"))
+        if name:
+            return name
+    label = decrypt_value("roles", row.get("role_id"), "label", row.get("role_label"),
+                          row.get("role_version"))
+    return (label or "").capitalize() or "Unknown user"
 
 
 async def user_names(conn, ids):
@@ -225,8 +237,7 @@ async def user_names(conn, ids):
     if not ids:
         return {}
     rows = await conn.fetch(
-        "SELECT u.id AS user_id, u.payload AS user_payload, u.key_version AS user_version, "
-        "u.role_id, r.payload AS role_payload, r.key_version AS role_version "
+        f"SELECT u.id AS user_id, {NAME_COLUMNS} "
         "FROM users u LEFT JOIN roles r ON r.id=u.role_id WHERE u.id = ANY($1::uuid[])", ids)
     return {row["user_id"]: session_user_name(row) for row in rows}
 
@@ -276,8 +287,7 @@ async def activity_logs(
         # pagination, so matching records outside the first page are included.
         while len(rows) <= limit:
             batch = await conn.fetch(
-                "SELECT s.*, u.payload AS user_payload, u.key_version AS user_version, "
-                "u.role_id, r.payload AS role_payload, r.key_version AS role_version "
+                f"SELECT s.*, {NAME_COLUMNS} "
                 "FROM auth_sessions s LEFT JOIN users u ON u.id=s.user_id "
                 "LEFT JOIN roles r ON r.id=u.role_id "
                 "WHERE ($1::uuid IS NULL OR s.id < $1::uuid) "
@@ -309,7 +319,7 @@ async def activity_logs(
         grouped.setdefault(event["session_id"], []).append({
             "id": str(event["id"]), "event": data["event"],
             "timestamp": data["timestamp"], "ip": data.get("ip"),
-            "userAgent": data.get("user_agent", ""),
+            "userAgent": data.get("user_agent") or "",
         })
     items = []
     for row in page:

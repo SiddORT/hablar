@@ -2,7 +2,6 @@
 import base64
 import hashlib
 import hmac
-import json
 import os
 from functools import lru_cache
 
@@ -28,18 +27,89 @@ def lookup(kind: str, value: str) -> bytes:
     return hmac.new(key("lookup"), f"{kind}:{value}".encode(), hashlib.sha256).digest()
 
 
-def encrypt(table: str, record_id, payload: dict) -> bytes:
+# Every encrypted column, mapped to the field it holds. A dot marks a nested field.
+FIELDS = {
+    "agents": {
+        "name": "name", "date_of_birth": "dateOfBirth", "pincode": "pincode", "city": "city",
+        "state": "state", "country": "country", "address_line1": "addressLine1",
+        "address_line2": "addressLine2", "email": "email", "mobile_country": "mobileCountry",
+        "mobile": "mobile",
+    },
+    "users": {
+        "email": "email", "name": "name", "display_name": "display_name", "enabled": "enabled",
+        "created_at": "created_at", "password_algorithm": "verifier.algorithm",
+        "password_salt": "verifier.salt", "password_digest": "verifier.digest",
+    },
+    "roles": {"label": "label", "created_at": "created_at"},
+    "auth_sessions": {
+        **{name: name for name in (
+            "start_time", "last_activity", "idle_deadline", "absolute_deadline", "stop_time",
+            "stop_reason", "processed_at", "login_event_id", "logout_event_id")},
+        "pending_logout_event": "pending_logout.event",
+        "pending_logout_timestamp": "pending_logout.timestamp",
+        "pending_logout_ip": "pending_logout.ip",
+        "pending_logout_user_agent": "pending_logout.user_agent",
+    },
+    "auth_audit": {"event": "event", "occurred_at": "timestamp", "ip": "ip",
+                   "user_agent": "user_agent"},
+    "auth_throttle_attempts": {"attempted_at": "attempted_at"},
+}
+BOOLEAN_COLUMNS = {("users", "enabled")}
+
+
+def encrypt_value(table: str, record_id, column: str, value) -> bytes | None:
+    """One value, bound to its table, record, column and key version."""
+    if value is None:
+        return None
+    boolean = (table, column) in BOOLEAN_COLUMNS
+    if type(value) is not (bool if boolean else str):
+        raise TypeError(f"Unexpected value type for {table}.{column}")
+    text = ("true" if value else "false") if boolean else value
     nonce = os.urandom(12)
-    aad = f"{table}:{record_id}:payload:v{VERSION}".encode()
-    return nonce + AESGCM(key("payload")).encrypt(
-        nonce, json.dumps(payload, separators=(",", ":")).encode(), aad)
+    aad = f"{table}:{record_id}:{column}:v{VERSION}".encode()
+    return nonce + AESGCM(key("payload")).encrypt(nonce, text.encode(), aad)
+
+
+def decrypt_value(table: str, record_id, column: str, value, version: int):
+    if value is None:
+        return None
+    aad = f"{table}:{record_id}:{column}:v{version}".encode()
+    value = bytes(value)
+    text = AESGCM(key("payload", version)).decrypt(value[:12], value[12:], aad).decode()
+    return text == "true" if (table, column) in BOOLEAN_COLUMNS else text
+
+
+def seal(table: str, record_id, data: dict) -> dict:
+    """Encrypted column values for a whole record; absent fields stay NULL."""
+    flat = {}
+    for name, value in data.items():
+        if isinstance(value, dict):
+            flat.update({f"{name}.{inner}": item for inner, item in value.items()})
+        elif value is not None:
+            flat[name] = value
+    unknown = set(flat) - set(FIELDS[table].values())
+    if unknown:
+        # Never drop a value silently: it needs a column first.
+        raise ValueError(f"No column for {table} fields: {sorted(unknown)}")
+    return {column: encrypt_value(table, record_id, column, flat.get(field))
+            for column, field in FIELDS[table].items()}
 
 
 def decrypt(table: str, row, record_id=None) -> dict:
-    version = row["key_version"]
-    aad = f"{table}:{record_id or row['id']}:payload:v{version}".encode()
-    value = bytes(row["payload"])
-    return json.loads(AESGCM(key("payload", version)).decrypt(value[:12], value[12:], aad))
+    """The record's fields. Empty columns read as None; an empty group is omitted."""
+    record_id = record_id or row["id"]
+    data, groups = {}, {}
+    for column, field in FIELDS[table].items():
+        value = decrypt_value(table, record_id, column, row[column], row["key_version"])
+        group, _, inner = field.rpartition(".")
+        if group:
+            groups.setdefault(group, {})[inner] = value
+        else:
+            data[field] = value
+    for group, values in groups.items():
+        if any(value is not None for value in values.values()):
+            data[group] = values
+    return data
 
 
 def password_hash(password: str) -> dict:

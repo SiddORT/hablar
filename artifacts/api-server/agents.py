@@ -1,6 +1,6 @@
 """Agent (listener) records: superadmin management and public self-registration.
 
-Personal fields are encrypted as one payload bound to the record; email and mobile
+Each personal field is encrypted in its own column, bound to the record; email and mobile
 additionally have keyed lookup hashes so duplicates can be rejected.
 """
 import logging
@@ -16,7 +16,8 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from slowapi import Limiter
 
 from admin_auth import actor_names, client_details, locked_session, require_intent, unauthorized
-from auth_crypto import VERSION, decrypt, encrypt, lookup
+from auth_crypto import FIELDS, decrypt, decrypt_value, lookup
+from auth_store import insert_record, update_record
 from email_delivery import agent_registration_message, email_configuration, send_email
 from pincodes import PINCODE_PATTERN, LookupUnavailable, lookup_pincode
 
@@ -91,7 +92,7 @@ def age_on(born: date, today: date) -> int:
 
 
 async def resolved(payload: AgentInput) -> dict:
-    """The stored payload, with city, state and country taken from the pincode."""
+    """The fields to store, with city, state and country taken from the pincode."""
     # Birthdays are counted by the date in India, whatever the server's time zone.
     if age_on(payload.dateOfBirth, datetime.now(INDIA).date()) < MINIMUM_AGE:
         raise HTTPException(422, UNDER_AGE)
@@ -112,26 +113,31 @@ def agent(row, names):
     # Admin-added agents from before creators were recorded keep showing "Admin".
     creator = "Self-registered" if row["source"] == "self" else names.get(row["created_by"]) or "Admin"
     changed = row["updated_at"] != row["created_at"]
-    return {"id": str(row["id"]), **decrypt("agents", row), "source": row["source"],
+    data = {field: value for field, value in decrypt("agents", row).items() if value is not None}
+    return {"id": str(row["id"]), **data, "source": row["source"],
             "status": row["status"], "createdAt": row["created_at"].isoformat(),
             "createdBy": creator, "updatedBy": names.get(row["updated_by"]),
             "updatedAt": row["updated_at"].isoformat() if changed else None}
 
 
-def sealed(agent_id, data):
-    return (encrypt("agents", agent_id, data), VERSION,
-            lookup("agent-email", data["email"]), lookup("agent-mobile", data["mobile"]))
+def lookups(data):
+    return {"email_lookup_hash": lookup("agent-email", data["email"]),
+            "mobile_lookup_hash": lookup("agent-mobile", data["mobile"])}
 
 
 async def insert(conn, data, source, status, created_by=None):
     agent_id = uuid.uuid4()
-    return await conn.fetchrow(
-        "INSERT INTO agents(id,payload,key_version,email_lookup_hash,mobile_lookup_hash,source,status,created_by) "
-        "VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *",
-        agent_id, *sealed(agent_id, data), source, status, created_by)
+    return await insert_record(conn, "agents", agent_id, data, id=agent_id, **lookups(data),
+                               source=source, status=status, created_by=created_by)
 
 
 SEARCHED = ("name", "email", "mobile", "pincode", "city", "state")
+COLUMN_OF = {field: column for column, field in FIELDS["agents"].items()}
+
+
+def matches(row, term):
+    return any(term in (decrypt_value("agents", row["id"], COLUMN_OF[field], row[COLUMN_OF[field]],
+                                      row["key_version"]) or "").lower() for field in SEARCHED)
 
 
 @router.get("")
@@ -151,12 +157,7 @@ async def list_agents(
     # Searchable fields are encrypted, so match after decrypting and before paging.
     term = search.strip().lower()
     if term:
-        matches = []
-        for row in rows:
-            data = decrypt("agents", row)
-            if any(term in data[field].lower() for field in SEARCHED):
-                matches.append(row)
-        rows = matches
+        rows = [row for row in rows if matches(row, term)]
     total = len(rows)
     pages = max(1, (total + pageSize - 1) // pageSize)
     page = min(page, pages)
@@ -194,9 +195,8 @@ async def update_agent(id: UUID, request: Request, payload: AgentInput):
     require_intent(request)
     data = await resolved(payload)
     # Editing never changes how the agent was added or whether they are active.
-    return await mutate(request, lambda conn, actor: conn.fetchrow(
-        "UPDATE agents SET payload=$2,key_version=$3,email_lookup_hash=$4,mobile_lookup_hash=$5,"
-        "updated_by=$6,updated_at=now() WHERE id=$1 RETURNING *", id, *sealed(id, data), actor))
+    return await mutate(request, lambda conn, actor: update_record(
+        conn, "agents", id, data, ",updated_at=now()", **lookups(data), updated_by=actor))
 
 
 @router.patch("/{id}/status")

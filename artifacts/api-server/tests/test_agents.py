@@ -15,8 +15,10 @@ from pydantic import ValidationError
 os.environ.setdefault("SESSION_SECRET", "test-only-session-secret-32-bytes-long")
 
 import agents
-from auth_crypto import VERSION, encrypt, lookup
+from auth_crypto import lookup
+from auth_store import insert_record
 import email_delivery
+from migrate import CONVERSIONS
 import pincodes
 from fastapi_app import _database_connection_args
 
@@ -32,10 +34,10 @@ def details(**changes):
 async def add_admin(conn, name):
     """A stored user for the mocked session, so creator ids resolve to a name."""
     role, user = uuid.uuid4(), uuid.uuid4()
-    await conn.execute("INSERT INTO roles VALUES($1,$2,$3,$4)", role, lookup("role", str(role)),
-                       encrypt("roles", role, {"label": "superadmin"}), VERSION)
-    await conn.execute("INSERT INTO users VALUES($1,$2,$3,$4,$5)", user, role, lookup("email", str(user)),
-                       encrypt("users", user, {"enabled": True, "display_name": name}), VERSION)
+    await insert_record(conn, "roles", role, {"label": "superadmin"},
+                        id=role, lookup_hash=lookup("role", str(role)))
+    await insert_record(conn, "users", user, {"enabled": True, "display_name": name},
+                        id=user, role_id=role, email_lookup_hash=lookup("email", str(user)))
     return user
 
 
@@ -111,8 +113,11 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
         self.pool = await asyncpg.create_pool(**args, min_size=1, max_size=2)
         async with self.pool.acquire() as conn:
             for filename in ("0001_admin_auth.sql", "0002_languages.sql", "0003_issues.sql",
-                            "0004_optional_issue_description.sql", "0007_agents.sql", "0008_audit_details.sql"):
+                            "0004_optional_issue_description.sql", "0007_agents.sql", "0008_audit_details.sql",
+                            "0009_encrypted_columns.sql"):
                 await conn.execute((Path(__file__).resolve().parents[3] / "lib/db/drizzle" / filename).read_text())
+                if filename in CONVERSIONS:
+                    await CONVERSIONS[filename](conn)
             self.user = await add_admin(conn, "Meera")
         self.request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(db_pool=self.pool)),
                                        client=SimpleNamespace(host="127.0.0.1"), headers={})
@@ -213,6 +218,7 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
         await self.register()
         async with self.pool.acquire() as conn:
             row = await conn.fetchrow("SELECT * FROM agents")
+        self.assertNotIn("payload", row.keys())
         stored = b" ".join(bytes(value) for value in row.values() if isinstance(value, bytes)).lower()
         for secret in (b"asha", b"9876543210", b"560001", b"main road", b"1990-05-20"):
             self.assertNotIn(secret, stored)

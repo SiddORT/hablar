@@ -7,11 +7,15 @@ from pathlib import Path
 
 import asyncpg
 
+from encrypted_columns import CONVERTED_TABLES, convert_payloads
+
 MIGRATIONS = (Path("/app/migrations") if Path("/app/migrations").is_dir()
               else Path(__file__).resolve().parents[2] / "lib/db/drizzle")
 INITIAL = "0000_initial.sql"
 HISTORY = "public.hablar_schema_migrations"
 LOCK_ID = 726184203
+# Data conversions that run in the same transaction as their SQL migration.
+CONVERSIONS = {"0009_encrypted_columns.sql": convert_payloads}
 
 COLUMNS = {
     "waitlist_signups": {
@@ -221,6 +225,8 @@ async def apply(conn):
 
             print(f"Applying {path.name}")
             await conn.execute(path.read_text(encoding="utf-8"))
+            if path.name in CONVERSIONS:
+                await CONVERSIONS[path.name](conn)
             await conn.execute(
                 f"INSERT INTO {HISTORY} (name, checksum) VALUES ($1, $2)",
                 path.name,
@@ -230,9 +236,19 @@ async def apply(conn):
     print("Migrations complete.")
 
 
+async def guard(conn):
+    """Refuse a schema push that would drop documents which are not yet converted."""
+    tables = await conn.fetch(
+        "SELECT table_name FROM information_schema.columns "
+        "WHERE table_schema = current_schema() AND column_name = 'payload' "
+        "AND table_name = ANY($1::text[])", list(CONVERTED_TABLES))
+    if tables:
+        raise SystemExit("Unconverted records found. Run 'migrate.py setup' before any schema push.")
+
+
 async def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("baseline", "apply", "setup"))
+    parser.add_argument("command", choices=("baseline", "apply", "setup", "guard"))
     command = parser.parse_args().command
 
     url = os.environ.get("DATABASE_URL")
@@ -241,6 +257,9 @@ async def main():
 
     conn = await asyncpg.connect(url)
     try:
+        if command == "guard":
+            await guard(conn)
+            return
         await conn.execute("SELECT pg_advisory_lock($1)", LOCK_ID)
         try:
             if command == "baseline":

@@ -15,6 +15,10 @@ No host is deployed and no production database is created.
 - Apply the existing schema in `lib/db/src/schema/` through your normal,
   reviewed database migration process before accepting signups. Startup does
   not create tables, and a healthy API does not prove the signup schema exists.
+- A database created before `0009_encrypted_columns.sql` must be converted with
+  `python migrate.py apply` (never a schema push) before this API version starts.
+  See [Converting an existing database](admin-auth.md#converting-an-existing-database).
+  An API-only update must not skip this step.
 - A stable `SESSION_SECRET` of at least 32 bytes. For an existing database, use
   its **existing secret**. Changing it makes encrypted contacts unreadable and
   changes duplicate-detection hashes; rotation requires a coordinated data

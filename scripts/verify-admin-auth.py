@@ -16,8 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "artifacts/api-server"))
 import asyncpg
 from fastapi_app import app, _database_connection_args
-from auth_crypto import decrypt, encrypt, lookup
-from auth_store import provision, reconcile, revoke_session, now, stamp
+from auth_crypto import decrypt, lookup
+from auth_store import provision, reconcile, revoke_session, now, stamp, update_record
+from migrate import CONVERSIONS
 from admin_auth import COOKIE
 
 
@@ -80,7 +81,10 @@ async def run():
         pool = await asyncpg.create_pool(**args, min_size=1, max_size=3)
         app.state.db_pool = pool
         async with pool.acquire() as conn:
-            await conn.execute((ROOT / "lib/db/drizzle/0001_admin_auth.sql").read_text())
+            for path in sorted((ROOT / "lib/db/drizzle").glob("*.sql")):
+                await conn.execute(path.read_text())
+                if path.name in CONVERSIONS:
+                    await CONVERSIONS[path.name](conn)
         os.environ.pop("ADMIN_BOOTSTRAP_PASSWORD", None)
         await provision(pool)
         assert await pool.fetchval("SELECT count(*) FROM users") == 0
@@ -90,10 +94,10 @@ async def run():
         os.environ["AUTH_IDLE_SECONDS"] = "1800"
         os.environ["AUTH_ABSOLUTE_SECONDS"] = "28800"
         await asyncio.gather(provision(pool), provision(pool))
-        original = await pool.fetchval("SELECT payload FROM users")
+        original = await pool.fetchval("SELECT password_digest FROM users")
         os.environ["ADMIN_BOOTSTRAP_PASSWORD"] = secrets.token_urlsafe(24)
         await provision(pool)
-        assert original == await pool.fetchval("SELECT payload FROM users")
+        assert original == await pool.fetchval("SELECT password_digest FROM users")
         print("PASS: missing-secret fail-closed and concurrent idempotent provisioning")
         creds = {"email": "admin@hablar.co.in", "password": password}
         assert (await request("POST", "/api/auth/login", creds, intent=False))[0] == 403
@@ -132,7 +136,7 @@ async def run():
             deadline = now() - timedelta(seconds=10)
             data["idle_deadline"] = stamp(deadline if reason == "idle_timeout" else now() + timedelta(seconds=30))
             data["absolute_deadline"] = stamp(deadline if reason == "absolute_expiry" else now() + timedelta(seconds=60))
-            await pool.execute("UPDATE auth_sessions SET payload=$2 WHERE id=$1", row["id"], encrypt("auth_sessions", row["id"], data))
+            await update_record(pool, "auth_sessions", row["id"], data)
             audit_count = await pool.fetchval("SELECT count(*) FROM auth_audit")
             if reason == "idle_timeout":
                 assert (await request("GET", "/api/auth/session", token=token))[0] == 401
@@ -190,9 +194,10 @@ async def run():
         for _ in range(10):
             await request("POST", "/api/auth/login", {"email": "throttle@fixture.invalid", "password": "invalid"})
         assert (await request("POST", "/api/auth/login", {"email": "throttle@fixture.invalid", "password": "invalid"}))[0] == 429
-        for table in ["roles", "users", "auth_sessions", "auth_audit", "auth_throttles"]:
+        for table in ["roles", "users", "auth_sessions", "auth_audit", "auth_throttle_attempts"]:
             for record in await pool.fetch(f"SELECT * FROM {table}"):
-                ciphertext = bytes(record["payload"])
+                assert "payload" not in record.keys()
+                ciphertext = b" ".join(v for v in record.values() if isinstance(v, bytes))
                 assert b"superadmin" not in ciphertext and b"admin@hablar" not in ciphertext
                 assert b"focused-auth-check" not in ciphertext and password.encode() not in ciphertext
         audit_row = await pool.fetchrow("SELECT * FROM auth_audit LIMIT 1")

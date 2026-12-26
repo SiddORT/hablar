@@ -4,10 +4,20 @@ import { usersTable } from "./auth";
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
-// Personal fields live only inside the encrypted payload; see artifacts/api-server/agents.py.
+// Each personal field is encrypted in its own column; see artifacts/api-server/auth_crypto.py.
 export const agentsTable = pgTable("agents", {
   id: uuid("id").primaryKey().defaultRandom(),
-  payload: bytea("payload").notNull(),
+  name: bytea("name"),
+  dateOfBirth: bytea("date_of_birth"),
+  pincode: bytea("pincode"),
+  city: bytea("city"),
+  state: bytea("state"),
+  country: bytea("country"),
+  addressLine1: bytea("address_line1"),
+  addressLine2: bytea("address_line2"),
+  email: bytea("email"),
+  mobileCountry: bytea("mobile_country"),
+  mobile: bytea("mobile"),
   keyVersion: smallint("key_version").notNull(),
   emailLookupHash: bytea("email_lookup_hash").notNull(),
   mobileLookupHash: bytea("mobile_lookup_hash").notNull(),

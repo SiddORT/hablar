@@ -5,7 +5,7 @@ import os
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from auth_crypto import VERSION, decrypt, encrypt, lookup, password_hash
+from auth_crypto import VERSION, decrypt, lookup, password_hash, seal
 
 logger = logging.getLogger("hablar.auth")
 
@@ -29,6 +29,22 @@ def duration(name, default):
     return timedelta(seconds=value)
 
 
+async def insert_record(conn, table, record_id, data, suffix="RETURNING *", **plain):
+    """Insert one record. Table and column names only ever come from this codebase."""
+    values = {**plain, **seal(table, record_id, data), "key_version": VERSION}
+    marks = ",".join(f"${index}" for index in range(1, len(values) + 1))
+    return await conn.fetchrow(
+        f"INSERT INTO {table}({','.join(values)}) VALUES({marks}) {suffix}", *values.values())
+
+
+async def update_record(conn, table, record_id, data, suffix="", **plain):
+    """Rewrite every encrypted column of one record, plus any plain columns given."""
+    values = {**seal(table, record_id, data), "key_version": VERSION, **plain}
+    sets = ",".join(f"{column}=${index}" for index, column in enumerate(values, 2))
+    return await conn.fetchrow(
+        f"UPDATE {table} SET {sets}{suffix} WHERE id=$1 RETURNING *", record_id, *values.values())
+
+
 async def provision(pool):
     """Concurrent bootstraps never replace an existing verifier."""
     async with pool.acquire() as conn, conn.transaction():
@@ -37,10 +53,8 @@ async def provision(pool):
                                    lookup("role", "superadmin"))
         if role is None:
             rid = uuid.uuid4()
-            await conn.execute(
-                "INSERT INTO roles VALUES ($1,$2,$3,$4)", rid,
-                lookup("role", "superadmin"),
-                encrypt("roles", rid, {"label": "superadmin", "created_at": stamp(now())}), VERSION)
+            await insert_record(conn, "roles", rid, {"label": "superadmin", "created_at": stamp(now())},
+                                id=rid, lookup_hash=lookup("role", "superadmin"))
         else:
             rid = role["id"]
         existing = await conn.fetchval("SELECT id FROM users WHERE email_lookup_hash=$1",
@@ -56,23 +70,20 @@ async def provision(pool):
             return
         verifier = await asyncio.to_thread(password_hash, password)
         uid = uuid.uuid4()
-        await conn.execute(
-            "INSERT INTO users VALUES ($1,$2,$3,$4,$5)", uid, rid,
-            lookup("email", "admin@hablar.co.in"),
-            encrypt("users", uid, {"email": "admin@hablar.co.in", "verifier": verifier,
-                                  "enabled": True, "created_at": stamp(now())}), VERSION)
+        await insert_record(conn, "users", uid,
+                            {"email": "admin@hablar.co.in", "verifier": verifier,
+                             "enabled": True, "created_at": stamp(now())},
+                            id=uid, role_id=rid,
+                            email_lookup_hash=lookup("email", "admin@hablar.co.in"))
 
 
 async def save_session(conn, row, data, token_hash):
-    await conn.execute(
-        "UPDATE auth_sessions SET payload=$2,token_hash=$3,key_version=$4 WHERE id=$1",
-        row["id"], encrypt("auth_sessions", row["id"], data), token_hash, VERSION)
+    await update_record(conn, "auth_sessions", row["id"], data, token_hash=token_hash)
 
 
 async def audit(conn, event_id, user_id, session_id, data):
-    await conn.execute(
-        "INSERT INTO auth_audit VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING",
-        event_id, user_id, session_id, encrypt("auth_audit", event_id, data), VERSION)
+    await insert_record(conn, "auth_audit", event_id, data, "ON CONFLICT (id) DO NOTHING",
+                        id=event_id, user_id=user_id, session_id=session_id)
 
 
 def expired(data, at):

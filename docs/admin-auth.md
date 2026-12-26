@@ -6,9 +6,9 @@ workspace.
 
 ## Agents
 
-Apply `0007_agents.sql` and `0008_audit_details.sql` before starting the new
-API. Personal fields are one
-AES-256-GCM payload bound to the record, with keyed lookup hashes for email and
+Apply all migrations, through `0009_encrypted_columns.sql`, before starting the
+new API. Each personal field is encrypted in its own column (see
+[Encrypted columns](#encrypted-columns)), with keyed lookup hashes for email and
 mobile (both unique), using the authentication derivation; contact-data
 encryption and `SESSION_SECRET` are unchanged. Search decrypts rows before
 paging. Public registrations (`POST /api/agents/register`) are always stored as
@@ -43,10 +43,10 @@ desired; keep it available securely for a new, empty environment.
 
 Keep the **existing** `SESSION_SECRET` unchanged. Auth uses new HKDF domain
 separation, independent of contact protection, and AES-256-GCM with fresh 96-bit
-nonces and table/record/field/version binding. Authentication blobs include
-email, role label, scrypt verifier, status, and timestamps. Scrypt uses a fresh
+nonces and table/record/column/version binding. Email, role label, scrypt
+verifier, enabled flag and timestamps are all encrypted. Scrypt uses a fresh
 128-bit salt, N=131072, r=8, p=1, 32-byte output. It is one-way; encrypting the
-verifier payload is an additional at-rest layer, not password encryption.
+stored verifier is an additional at-rest layer, not password encryption.
 Key versions are validated; unknown versions fail closed. Future key rotation
 requires a coordinated decrypt/re-encrypt and lookup-hash migration, never a
 casual secret change. Existing waitlist encryption/derivation is unmodified.
@@ -56,6 +56,37 @@ digests), nullable token lookup for revocation, and key-version metadata remain
 operational columns. No plaintext authentication dates or role labels are
 stored in those columns. Migration history is operational metadata, not
 authentication content.
+
+## Encrypted columns
+
+No table stores a JSON document. Every field of `agents`, `users`, `roles`,
+`auth_sessions` and `auth_audit` has its own `bytea` column, including the
+password verifier parts and pending sign-out details. A missing value is NULL.
+Recent sign-in attempts are one `auth_throttle_attempts` row each. The column
+list is `FIELDS` in `artifacts/api-server/auth_crypto.py`; a new field needs a
+new migration, a schema entry and an entry there. Each value is encrypted
+separately, bound to its table, record id, column and key version.
+
+### Converting an existing database
+
+`0009_encrypted_columns.sql` adds the columns. In the same transaction,
+`migrate.py` (`apply` or `setup`) decrypts each old document, writes and
+verifies the columns, then drops the old `payload` column. The audit update
+trigger is disabled only inside that transaction. Any unreadable record,
+unknown field, or missing or different `SESSION_SECRET` rolls everything back.
+Rerunning after success does nothing.
+
+- Stop the old API, run `python migrate.py apply` with the existing
+  `SESSION_SECRET`, then start the new API. Neither version works against the
+  other's schema.
+- Take a database backup first. There is no reverse conversion, so returning to
+  an older API image means restoring that backup.
+- Do not convert with a schema push, which would drop the documents. The Drizzle
+  config refuses to run while any `payload` column remains. A Replit Publish
+  does not run this conversion either.
+
+Check the conversion against disposable old-format records:
+`CONVERSION_POSTGRES_TESTS=1 uv run --locked python -m unittest discover -s artifacts/api-server/tests -p test_encrypted_columns.py -v`.
 
 ## Configuration
 
@@ -108,7 +139,7 @@ permanently. Password KDF concurrency is bounded per process.
   failure returns 503 **after invalidation**, clears the cookie, and leaves the
   pending record for restart-safe reconciliation. A database failure before
   invalidation is not claimed as successful logout; the client offers retry.
-- Audit payloads hold server UTC timestamp, event type, peer/trusted client IP,
+- Audit records hold server UTC timestamp, event type, peer/trusted client IP,
   bounded user agent and relational user/session associations. Database trigger
   blocks audit UPDATE/DELETE. No audit viewer or management API is exposed.
 - `auth_store.revoke_session(pool, session_id)` is a server-side operator

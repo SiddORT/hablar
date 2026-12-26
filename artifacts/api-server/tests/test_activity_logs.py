@@ -8,6 +8,11 @@ from unittest.mock import AsyncMock, patch
 import admin_auth
 
 
+def stored(table, record_id, column, value, version):
+    """Mock rows hold plain values in place of ciphertext."""
+    return value
+
+
 class Context:
     def __init__(self, value):
         self.value = value
@@ -50,7 +55,8 @@ class ActivityLogTests(unittest.IsolatedAsyncioTestCase):
         event = {"event": "login", "timestamp": data["start_time"],
                  "ip": "127.0.0.1", "user_agent": "Test browser", "password": "must-not-appear"}
         with patch.object(admin_auth, "locked_session", AsyncMock(return_value=({"id": sid}, {}))), \
-             patch.object(admin_auth, "decrypt", side_effect=lambda table, row: event if table == "auth_audit" else data):
+             patch.object(admin_auth, "decrypt", side_effect=lambda table, row: event if table == "auth_audit" else data), \
+             patch.object(admin_auth, "decrypt_value", side_effect=stored):
             response = await admin_auth.activity_logs(request, sid, 1)
         payload = json.loads(response.body)
         self.assertEqual(payload["nextCursor"], str(sid))
@@ -74,7 +80,7 @@ class ActivityLogTests(unittest.IsolatedAsyncioTestCase):
         def row(start):
             return {
                 "id": uuid.uuid4(), "user_id": uid,
-                "user_payload": b"user", "user_version": 1,
+                "user_full_name": "Test Admin", "user_version": 1,
                 "data": {
                     "start_time": start, "last_activity": start,
                     "idle_deadline": "2099-01-01T00:00:00+00:00",
@@ -89,16 +95,16 @@ class ActivityLogTests(unittest.IsolatedAsyncioTestCase):
         request, conn = self.request()
         conn.fetch.side_effect = [excluded, [included, last_second, tomorrow], []]
         def decode(table, entry):
-            return {"name": "Test Admin", "verifier": "never-expose"} if table == "users" else entry["data"]
+            return entry["data"]
         with patch.object(admin_auth, "locked_session", AsyncMock(return_value=({"id": uid}, {}))), \
-             patch.object(admin_auth, "decrypt", side_effect=decode):
+             patch.object(admin_auth, "decrypt", side_effect=decode), \
+             patch.object(admin_auth, "decrypt_value", side_effect=stored):
             response = await admin_auth.activity_logs(
                 request, None, 25, date(2026, 11, 19), date(2026, 11, 19))
         payload = json.loads(response.body)
         self.assertEqual([v["sessionId"] for v in payload["items"]],
                          [str(included["id"]), str(last_second["id"])])
         self.assertEqual(payload["items"][0]["userName"], "Test Admin")
-        self.assertNotIn("never-expose", response.body.decode())
         self.assertIsNone(payload["nextCursor"])
         self.assertEqual(conn.fetch.await_count, 3)
 
@@ -106,7 +112,7 @@ class ActivityLogTests(unittest.IsolatedAsyncioTestCase):
         uid = uuid.uuid4()
         def row(reason):
             return {
-                "id": uuid.uuid4(), "user_id": uid, "user_payload": b"user", "user_version": 1,
+                "id": uuid.uuid4(), "user_id": uid, "user_full_name": "Test Admin", "user_version": 1,
                 "data": {
                     "start_time": "2026-11-19T05:47:33+00:00", "last_activity": "2026-11-19T05:47:33+00:00",
                     "idle_deadline": "2099-01-01T00:00:00+00:00", "absolute_deadline": "2099-01-02T00:00:00+00:00",
@@ -114,7 +120,7 @@ class ActivityLogTests(unittest.IsolatedAsyncioTestCase):
                 },
             }
         def decode(table, entry):
-            return {"name": "Test Admin"} if table == "users" else entry["data"]
+            return entry["data"]
         for term in ("timed OUT", "19 Nov 2026, 11:17:33"):
             match = row("idle_timeout")
             request, conn = self.request()
@@ -125,7 +131,8 @@ class ActivityLogTests(unittest.IsolatedAsyncioTestCase):
                     entry["data"]["start_time"] = entry["data"]["last_activity"] = "2026-11-18T01:00:00+00:00"
             conn.fetch.side_effect = [first, [match], []]
             with patch.object(admin_auth, "locked_session", AsyncMock(return_value=({"id": uid}, {}))), \
-                 patch.object(admin_auth, "decrypt", side_effect=decode):
+                 patch.object(admin_auth, "decrypt", side_effect=decode), \
+                 patch.object(admin_auth, "decrypt_value", side_effect=stored):
                 response = await admin_auth.activity_logs(request, None, 25, None, None, term)
             self.assertEqual([v["sessionId"] for v in json.loads(response.body)["items"]], [str(match["id"])])
 

@@ -20,7 +20,7 @@ COPY artifacts/api-server/languages.py artifacts/api-server/issues.py artifacts/
 COPY artifacts/api-server/agents.py artifacts/api-server/pincodes.py ./
 COPY --chmod=0755 artifacts/api-server/assets/ ./assets/
 RUN chmod 0644 /app/assets/hablar-email-logo.png
-COPY artifacts/api-server/migrate.py ./
+COPY artifacts/api-server/migrate.py artifacts/api-server/encrypted_columns.py ./
 COPY lib/db/drizzle/ /app/migrations/
 USER 10001:10001
 EXPOSE 8080

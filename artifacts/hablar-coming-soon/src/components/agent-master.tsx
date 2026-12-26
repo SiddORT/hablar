@@ -286,7 +286,19 @@ export function AgentMaster({ onAuthLost, when }: Props) {
         )}
         {(showSkeleton || items.length > 0) && (
           <div className={`aw-table-wrap${loading ? ' lm-stale' : ''}`} role="region" aria-label="Agents table" tabIndex={0}>
-            <table className="aw-table lm-table ag-table">
+            <table className="aw-table lm-table mt-table ag-table">
+              <colgroup>
+                <col className="mt-sr" />
+                <col className="ag-col-name" />
+                <col className="ag-col-mobile" />
+                <col className="ag-col-city" />
+                <col className="ag-col-country" />
+                <col className="mt-audit" />
+                <col className="mt-audit" />
+                <col className="ag-col-since" />
+                <col className="mt-status" />
+                <col className="mt-action" />
+              </colgroup>
               <thead>
                 <tr>
                   <th scope="col">Sr. No.</th>
@@ -315,7 +327,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                           <span className="ag-agent-name">{agent.name}</span>
                           <span className="aw-sub ag-email">{agent.email}</span>
                         </td>
-                        <td>{formatMobile(agent.mobile, agent.mobileCountry)}</td>
+                        <td className="ag-mobile">{formatMobile(agent.mobile, agent.mobileCountry)}</td>
                         <td>{agent.city}<span className="aw-sub">{agent.state}</span></td>
                         <td>{agent.country}</td>
                         <AuditCell by={agent.createdBy} at={agent.createdAt} when={when} />
@@ -326,7 +338,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                           ))}
                           {agent.invitationExpiresAt && (
                             <div data-testid={`invitation-expiry-${agent.id}`}>
-                              <span className="ag-since-label">Invitation expires:</span> {when(agent.invitationExpiresAt)}
+                              <span className="ag-since-label ag-expiry-label">Invitation expires:</span> {when(agent.invitationExpiresAt)}
                             </div>
                           )}
                           {agent.invitationExpired && (

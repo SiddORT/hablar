@@ -259,11 +259,20 @@ export function IssueMaster({ onAuthLost, when }: Props) {
         )}
         {(showSkeleton || items.length > 0) && (
           <div className={`aw-table-wrap${loading ? ' lm-stale' : ''}`} role="region" aria-label="Issues table" tabIndex={0}>
-            <table className="aw-table lm-table im-table">
+            <table className="aw-table lm-table mt-table im-table">
+              <colgroup>
+                <col className="mt-sr" />
+                <col className="im-col-name" />
+                <col className="im-col-desc" />
+                <col className="mt-audit" />
+                <col className="mt-audit" />
+                <col className="mt-status" />
+                <col className="mt-action" />
+              </colgroup>
               <thead>
                 <tr>
                   <th scope="col" className="lm-sr">Sr. No.</th>
-                  <th scope="col" className="im-name-h">Issue Name</th>
+                  <th scope="col">Issue Name</th>
                   <th scope="col">Description</th>
                   <th scope="col" className="aw-audit-h">Created details</th>
                   <th scope="col" className="aw-audit-h">Updated details</th>

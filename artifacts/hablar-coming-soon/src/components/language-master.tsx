@@ -247,7 +247,15 @@ export function LanguageMaster({ onAuthLost, when }: Props) {
         )}
         {(showSkeleton || items.length > 0) && (
           <div className={`aw-table-wrap${loading ? ' lm-stale' : ''}`} role="region" aria-label="Languages table" tabIndex={0}>
-            <table className="aw-table lm-table">
+            <table className="aw-table lm-table mt-table lg-table">
+              <colgroup>
+                <col className="mt-sr" />
+                <col className="lg-col-name" />
+                <col className="lg-col-audit" />
+                <col className="lg-col-audit" />
+                <col className="mt-status" />
+                <col className="mt-action" />
+              </colgroup>
               <thead>
                 <tr>
                   <th scope="col" className="lm-sr">Sr. No.</th>

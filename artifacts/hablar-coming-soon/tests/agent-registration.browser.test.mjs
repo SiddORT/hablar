@@ -735,6 +735,51 @@ test('the admin edits existing agents with their saved location intact', async (
   assert.deepEqual([saved.at(-1).country, saved.at(-1).state, saved.at(-1).city], ['India', 'Karnataka', 'Mysuru']);
 });
 
+test('agent invitation deadlines use the selected admin timezone and exclude password-reset deadlines', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  const expiry = new Date(Date.now() + 3_600_000).toISOString();
+  const shared = {
+    mobile: '+919876543210', mobileCountry: 'in', dateOfBirth: '1990-04-15',
+    addressLine1: '1 Main Road', addressLine2: '', country: 'India', state: 'Karnataka',
+    city: 'Bengaluru', pincode: '560001', about: '', source: 'admin', status: 'Active',
+    createdAt: expiry, createdBy: 'Admin', updatedBy: null, updatedAt: null,
+    lastInvitedAt: null, passwordSetAt: null, invitationExpired: false,
+  };
+  const invitationDeadline = '2026-01-01T02:30:00+00:00';
+  const passwordResetDeadline = '2030-07-08T09:10:11+00:00';
+  const agents = [
+    { ...shared, id: 'invited', name: 'Asha', email: 'asha@example.com',
+      invitationExpiresAt: invitationDeadline, passwordResetExpiresAt: passwordResetDeadline },
+    { ...shared, id: 'reset-only', name: 'Bea', email: 'bea@example.com',
+      invitationExpiresAt: null, passwordResetExpiresAt: passwordResetDeadline },
+  ];
+  await page.route('**/api/**', (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === '/api/auth/session') {
+      return route.fulfill(json({ authenticated: true, role: 'superadmin', idleExpiresAt: expiry, absoluteExpiresAt: expiry }));
+    }
+    if (pathname === '/api/auth/settings') {
+      return route.fulfill(json({
+        timezone: 'America/Los_Angeles', dateFormat: 'DD MMM YYYY', timeFormat: '12h',
+        timezones: ['UTC', 'America/Los_Angeles'],
+      }));
+    }
+    if (pathname === '/api/auth/agents') {
+      return route.fulfill(json({ items: agents, total: agents.length, page: 1, pageSize: 10, totalPages: 1 }));
+    }
+    return route.fulfill(json({}, 404));
+  });
+
+  await page.goto(`${appUrl}/admin/agents`, { waitUntil: 'networkidle' });
+  const shownDeadline = page.getByTestId('invitation-expiry-invited');
+  await shownDeadline.waitFor();
+  assert.equal(await shownDeadline.innerText(), 'Invitation expires: 31 Dec 2025, 06:30:00 pm');
+  assert.equal(await page.getByTestId('invitation-expiry-reset-only').count(), 0);
+  assert.doesNotMatch(await page.getByTestId('row-agent-reset-only').innerText(), /2030|09:10:11/,
+    'a password-reset deadline is not displayed as an invitation deadline');
+});
+
 test('the admin agent row menu runs each action, shows progress and keeps focus', async (t) => {
   const page = await browser.newPage();
   const releases = [];

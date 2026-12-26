@@ -94,6 +94,8 @@ class InvitationExpiryDetailsTests(unittest.IsolatedAsyncioTestCase):
             expiries, expired_ids, expiring_soon_ids = await agent_auth.invitation_expiry_details(conn, ["agent"])
 
         self.assertEqual(set(expiries), {"active", "soon", "boundary", "expired", "legacy"})
+        self.assertNotIn("reset", expiries, "password-reset deadlines are not invitation deadlines")
+        self.assertNotIn("legacy_reset", expiries, "legacy password-reset deadlines are not invitation deadlines")
         self.assertEqual(expired_ids, {"expired"})
         self.assertEqual(expiring_soon_ids, {"soon", "boundary"})
 

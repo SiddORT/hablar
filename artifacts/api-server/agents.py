@@ -1,0 +1,210 @@
+"""Agent (listener) records: superadmin management and public self-registration.
+
+Personal fields are encrypted as one payload bound to the record; email and mobile
+additionally have keyed lookup hashes so duplicates can be rejected.
+"""
+import re
+import uuid
+from datetime import date
+from typing import Literal
+from uuid import UUID
+
+import asyncpg
+from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from slowapi import Limiter
+
+from admin_auth import client_details, locked_session, require_intent, unauthorized
+from auth_crypto import VERSION, decrypt, encrypt, lookup
+from pincodes import PINCODE_PATTERN, LookupUnavailable, lookup_pincode
+
+router = APIRouter(prefix="/api/auth/agents", tags=["auth"])
+public_router = APIRouter(prefix="/api", tags=["agents"])
+# Behind a trusted proxy, limit the real client rather than the proxy itself.
+limiter = Limiter(key_func=lambda request: client_details(request)["ip"] or "unknown")
+Status = Literal["Active", "Inactive"]
+DUPLICATE = "An agent with this email or mobile number is already registered."
+UNKNOWN_PINCODE = "We could not find that pincode. Check the six digits and try again."
+MOBILE_PATTERN = re.compile(r"^\+[1-9][0-9]{7,14}$")
+
+
+class AgentInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=100)
+    dateOfBirth: date
+    pincode: str = Field(max_length=6)
+    # Replaced by the pincode lookup; only kept as typed when the lookup is unavailable.
+    city: str = Field(default="", max_length=100)
+    state: str = Field(default="", max_length=100)
+    addressLine1: str = Field(min_length=1, max_length=200)
+    addressLine2: str = Field(default="", max_length=200)
+    email: EmailStr = Field(max_length=254)
+    mobileCountry: str = Field(pattern=r"^[a-z]{2}$")
+    mobile: str = Field(max_length=16)
+
+    @field_validator("name", "pincode", "city", "state", "addressLine1", "addressLine2", mode="before")
+    @classmethod
+    def trimmed(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalized_email(cls, value):
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator("dateOfBirth")
+    @classmethod
+    def plausible_birth_date(cls, value):
+        if value >= date.today() or value.year < 1900:
+            raise ValueError("Enter a real date of birth.")
+        return value
+
+    @field_validator("pincode")
+    @classmethod
+    def indian_pincode(cls, value):
+        if not PINCODE_PATTERN.fullmatch(value):
+            raise ValueError("Enter a six-digit Indian pincode.")
+        return value
+
+    @field_validator("mobile")
+    @classmethod
+    def international_mobile(cls, value):
+        if not MOBILE_PATTERN.fullmatch(value) or (value.startswith("+91") and len(value) != 13):
+            raise ValueError("Enter a valid mobile number with its country code.")
+        return value
+
+
+class AgentStatusInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: Status
+
+
+async def resolved(payload: AgentInput) -> dict:
+    """The stored payload, with city, state and country taken from the pincode."""
+    data = payload.model_dump(mode="json")
+    try:
+        place = await lookup_pincode(payload.pincode)
+    except LookupUnavailable:
+        if not payload.city or not payload.state:
+            raise HTTPException(422, "Pincode lookup is unavailable. Enter your city and state.") from None
+        place = {"country": "India"}
+    else:
+        if place is None:
+            raise HTTPException(422, UNKNOWN_PINCODE)
+    return {**data, **place}
+
+
+def agent(row):
+    return {"id": str(row["id"]), **decrypt("agents", row), "source": row["source"],
+            "status": row["status"], "createdAt": row["created_at"].isoformat(),
+            "updatedAt": row["updated_at"].isoformat()}
+
+
+def sealed(agent_id, data):
+    return (encrypt("agents", agent_id, data), VERSION,
+            lookup("agent-email", data["email"]), lookup("agent-mobile", data["mobile"]))
+
+
+async def insert(conn, data, source, status):
+    agent_id = uuid.uuid4()
+    return await conn.fetchrow(
+        "INSERT INTO agents(id,payload,key_version,email_lookup_hash,mobile_lookup_hash,source,status) "
+        "VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *", agent_id, *sealed(agent_id, data), source, status)
+
+
+SEARCHED = ("name", "email", "mobile", "pincode", "city", "state")
+
+
+@router.get("")
+async def list_agents(
+    request: Request,
+    page: int = Query(default=1, ge=1, le=1_000_000),
+    pageSize: int = Query(default=10, ge=1, le=100),
+    status: Status | None = None,
+    search: str = Query(default="", max_length=200),
+):
+    async with request.app.state.db_pool.acquire() as conn, conn.transaction():
+        current, _ = await locked_session(conn, request)
+        if not current:
+            return unauthorized()
+        rows = await conn.fetch(
+            "SELECT * FROM agents WHERE ($1::varchar IS NULL OR status=$1) ORDER BY created_at,id", status)
+    # Searchable fields are encrypted, so match after decrypting and before paging.
+    term = search.strip().lower()
+    if term:
+        matches = []
+        for row in rows:
+            data = decrypt("agents", row)
+            if any(term in data[field].lower() for field in SEARCHED):
+                matches.append(row)
+        rows = matches
+    total = len(rows)
+    pages = max(1, (total + pageSize - 1) // pageSize)
+    page = min(page, pages)
+    return {"items": [agent(row) for row in rows[(page - 1) * pageSize:page * pageSize]],
+            "total": total, "page": page, "pageSize": pageSize, "totalPages": pages}
+
+
+async def mutate(request, write):
+    try:
+        async with request.app.state.db_pool.acquire() as conn, conn.transaction():
+            current, _ = await locked_session(conn, request)
+            if not current:
+                return unauthorized()
+            row = await write(conn)
+    except asyncpg.UniqueViolationError:
+        raise HTTPException(409, DUPLICATE) from None
+    if row is None:
+        raise HTTPException(404, "Agent not found. Refresh the list and try again.")
+    return agent(row)
+
+
+@router.post("", status_code=201)
+async def create_agent(request: Request, payload: AgentInput):
+    require_intent(request)
+    data = await resolved(payload)
+    return await mutate(request, lambda conn: insert(conn, data, "admin", "Active"))
+
+
+@router.put("/{id}")
+async def update_agent(id: UUID, request: Request, payload: AgentInput):
+    require_intent(request)
+    data = await resolved(payload)
+    # Editing never changes how the agent was added or whether they are active.
+    return await mutate(request, lambda conn: conn.fetchrow(
+        "UPDATE agents SET payload=$2,key_version=$3,email_lookup_hash=$4,mobile_lookup_hash=$5,"
+        "updated_at=now() WHERE id=$1 RETURNING *", id, *sealed(id, data)))
+
+
+@router.patch("/{id}/status")
+async def set_agent_status(id: UUID, request: Request, payload: AgentStatusInput):
+    require_intent(request)
+    return await mutate(request, lambda conn: conn.fetchrow(
+        "UPDATE agents SET status=$2,updated_at=now() WHERE id=$1 RETURNING *", id, payload.status))
+
+
+@public_router.post("/agents/register", status_code=201)
+@limiter.limit("10/minute;60/hour")
+async def register_agent(request: Request, payload: AgentInput):
+    data = await resolved(payload)
+    try:
+        async with request.app.state.db_pool.acquire() as conn:
+            await insert(conn, data, "self", "Inactive")
+    except asyncpg.UniqueViolationError:
+        raise HTTPException(409, DUPLICATE) from None
+    return {"message": "Thank you. Your registration has been received and will be reviewed."}
+
+
+@public_router.get("/pincodes/{pincode}")
+@limiter.limit("30/minute")
+async def read_pincode(request: Request, pincode: str):
+    if not PINCODE_PATTERN.fullmatch(pincode):
+        raise HTTPException(422, "Enter a six-digit Indian pincode.")
+    try:
+        place = await lookup_pincode(pincode)
+    except LookupUnavailable:
+        raise HTTPException(503, "Pincode lookup is unavailable right now.") from None
+    if place is None:
+        raise HTTPException(404, UNKNOWN_PINCODE)
+    return place

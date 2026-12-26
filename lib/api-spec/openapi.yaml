@@ -13,6 +13,128 @@ tags:
   - name: waitlist
     description: HABLAR launch notification signups
 paths:
+  /auth/agents:
+    get:
+      operationId: getAgents
+      tags: [auth]
+      summary: List agents for a superadmin
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+        - {in: query, name: status, schema: {type: string, enum: [Active, Inactive]}}
+        - {in: query, name: search, schema: {type: string, maxLength: 200}}
+      responses:
+        "200":
+          description: Filtered agents in creation order, with page clamped to available pages
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentPage"}
+        "401": {description: No active superadmin session}
+        "422": {description: Invalid pagination or status}
+    post:
+      operationId: createAgent
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentInput"}
+      responses:
+        "201":
+          description: Active admin-added agent created
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Agent"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "409": {description: Email or mobile number already registered}
+        "422": {description: Invalid details or unknown pincode}
+  /auth/agents/{id}:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: updateAgent
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentInput"}
+      responses:
+        "200":
+          description: Agent updated; source and status unchanged
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Agent"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: Agent not found}
+        "409": {description: Email or mobile number already registered}
+        "422": {description: Invalid details or unknown pincode}
+  /auth/agents/{id}/status:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    patch:
+      operationId: setAgentStatus
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentStatusInput"}
+      responses:
+        "200":
+          description: Agent status set explicitly
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Agent"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: Agent not found}
+        "422": {description: Invalid status}
+  /agents/register:
+    post:
+      operationId: registerAgent
+      tags: [agents]
+      summary: Public agent self-registration; always stored as Inactive
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentInput"}
+      responses:
+        "201":
+          description: Registration received for review
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentRegistration"}
+        "409": {description: Email or mobile number already registered}
+        "413": {description: Request too large}
+        "422": {description: Invalid details or unknown pincode}
+        "429": {description: Too many requests}
+  /pincodes/{pincode}:
+    get:
+      operationId: getPincode
+      tags: [agents]
+      summary: Look up an Indian pincode
+      parameters:
+        - {in: path, name: pincode, required: true, schema: {type: string, pattern: "^[1-9][0-9]{5}$"}}
+      responses:
+        "200":
+          description: Place for the pincode
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PincodePlace"}
+        "404": {description: Unknown pincode}
+        "422": {description: Not a six-digit pincode}
+        "429": {description: Too many requests}
+        "503": {description: Lookup service unavailable}
   /auth/issues:
     get:
       operationId: getIssues
@@ -376,6 +498,70 @@ components:
           schema:
             $ref: "#/components/schemas/AdminSession"
   schemas:
+    AgentInput:
+      type: object
+      additionalProperties: false
+      required: [name, dateOfBirth, pincode, addressLine1, email, mobileCountry, mobile]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        dateOfBirth: {type: string, format: date}
+        pincode: {type: string, pattern: "^[1-9][0-9]{5}$"}
+        city: {type: string, maxLength: 100, description: Used only when the pincode lookup is unavailable}
+        state: {type: string, maxLength: 100, description: Used only when the pincode lookup is unavailable}
+        addressLine1: {type: string, minLength: 1, maxLength: 200}
+        addressLine2: {type: string, maxLength: 200, default: ""}
+        email: {type: string, format: email, maxLength: 254}
+        mobileCountry: {type: string, pattern: "^[a-z]{2}$", description: ISO code chosen in the country code list}
+        mobile: {type: string, pattern: "^\\+[1-9][0-9]{7,14}$"}
+    AgentStatusInput:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {type: string, enum: [Active, Inactive]}
+    Agent:
+      type: object
+      required: [id, name, dateOfBirth, pincode, city, state, country, addressLine1, addressLine2, email, mobileCountry, mobile, source, status, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        dateOfBirth: {type: string, format: date}
+        name: {type: string}
+        pincode: {type: string}
+        city: {type: string}
+        state: {type: string}
+        country: {type: string}
+        addressLine1: {type: string}
+        addressLine2: {type: string}
+        email: {type: string}
+        mobileCountry: {type: string}
+        mobile: {type: string}
+        source: {type: string, enum: [self, admin]}
+        status: {type: string, enum: [Active, Inactive]}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    AgentPage:
+      type: object
+      required: [items, total, page, pageSize, totalPages]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/Agent"}
+        total: {type: integer}
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalPages: {type: integer}
+    AgentRegistration:
+      type: object
+      required: [message]
+      properties:
+        message: {type: string}
+    PincodePlace:
+      type: object
+      required: [city, state, country]
+      properties:
+        city: {type: string}
+        state: {type: string}
+        country: {type: string}
     IssueInput:
       type: object
       additionalProperties: false

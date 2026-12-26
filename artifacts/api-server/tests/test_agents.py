@@ -1,0 +1,147 @@
+"""Exercise agent validation, pincode parsing and SQL against an isolated PostgreSQL schema."""
+import json
+import os
+import unittest
+import uuid
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+import asyncpg
+from fastapi import HTTPException
+from pydantic import ValidationError
+
+os.environ.setdefault("SESSION_SECRET", "test-only-session-secret-32-bytes-long")
+
+import agents
+import pincodes
+from fastapi_app import _database_connection_args
+
+PLACE = {"city": "Bengaluru", "state": "Karnataka", "country": "India"}
+
+
+def details(**changes):
+    return {"name": "  Asha Rao ", "dateOfBirth": "1990-05-20", "pincode": "560001",
+            "addressLine1": "1 Main Road", "email": " Asha@Example.com ",
+            "mobileCountry": "in", "mobile": "+919876543210", **changes}
+
+
+class AgentValidationTests(unittest.TestCase):
+    def test_normalized_input(self):
+        value = agents.AgentInput(**details())
+        self.assertEqual((value.name, value.email, value.addressLine2), ("Asha Rao", "asha@example.com", ""))
+
+    def test_invalid_values(self):
+        for change in ({"name": " "}, {"pincode": "012345"}, {"pincode": "56001"},
+                       {"dateOfBirth": "2999-01-01"}, {"dateOfBirth": "1899-12-31"},
+                       {"mobile": "9876543210"}, {"mobile": "+91987654321"}, {"email": "nope"},
+                       {"addressLine1": ""}, {"status": "Active"}, {"source": "admin"}):
+            with self.assertRaises(ValidationError, msg=change):
+                agents.AgentInput(**details(**change))
+
+
+class PincodeTests(unittest.TestCase):
+    def test_parsing(self):
+        office = {"Name": "Indiranagar ", "District": "Bangalore", "State": "Karnataka"}
+        found = lambda offices: pincodes.parse([{"Status": "Success", "PostOffice": offices}])
+        self.assertEqual(found([office])["city"], "Indiranagar")
+        self.assertEqual(found([office, office])["city"], "Bangalore")
+        self.assertIsNone(pincodes.parse([{"Status": "Error", "Message": "No records found", "PostOffice": None}]))
+        for body in ([], {}, None, [{"Status": "Error", "Message": "Server busy"}]):
+            with self.assertRaises(pincodes.LookupUnavailable):
+                pincodes.parse(body)
+
+
+@unittest.skipUnless(os.environ.get("AGENT_POSTGRES_TESTS") == "1",
+                     "Set AGENT_POSTGRES_TESTS=1 for isolated database checks.")
+class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.schema = "agent_check_" + uuid.uuid4().hex
+        args = _database_connection_args(os.environ["DATABASE_URL"])
+        self.admin = await asyncpg.connect(**args)
+        await self.admin.execute(f'CREATE SCHEMA "{self.schema}"')
+        args["server_settings"]["search_path"] = f"{self.schema},public"
+        self.pool = await asyncpg.create_pool(**args, min_size=1, max_size=2)
+        async with self.pool.acquire() as conn:
+            await conn.execute((Path(__file__).resolve().parents[3] /
+                                "lib/db/drizzle/0007_agents.sql").read_text())
+        self.request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(db_pool=self.pool)),
+                                       client=SimpleNamespace(host="127.0.0.1"), headers={})
+        self.patches = [patch.object(agents, "locked_session", AsyncMock(return_value=({"id": 1}, {}))),
+                        patch.object(agents, "require_intent"),
+                        patch.object(agents, "lookup_pincode", AsyncMock(return_value=PLACE)),
+                        patch.object(agents.limiter, "enabled", False)]
+        for item in self.patches:
+            item.start()
+
+    async def asyncTearDown(self):
+        for item in self.patches:
+            item.stop()
+        await self.pool.close()
+        await self.admin.execute(f'DROP SCHEMA "{self.schema}" CASCADE')
+        await self.admin.close()
+
+    async def listing(self, page=1, size=10, status=None, search=""):
+        return await agents.list_agents(self.request, page, size, status, search)
+
+    def input(self, **changes):
+        return agents.AgentInput(**details(**changes))
+
+    async def register(self, **changes):
+        return await agents.register_agent(request=self.request, payload=self.input(**changes))
+
+    async def test_sources_duplicates_edit_status_search_and_pages(self):
+        await self.register(city="Ignored", state="Ignored")
+        second = await agents.create_agent(self.request, self.input(
+            name="Ravi", email="ravi@example.com", mobile="+919876543211"))
+        everyone = await self.listing()
+        first = everyone["items"][0]
+        self.assertEqual((first["source"], first["status"], first["city"]), ("self", "Inactive", "Bengaluru"))
+        self.assertEqual((second["source"], second["status"]), ("admin", "Active"))
+        for change in ({"mobile": "+919876543299"}, {"email": "other@example.com"}):
+            with self.assertRaises(HTTPException) as duplicate:
+                await self.register(**change)
+            self.assertEqual((duplicate.exception.status_code, duplicate.exception.detail),
+                             (409, agents.DUPLICATE))
+        with self.assertRaises(HTTPException) as clash:
+            await agents.update_agent(uuid.UUID(second["id"]), self.request, self.input())
+        self.assertEqual(clash.exception.status_code, 409)
+        edited = await agents.update_agent(uuid.UUID(first["id"]), self.request, self.input(name="Asha R"))
+        self.assertEqual((edited["name"], edited["source"], edited["status"]), ("Asha R", "self", "Inactive"))
+        await agents.set_agent_status(uuid.UUID(first["id"]), self.request,
+                                      agents.AgentStatusInput(status="Active"))
+        self.assertEqual((await self.listing(status="Active"))["total"], 2)
+        self.assertEqual((await self.listing(search="RAVI@"))["items"][0]["id"], second["id"])
+        self.assertEqual((await self.listing(search="%"))["total"], 0)
+        paged = await self.listing(page=9, size=1)
+        self.assertEqual((paged["page"], paged["totalPages"], len(paged["items"])), (2, 2, 1))
+        with self.assertRaises(HTTPException) as missing:
+            await agents.set_agent_status(uuid.uuid4(), self.request, agents.AgentStatusInput(status="Active"))
+        self.assertEqual(missing.exception.status_code, 404)
+
+    async def test_personal_fields_are_not_stored_in_plain_text(self):
+        await self.register()
+        async with self.pool.acquire() as conn:
+            row = await conn.fetchrow("SELECT * FROM agents")
+        stored = b" ".join(bytes(value) for value in row.values() if isinstance(value, bytes)).lower()
+        for secret in (b"asha", b"9876543210", b"560001", b"main road", b"1990-05-20"):
+            self.assertNotIn(secret, stored)
+
+    async def test_pincode_unknown_and_unavailable(self):
+        with patch.object(agents, "lookup_pincode", AsyncMock(return_value=None)):
+            with self.assertRaises(HTTPException) as unknown:
+                await self.register()
+            self.assertEqual(unknown.exception.status_code, 422)
+        with patch.object(agents, "lookup_pincode", AsyncMock(side_effect=pincodes.LookupUnavailable)):
+            with self.assertRaises(HTTPException) as blank:
+                await self.register()
+            self.assertEqual(blank.exception.status_code, 422)
+            await self.register(city="Typed City", state="Typed State")
+        item = (await self.listing())["items"][0]
+        self.assertEqual((item["city"], item["state"], item["country"]), ("Typed City", "Typed State", "India"))
+
+    async def test_unauthorized(self):
+        with patch.object(agents, "locked_session", AsyncMock(return_value=(None, None))):
+            self.assertEqual((await self.listing()).status_code, 401)
+            self.assertEqual((await agents.create_agent(self.request, self.input())).status_code, 401)
+        self.assertEqual((await self.listing())["total"], 0)

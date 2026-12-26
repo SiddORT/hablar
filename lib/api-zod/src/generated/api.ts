@@ -8,6 +8,254 @@
 import * as zod from 'zod';
 
 
+/**
+ * @summary List agents for a superadmin
+ */
+export const getAgentsQueryPageDefault = 1;
+export const getAgentsQueryPageMax = 1000000;
+
+export const getAgentsQueryPageSizeDefault = 10;
+export const getAgentsQueryPageSizeMax = 100;
+
+export const getAgentsQuerySearchMax = 200;
+
+
+
+export const GetAgentsQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(getAgentsQueryPageMax).default(getAgentsQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(getAgentsQueryPageSizeMax).default(getAgentsQueryPageSizeDefault),
+  "status": zod.enum(['Active', 'Inactive']).optional(),
+  "search": zod.coerce.string().max(getAgentsQuerySearchMax).optional()
+})
+
+export const GetAgentsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "dateOfBirth": zod.coerce.date(),
+  "name": zod.string(),
+  "pincode": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "country": zod.string(),
+  "addressLine1": zod.string(),
+  "addressLine2": zod.string(),
+  "email": zod.string(),
+  "mobileCountry": zod.string(),
+  "mobile": zod.string(),
+  "source": zod.enum(['self', 'admin']),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "total": zod.number().int(),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+export const CreateAgentHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const createAgentBodyNameMax = 100;
+
+export const createAgentBodyPincodeRegExp = new RegExp('^[1-9][0-9]{5}$');
+export const createAgentBodyCityMax = 100;
+
+export const createAgentBodyStateMax = 100;
+
+export const createAgentBodyAddressLine1Max = 200;
+
+export const createAgentBodyAddressLine2Default = ``;
+export const createAgentBodyAddressLine2Max = 200;
+
+export const createAgentBodyEmailMax = 254;
+
+export const createAgentBodyMobileCountryRegExp = new RegExp('^[a-z]{2}$');
+export const createAgentBodyMobileRegExp = new RegExp('^\\+[1-9][0-9]{7,14}$');
+
+
+export const CreateAgentBody = zod.object({
+  "name": zod.string().min(1).max(createAgentBodyNameMax),
+  "dateOfBirth": zod.coerce.date(),
+  "pincode": zod.string().regex(createAgentBodyPincodeRegExp),
+  "city": zod.string().max(createAgentBodyCityMax).optional().describe('Used only when the pincode lookup is unavailable'),
+  "state": zod.string().max(createAgentBodyStateMax).optional().describe('Used only when the pincode lookup is unavailable'),
+  "addressLine1": zod.string().min(1).max(createAgentBodyAddressLine1Max),
+  "addressLine2": zod.string().max(createAgentBodyAddressLine2Max).default(createAgentBodyAddressLine2Default),
+  "email": zod.string().email().max(createAgentBodyEmailMax),
+  "mobileCountry": zod.string().regex(createAgentBodyMobileCountryRegExp).describe('ISO code chosen in the country code list'),
+  "mobile": zod.string().regex(createAgentBodyMobileRegExp)
+})
+
+export const CreateAgentResponse = zod.object({
+  "id": zod.string().uuid(),
+  "dateOfBirth": zod.coerce.date(),
+  "name": zod.string(),
+  "pincode": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "country": zod.string(),
+  "addressLine1": zod.string(),
+  "addressLine2": zod.string(),
+  "email": zod.string(),
+  "mobileCountry": zod.string(),
+  "mobile": zod.string(),
+  "source": zod.enum(['self', 'admin']),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const UpdateAgentParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const UpdateAgentHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const updateAgentBodyNameMax = 100;
+
+export const updateAgentBodyPincodeRegExp = new RegExp('^[1-9][0-9]{5}$');
+export const updateAgentBodyCityMax = 100;
+
+export const updateAgentBodyStateMax = 100;
+
+export const updateAgentBodyAddressLine1Max = 200;
+
+export const updateAgentBodyAddressLine2Default = ``;
+export const updateAgentBodyAddressLine2Max = 200;
+
+export const updateAgentBodyEmailMax = 254;
+
+export const updateAgentBodyMobileCountryRegExp = new RegExp('^[a-z]{2}$');
+export const updateAgentBodyMobileRegExp = new RegExp('^\\+[1-9][0-9]{7,14}$');
+
+
+export const UpdateAgentBody = zod.object({
+  "name": zod.string().min(1).max(updateAgentBodyNameMax),
+  "dateOfBirth": zod.coerce.date(),
+  "pincode": zod.string().regex(updateAgentBodyPincodeRegExp),
+  "city": zod.string().max(updateAgentBodyCityMax).optional().describe('Used only when the pincode lookup is unavailable'),
+  "state": zod.string().max(updateAgentBodyStateMax).optional().describe('Used only when the pincode lookup is unavailable'),
+  "addressLine1": zod.string().min(1).max(updateAgentBodyAddressLine1Max),
+  "addressLine2": zod.string().max(updateAgentBodyAddressLine2Max).default(updateAgentBodyAddressLine2Default),
+  "email": zod.string().email().max(updateAgentBodyEmailMax),
+  "mobileCountry": zod.string().regex(updateAgentBodyMobileCountryRegExp).describe('ISO code chosen in the country code list'),
+  "mobile": zod.string().regex(updateAgentBodyMobileRegExp)
+})
+
+export const UpdateAgentResponse = zod.object({
+  "id": zod.string().uuid(),
+  "dateOfBirth": zod.coerce.date(),
+  "name": zod.string(),
+  "pincode": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "country": zod.string(),
+  "addressLine1": zod.string(),
+  "addressLine2": zod.string(),
+  "email": zod.string(),
+  "mobileCountry": zod.string(),
+  "mobile": zod.string(),
+  "source": zod.enum(['self', 'admin']),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+export const SetAgentStatusParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const SetAgentStatusHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const SetAgentStatusBody = zod.object({
+  "status": zod.enum(['Active', 'Inactive'])
+})
+
+export const SetAgentStatusResponse = zod.object({
+  "id": zod.string().uuid(),
+  "dateOfBirth": zod.coerce.date(),
+  "name": zod.string(),
+  "pincode": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "country": zod.string(),
+  "addressLine1": zod.string(),
+  "addressLine2": zod.string(),
+  "email": zod.string(),
+  "mobileCountry": zod.string(),
+  "mobile": zod.string(),
+  "source": zod.enum(['self', 'admin']),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Public agent self-registration; always stored as Inactive
+ */
+export const registerAgentBodyNameMax = 100;
+
+export const registerAgentBodyPincodeRegExp = new RegExp('^[1-9][0-9]{5}$');
+export const registerAgentBodyCityMax = 100;
+
+export const registerAgentBodyStateMax = 100;
+
+export const registerAgentBodyAddressLine1Max = 200;
+
+export const registerAgentBodyAddressLine2Default = ``;
+export const registerAgentBodyAddressLine2Max = 200;
+
+export const registerAgentBodyEmailMax = 254;
+
+export const registerAgentBodyMobileCountryRegExp = new RegExp('^[a-z]{2}$');
+export const registerAgentBodyMobileRegExp = new RegExp('^\\+[1-9][0-9]{7,14}$');
+
+
+export const RegisterAgentBody = zod.object({
+  "name": zod.string().min(1).max(registerAgentBodyNameMax),
+  "dateOfBirth": zod.coerce.date(),
+  "pincode": zod.string().regex(registerAgentBodyPincodeRegExp),
+  "city": zod.string().max(registerAgentBodyCityMax).optional().describe('Used only when the pincode lookup is unavailable'),
+  "state": zod.string().max(registerAgentBodyStateMax).optional().describe('Used only when the pincode lookup is unavailable'),
+  "addressLine1": zod.string().min(1).max(registerAgentBodyAddressLine1Max),
+  "addressLine2": zod.string().max(registerAgentBodyAddressLine2Max).default(registerAgentBodyAddressLine2Default),
+  "email": zod.string().email().max(registerAgentBodyEmailMax),
+  "mobileCountry": zod.string().regex(registerAgentBodyMobileCountryRegExp).describe('ISO code chosen in the country code list'),
+  "mobile": zod.string().regex(registerAgentBodyMobileRegExp)
+})
+
+export const RegisterAgentResponse = zod.object({
+  "message": zod.string()
+})
+
+
+/**
+ * @summary Look up an Indian pincode
+ */
+export const getPincodePathPincodeRegExp = new RegExp('^[1-9][0-9]{5}$');
+
+
+export const GetPincodeParams = zod.object({
+  "pincode": zod.coerce.string().regex(getPincodePathPincodeRegExp)
+})
+
+export const GetPincodeResponse = zod.object({
+  "city": zod.string(),
+  "state": zod.string(),
+  "country": zod.string()
+})
+
+
 export const getIssuesQueryPageDefault = 1;
 export const getIssuesQueryPageMax = 1000000;
 

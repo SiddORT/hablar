@@ -23,8 +23,14 @@ import type {
   AdminLoginInput,
   AdminLogs,
   AdminSessionResponse,
+  Agent,
+  AgentInput,
+  AgentPage,
+  AgentRegistration,
+  AgentStatusInput,
   ApiError,
   GetAdminLogsParams,
+  GetAgentsParams,
   GetIssuesParams,
   GetLanguagesParams,
   HealthStatus,
@@ -36,6 +42,7 @@ import type {
   LanguageInput,
   LanguagePage,
   LanguageStatusInput,
+  PincodePlace,
   SystemSettings,
   SystemSettingsInput,
   WaitlistSignupInput,
@@ -68,6 +75,503 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetAgentsUrl = (params?: GetAgentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/agents?${stringifiedParams}` : `/api/auth/agents`
+}
+
+/**
+ * @summary List agents for a superadmin
+ */
+export const getAgents = async (params?: GetAgentsParams, options?: Parameters<typeof customFetch>[1]): Promise<AgentPage> => {
+
+  return customFetch<AgentPage>(getGetAgentsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAgentsQueryKey = (params?: GetAgentsParams,) => {
+    return [
+    `/api/auth/agents`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAgentsQueryOptions = <TData = Awaited<ReturnType<typeof getAgents>>, TError = ErrorType<void>>(params?: GetAgentsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAgentsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAgents>>> = ({ signal }) => getAgents(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAgents>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAgentsQueryResult = NonNullable<Awaited<ReturnType<typeof getAgents>>>
+export type GetAgentsQueryError = ErrorType<void>
+
+
+/**
+ * @summary List agents for a superadmin
+ */
+
+export function useGetAgents<TData = Awaited<ReturnType<typeof getAgents>>, TError = ErrorType<void>>(
+ params?: GetAgentsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAgentsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateAgentUrl = () => {
+
+
+
+
+  return `/api/auth/agents`
+}
+
+export const createAgent = async (agentInput: AgentInput, options?: Parameters<typeof customFetch>[1]): Promise<Agent> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Agent>(getCreateAgentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentInput)
+  }
+);}
+
+
+
+
+
+export const getCreateAgentMutationKey = () => ['createAgent'] as const;
+
+export const getCreateAgentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAgent>>, TError,CreateAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAgent>>, TError,CreateAgentMutationVariables, TContext> => {
+
+const mutationKey = getCreateAgentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAgent>>, CreateAgentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAgent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAgentMutationResult = NonNullable<Awaited<ReturnType<typeof createAgent>>>
+    export type CreateAgentMutationBody = BodyType<AgentInput>
+    export type CreateAgentMutationError = ErrorType<void>
+    export type CreateAgentMutationVariables = {data: BodyType<AgentInput>}
+
+    export const useCreateAgent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAgent>>, TError,CreateAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createAgent>>,
+        TError,
+        CreateAgentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateAgentMutationOptions(options));
+    }
+
+export const getUpdateAgentUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/agents/${id}`
+}
+
+export const updateAgent = async (id: string,
+    agentInput: AgentInput, options?: Parameters<typeof customFetch>[1]): Promise<Agent> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Agent>(getUpdateAgentUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateAgentMutationKey = () => ['updateAgent'] as const;
+
+export const getUpdateAgentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAgent>>, TError,UpdateAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAgent>>, TError,UpdateAgentMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAgentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAgent>>, UpdateAgentMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateAgent(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAgentMutationResult = NonNullable<Awaited<ReturnType<typeof updateAgent>>>
+    export type UpdateAgentMutationBody = BodyType<AgentInput>
+    export type UpdateAgentMutationError = ErrorType<void>
+    export type UpdateAgentMutationVariables = {id: string;data: BodyType<AgentInput>}
+
+    export const useUpdateAgent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAgent>>, TError,UpdateAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAgent>>,
+        TError,
+        UpdateAgentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAgentMutationOptions(options));
+    }
+
+export const getSetAgentStatusUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/agents/${id}/status`
+}
+
+export const setAgentStatus = async (id: string,
+    agentStatusInput: AgentStatusInput, options?: Parameters<typeof customFetch>[1]): Promise<Agent> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Agent>(getSetAgentStatusUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentStatusInput)
+  }
+);}
+
+
+
+
+
+export const getSetAgentStatusMutationKey = () => ['setAgentStatus'] as const;
+
+export const getSetAgentStatusMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setAgentStatus>>, TError,SetAgentStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setAgentStatus>>, TError,SetAgentStatusMutationVariables, TContext> => {
+
+const mutationKey = getSetAgentStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setAgentStatus>>, SetAgentStatusMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setAgentStatus(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetAgentStatusMutationResult = NonNullable<Awaited<ReturnType<typeof setAgentStatus>>>
+    export type SetAgentStatusMutationBody = BodyType<AgentStatusInput>
+    export type SetAgentStatusMutationError = ErrorType<void>
+    export type SetAgentStatusMutationVariables = {id: string;data: BodyType<AgentStatusInput>}
+
+    export const useSetAgentStatus = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setAgentStatus>>, TError,SetAgentStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setAgentStatus>>,
+        TError,
+        SetAgentStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetAgentStatusMutationOptions(options));
+    }
+
+export const getRegisterAgentUrl = () => {
+
+
+
+
+  return `/api/agents/register`
+}
+
+/**
+ * @summary Public agent self-registration; always stored as Inactive
+ */
+export const registerAgent = async (agentInput: AgentInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentRegistration> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentRegistration>(getRegisterAgentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentInput)
+  }
+);}
+
+
+
+
+
+export const getRegisterAgentMutationKey = () => ['registerAgent'] as const;
+
+export const getRegisterAgentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerAgent>>, TError,RegisterAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registerAgent>>, TError,RegisterAgentMutationVariables, TContext> => {
+
+const mutationKey = getRegisterAgentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerAgent>>, RegisterAgentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  registerAgent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegisterAgentMutationResult = NonNullable<Awaited<ReturnType<typeof registerAgent>>>
+    export type RegisterAgentMutationBody = BodyType<AgentInput>
+    export type RegisterAgentMutationError = ErrorType<void>
+    export type RegisterAgentMutationVariables = {data: BodyType<AgentInput>}
+
+    /**
+ * @summary Public agent self-registration; always stored as Inactive
+ */
+export const useRegisterAgent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerAgent>>, TError,RegisterAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof registerAgent>>,
+        TError,
+        RegisterAgentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRegisterAgentMutationOptions(options));
+    }
+
+export const getGetPincodeUrl = (pincode: string,) => {
+
+
+
+
+  return `/api/pincodes/${pincode}`
+}
+
+/**
+ * @summary Look up an Indian pincode
+ */
+export const getPincode = async (pincode: string, options?: Parameters<typeof customFetch>[1]): Promise<PincodePlace> => {
+
+  return customFetch<PincodePlace>(getGetPincodeUrl(pincode),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPincodeQueryKey = (pincode: string,) => {
+    return [
+    `/api/pincodes/${pincode}`
+    ] as const;
+    }
+
+
+export const getGetPincodeQueryOptions = <TData = Awaited<ReturnType<typeof getPincode>>, TError = ErrorType<void>>(pincode: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPincode>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPincodeQueryKey(pincode);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPincode>>> = ({ signal }) => getPincode(pincode, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: pincode !== null && pincode !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPincode>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPincodeQueryResult = NonNullable<Awaited<ReturnType<typeof getPincode>>>
+export type GetPincodeQueryError = ErrorType<void>
+
+
+/**
+ * @summary Look up an Indian pincode
+ */
+
+export function useGetPincode<TData = Awaited<ReturnType<typeof getPincode>>, TError = ErrorType<void>>(
+ pincode: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPincode>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPincodeQueryOptions(pincode,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetIssuesUrl = (params?: GetIssuesParams,) => {
   const normalizedParams = new URLSearchParams();

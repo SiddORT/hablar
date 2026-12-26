@@ -13,16 +13,18 @@ function countryFlag(iso2: string) {
     .join('');
 }
 
-export function CountryPicker({ value, onChange }: {
+export function CountryPicker({ value, onChange, modal }: {
   value: string;
   onChange: (iso2: string) => void;
+  /** Needed inside a modal dialog so the list can still scroll. */
+  modal?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const selected = phoneCountries.find((country) => country.iso2 === value);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setOpen} modal={modal}>
       <PopoverTrigger asChild>
         <button
           type="button"

@@ -1,7 +1,22 @@
 # HABLAR private portals and authentication
 
-`/portals` and `/portal` select a portal; only Admin is available. `/admin`
-provides superadmin sign-in, confirmation and logout, not a dashboard.
+`/portals` and `/portal` select a portal; Admin sign-in and agent registration
+(`/portals/agent-registration`) are available. `/admin` is the superadmin
+workspace.
+
+## Agents
+
+Apply `0007_agents.sql` before starting the new API. Personal fields are one
+AES-256-GCM payload bound to the record, with keyed lookup hashes for email and
+mobile (both unique), using the authentication derivation; contact-data
+encryption and `SESSION_SECRET` are unchanged. Search decrypts rows before
+paging. Public registrations (`POST /api/agents/register`) are always stored as
+self-registered and Inactive; admin-added agents are Active. There is no delete
+and no agent sign-in.
+
+`GET /api/pincodes/{pincode}` and both save paths call India Post's public
+service (`api.postalpincode.in`), so the API needs outbound HTTPS to it. If it
+is unavailable, city and state are typed manually and the country is India.
 
 ## Setup (no production action is automatic)
 

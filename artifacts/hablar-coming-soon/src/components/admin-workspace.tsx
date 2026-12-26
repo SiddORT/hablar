@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { getAdminLogs, getSystemSettings, type AdminLog } from '@workspace/api-client-react';
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Database, Filter, History, Languages, ListTree, LogOut, Menu, RefreshCw, Search, Settings, UserRound, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Database, Filter, Headphones, History, Languages, ListTree, LogOut, Menu, RefreshCw, Search, Settings, UserRound, X } from 'lucide-react';
 import { LanguageMaster } from '@/components/language-master';
 import { IssueMaster } from '@/components/issue-master';
+import { AgentMaster } from '@/components/agent-master';
 import { BrandLogo } from '@/components/brand-logo';
 import { TablePager } from '@/components/table-pager';
 import { SettingsPage } from '@/components/settings-page';
@@ -407,6 +408,13 @@ function Sidebar({ open, onClose, path, collapsed, onCollapse }: { open: boolean
             </ul>
           </li>
           <li>
+            <Link href="/admin/agents" onClick={onClose}
+              className={`aw-side-item${path === '/admin/agents' ? ' is-active' : ''}`}
+              aria-current={path === '/admin/agents' ? 'page' : undefined} title="Agents" data-testid="link-nav-agents">
+              <Headphones size={17} aria-hidden="true" /> <span className="aw-side-text">Agents</span>
+            </Link>
+          </li>
+          <li>
             <Link href="/admin/activity-logs" onClick={onClose}
               className={`aw-side-item${path === '/admin/activity-logs' ? ' is-active' : ''}`}
               aria-current={path === '/admin/activity-logs' ? 'page' : undefined} title="Activity Logs" data-testid="link-nav-activity-logs">
@@ -426,6 +434,7 @@ export function AdminWorkspace({ onLogout, loggingOut, error, onAuthLost }: Prop
   const isLanguages = path === '/admin/masters/languages';
   const isIssues = path === '/admin/masters/issues';
   const isSettings = path === '/admin/settings';
+  const isAgents = path === '/admin/agents';
   const [display, setDisplay] = useState<DisplaySettings>(DEFAULT_DISPLAY);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -466,12 +475,13 @@ export function AdminWorkspace({ onLogout, loggingOut, error, onAuthLost }: Prop
       <div className={`aw-body${collapsed ? ' aw-body--collapsed' : ''}`}>
         <Sidebar open={sideOpen} onClose={() => setSideOpen(false)} path={path}
           collapsed={collapsed} onCollapse={() => setCollapsed((v) => !v)} />
-        <main className={`aw-main${isLogs || isLanguages || isIssues || isSettings ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
+        <main className={`aw-main${isLogs || isLanguages || isIssues || isSettings || isAgents ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
           {error && <p className="form-status form-status--error aw-error" role="alert">{error}</p>}
           {isLogs ? <ActivityLogs onAuthLost={onAuthLost} when={when} />
             : isSettings ? <SettingsPage onAuthLost={onAuthLost} onSaved={setDisplay} />
             : isLanguages ? <LanguageMaster onAuthLost={onAuthLost} />
             : isIssues ? <IssueMaster onAuthLost={onAuthLost} />
+            : isAgents ? <AgentMaster onAuthLost={onAuthLost} when={when} />
             : <h1 className="visually-hidden" id="admin-heading">HABLAR admin</h1>}
         </main>
       </div>

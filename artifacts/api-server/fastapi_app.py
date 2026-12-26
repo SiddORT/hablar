@@ -26,6 +26,7 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from admin_auth import router as auth_router
+from agents import public_router as agent_public_router, router as agents_router
 from languages import router as languages_router
 from issues import router as issues_router
 from system_settings import router as settings_router
@@ -356,6 +357,8 @@ app.include_router(auth_router)
 app.include_router(languages_router)
 app.include_router(issues_router)
 app.include_router(settings_router)
+app.include_router(agents_router)
+app.include_router(agent_public_router)
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 
@@ -364,7 +367,7 @@ async def reject_oversized_requests(request: Request, call_next):
     content_length = request.headers.get("content-length")
     if content_length and content_length.isdigit() and int(content_length) > MAX_BODY_BYTES:
         return JSONResponse(status_code=413, content={"detail": "Request is too large."})
-    if request.url.path.startswith("/api/auth/"):
+    if request.url.path.startswith(("/api/auth/", "/api/agents/")):
         body = bytearray()
         async for chunk in request.stream():
             body.extend(chunk)
@@ -385,7 +388,9 @@ async def validation_error_handler(
     # Do not echo Pydantic's `input` field: it can contain contact information.
     return JSONResponse(
         status_code=422,
-        content={"detail": "Enter an issue name of 1–100 characters, an optional description of up to 2000 characters, and valid filters."
+        content={"detail": "Check the agent details: name, date of birth, pincode, address, email and mobile number."
+                 if _request.url.path.startswith(("/api/auth/agents", "/api/agents/", "/api/pincodes/"))
+                 else "Enter an issue name of 1–100 characters, an optional description of up to 2000 characters, and valid filters."
                  if _request.url.path.startswith("/api/auth/issues")
                  else "Enter a language name of 1–100 characters and a valid status, page, and page size."
                  if _request.url.path.startswith("/api/auth/languages")

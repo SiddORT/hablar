@@ -8,7 +8,7 @@ export default function PortalsPage() {
       <div className="portal-intro">
         <span className="section-kicker">HABLAR portals</span>
         <h1 id="portals-heading">Choose your <span>doorway</span></h1>
-        <p>Each person who helps HABLAR listen will have their own space. For now, one door is open.</p>
+        <p>Each person who helps HABLAR listen will have their own space. For now, two doors are open.</p>
       </div>
       <ul className="portal-grid" role="list">
         <li className="portal-card portal-card--open" data-testid="card-portal-admin">
@@ -23,7 +23,9 @@ export default function PortalsPage() {
           <span className="portal-card__icon" aria-hidden="true"><Headphones size={22} /></span>
           <h2>Agent</h2>
           <p>A place for our listeners to settle in before each conversation.</p>
-          <span className="portal-soon" data-testid="status-portal-agent">Coming soon</span>
+          <Link href="/portals/agent-registration" className="button-primary portal-card__action" data-testid="link-portal-agent">
+            Register as an agent <ArrowUpRight size={17} aria-hidden="true" />
+          </Link>
         </li>
         <li className="portal-card" data-testid="card-portal-caller">
           <span className="portal-card__icon" aria-hidden="true"><MessageCircle size={22} /></span>

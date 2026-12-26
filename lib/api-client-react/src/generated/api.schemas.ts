@@ -5,6 +5,108 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface AgentInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  dateOfBirth: string;
+  /** @pattern ^[1-9][0-9]{5}$ */
+  pincode: string;
+  /**
+     * Used only when the pincode lookup is unavailable
+     * @maxLength 100
+     */
+  city?: string;
+  /**
+     * Used only when the pincode lookup is unavailable
+     * @maxLength 100
+     */
+  state?: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  addressLine1: string;
+  /** @maxLength 200 */
+  addressLine2?: string;
+  /** @maxLength 254 */
+  email: string;
+  /**
+     * ISO code chosen in the country code list
+     * @pattern ^[a-z]{2}$
+     */
+  mobileCountry: string;
+  /** @pattern ^\+[1-9][0-9]{7,14}$ */
+  mobile: string;
+}
+
+export type AgentStatusInputStatus = typeof AgentStatusInputStatus[keyof typeof AgentStatusInputStatus];
+
+
+export const AgentStatusInputStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
+} as const;
+
+export interface AgentStatusInput {
+  status: AgentStatusInputStatus;
+}
+
+export type AgentSource = typeof AgentSource[keyof typeof AgentSource];
+
+
+export const AgentSource = {
+  self: 'self',
+  admin: 'admin',
+} as const;
+
+export type AgentStatus = typeof AgentStatus[keyof typeof AgentStatus];
+
+
+export const AgentStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
+} as const;
+
+export interface Agent {
+  id: string;
+  dateOfBirth: string;
+  name: string;
+  pincode: string;
+  city: string;
+  state: string;
+  country: string;
+  addressLine1: string;
+  addressLine2: string;
+  email: string;
+  mobileCountry: string;
+  mobile: string;
+  source: AgentSource;
+  status: AgentStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AgentPage {
+  items: Agent[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface AgentRegistration {
+  message: string;
+}
+
+export interface PincodePlace {
+  city: string;
+  state: string;
+  country: string;
+}
+
 export interface IssueInput {
   /**
      * @minLength 1
@@ -246,6 +348,32 @@ export type AuthIntentParameter = typeof AuthIntentParameter[keyof typeof AuthIn
 
 export const AuthIntentParameter = {
   admin: 'admin',
+} as const;
+
+export type GetAgentsParams = {
+/**
+ * @minimum 1
+ * @maximum 1000000
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+status?: GetAgentsStatus;
+/**
+ * @maxLength 200
+ */
+search?: string;
+};
+
+export type GetAgentsStatus = typeof GetAgentsStatus[keyof typeof GetAgentsStatus];
+
+
+export const GetAgentsStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
 } as const;
 
 export type GetIssuesParams = {

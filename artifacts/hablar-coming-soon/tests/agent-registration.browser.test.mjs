@@ -818,3 +818,103 @@ test('the admin agent row menu runs each action, shows progress and keeps focus'
   const box = await page.getByRole('menu').boundingBox();
   assert.ok(box.x >= 0 && box.x + box.width <= 360 && box.y >= 0 && box.y + box.height <= 700, 'the menu fits the screen');
 });
+
+test('the admin invitation filter preserves status and search and updates the result state', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  const expiry = new Date(Date.now() + 3_600_000).toISOString();
+  const agents = [
+    {
+      id: 'a1', name: 'Asha', email: 'asha@example.com', mobile: '+919876543210', mobileCountry: 'in', dateOfBirth: '1990-04-15',
+      addressLine1: '1 Main Road', addressLine2: '', country: 'India', state: 'Karnataka', city: 'Bengaluru', pincode: '560001',
+      about: '', source: 'admin', status: 'Active', createdAt: expiry, createdBy: 'Admin', updatedBy: null, updatedAt: null,
+      lastInvitedAt: null, passwordSetAt: null, invitationExpiresAt: expiry, invitationExpired: true,
+    },
+    {
+      id: 'a2', name: 'Bea', email: 'bea@example.com', mobile: '+919876543211', mobileCountry: 'in', dateOfBirth: '1990-04-15',
+      addressLine1: '2 Main Road', addressLine2: '', country: 'India', state: 'Karnataka', city: 'Bengaluru', pincode: '560002',
+      about: '', source: 'admin', status: 'Active', createdAt: expiry, createdBy: 'Admin', updatedBy: null, updatedAt: null,
+      lastInvitedAt: null, passwordSetAt: null, invitationExpiresAt: null, invitationExpired: false,
+    },
+    {
+      id: 'a3', name: 'Bea Inactive', email: 'bea.inactive@example.com', mobile: '+919876543212', mobileCountry: 'in', dateOfBirth: '1990-04-15',
+      addressLine1: '3 Main Road', addressLine2: '', country: 'India', state: 'Karnataka', city: 'Bengaluru', pincode: '560003',
+      about: '', source: 'admin', status: 'Inactive', createdAt: expiry, createdBy: 'Admin', updatedBy: null, updatedAt: null,
+      lastInvitedAt: null, passwordSetAt: null, invitationExpiresAt: expiry, invitationExpired: true,
+    },
+  ];
+  const agentRequests = [];
+  await page.route('**/api/**', async (route) => {
+    const request = route.request();
+    const { pathname, searchParams } = new URL(request.url());
+    if (pathname === '/api/auth/session') {
+      return route.fulfill(json({ authenticated: true, role: 'superadmin', idleExpiresAt: expiry, absoluteExpiresAt: expiry }));
+    }
+    if (pathname === '/api/auth/agents' && request.method() === 'GET') {
+      const query = Object.fromEntries(searchParams.entries());
+      agentRequests.push(query);
+      const matching = agents.filter((agent) =>
+        (!query.status || agent.status === query.status)
+        && (!query.search || `${agent.name} ${agent.email}`.toLowerCase().includes(query.search.toLowerCase()))
+        && (query.invitationExpired === undefined || agent.invitationExpired === (query.invitationExpired === 'true')));
+      return route.fulfill(json({
+        items: matching, total: matching.length, page: 1, pageSize: 10, totalPages: 1,
+      }));
+    }
+    return route.fulfill(json({}, 404));
+  });
+
+  await page.goto(`${appUrl}/admin/agents`, { waitUntil: 'networkidle' });
+  await page.getByTestId('text-agent-total').getByText('3 agents').waitFor();
+
+  const statusResponse = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return response.request().method() === 'GET' && url.pathname === '/api/auth/agents' && url.searchParams.get('status') === 'Active';
+  });
+  await page.getByTestId('filter-active').click();
+  await statusResponse;
+  await page.getByTestId('text-agent-total').getByText('2 agents').waitFor();
+
+  const searchResponse = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return response.request().method() === 'GET' && url.pathname === '/api/auth/agents'
+      && url.searchParams.get('status') === 'Active' && url.searchParams.get('search') === 'Bea';
+  });
+  await page.getByTestId('input-search-agents').fill('Bea');
+  await searchResponse;
+  await page.getByTestId('text-agent-total').getByText('1 agent').waitFor();
+  await page.getByTestId('row-agent-a2').waitFor();
+  assert.equal(await page.getByTestId('row-agent-a3').count(), 0, 'the active status filter excludes the inactive match');
+
+  const invitationOn = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return response.request().method() === 'GET' && url.pathname === '/api/auth/agents'
+      && url.searchParams.get('invitationExpired') === 'true';
+  });
+  await page.getByTestId('filter-invitation-expired').click();
+  await invitationOn;
+  const onRequest = agentRequests.at(-1);
+  assert.equal(onRequest.status, 'Active');
+  assert.equal(onRequest.search, 'Bea');
+  assert.equal(onRequest.invitationExpired, 'true');
+  assert.equal(await page.getByTestId('filter-invitation-expired').getAttribute('aria-pressed'), 'true');
+  await page.getByTestId('text-agents-empty').getByText('No agents match these filters.').waitFor();
+  await page.getByTestId('text-agent-total').getByText('0 agents').waitFor();
+
+  const invitationOff = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return response.request().method() === 'GET' && url.pathname === '/api/auth/agents'
+      && url.searchParams.get('status') === 'Active' && url.searchParams.get('search') === 'Bea'
+      && !url.searchParams.has('invitationExpired');
+  });
+  await page.getByTestId('filter-invitation-expired').click();
+  await invitationOff;
+  const offRequest = agentRequests.at(-1);
+  assert.equal(offRequest.status, 'Active');
+  assert.equal(offRequest.search, 'Bea');
+  assert.equal(offRequest.invitationExpired, undefined);
+  assert.equal(await page.getByTestId('filter-invitation-expired').getAttribute('aria-pressed'), 'false');
+  await page.getByTestId('text-agent-total').getByText('1 agent').waitFor();
+  await page.getByTestId('row-agent-a2').waitFor();
+  assert.equal(await page.getByTestId('text-agents-empty').count(), 0);
+});

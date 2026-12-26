@@ -57,7 +57,9 @@ def xlsx_file(title, headers, widths, rows) -> bytes:
         sheet.freeze_panes(1, 0)
         for column, header in enumerate(headers):
             sheet.write(0, column, header, header_formats[column])
+        last_row = 0
         for number, row in enumerate(rows, 1):
+            last_row = number
             for column, value in enumerate(row):
                 if isinstance(value, int):
                     sheet.write_number(number, column, value)
@@ -66,6 +68,8 @@ def xlsx_file(title, headers, widths, rows) -> bytes:
                 # write_string never creates a formula or a number.
                 sheet.write_string(number, column, value,
                                    quoted if value.startswith(FORMULA_STARTS) else text)
+        if headers:
+            sheet.autofilter(0, 0, last_row, len(headers) - 1)
     return output.getvalue()
 
 

@@ -172,6 +172,14 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
             ))
         return result
 
+    def xlsx_filter_range(self):
+        """Worksheet AutoFilter range, including the header row."""
+        ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        with zipfile.ZipFile(io.BytesIO(self.content)) as book:
+            sheet = ElementTree.fromstring(book.read("xl/worksheets/sheet1.xml"))
+        auto_filter = sheet.find("m:autoFilter", ns)
+        return auto_filter.get("ref") if auto_filter is not None else None
+
     async def test_exports_hold_every_contact_newest_first_and_are_logged(self):
         # More than the largest page, so a paged export would be caught.
         for index in range(105):
@@ -199,6 +207,7 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
             for color in XLSX_HEADER_COLORS[:4]
         ])
         self.assertEqual(len(book), 108)
+        self.assertEqual(self.xlsx_filter_range(), "A1:D108")
         self.assertEqual(book[1][:3], [("number", "1"), ("text", ""), ("text", PHONE)])
         self.assertEqual(book[2][:3], [("number", "2"), ("text", EMAIL), ("text", "")])
         self.assertEqual(book[-1][1], ("text", "bulk104@example.com"))
@@ -244,6 +253,7 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
             (color.removeprefix("#"), True, "151417", "solid")
             for color in XLSX_HEADER_COLORS[:4]
         ])
+        self.assertEqual(self.xlsx_filter_range(), "A1:D1")
         self.assertEqual(len(await self.audits()), 2)
 
     async def test_refused_exports_return_nothing_and_log_nothing(self):
@@ -537,6 +547,7 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
                             [(color.removeprefix("#"), True, "151417", "solid")
                              for color in XLSX_HEADER_COLORS * 2],
                         )
+                        self.assertEqual(self.xlsx_filter_range(), f"A1:J{len(rows)}")
                         self.assertEqual(rows[1][2], "=1+1")
                     self.assertEqual(rows[0][:4], ["Sr. No.", "Downloaded at", "Downloaded by", "File name"])
                     self.assertEqual(len(rows), count + 1)
@@ -558,6 +569,7 @@ class WaitlistContactTests(unittest.IsolatedAsyncioTestCase):
             [(color.removeprefix("#"), True, "151417", "solid")
              for color in XLSX_HEADER_COLORS * 2],
         )
+        self.assertEqual(self.xlsx_filter_range(), "A1:J1")
 
     async def test_refused_download_log_requests_return_and_record_nothing(self):
         self.assertEqual((await self.export("csv"))[0], 200)

@@ -209,6 +209,57 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 .aw-shell .aw-subnav-link.is-active, .aw-shell .aw-subnav-link.is-active:hover { background: var(--theme-accent); border-color: var(--theme-accent); color: #fff; }
 .aw-shell .aw-table { min-width: 780px; }
 
+/* Settings has its own section navigation inside the existing admin frame. */
+.aw-settings-layout { display: grid; grid-template-columns: minmax(190px, 240px) minmax(0, 1fr); align-items: start; gap: 16px; min-width: 0; }
+.aw-settings-navigation, .aw-settings-content { min-width: 0; padding: 20px; border: 1px solid #fff; border-radius: 24px; background: var(--theme-surface); box-shadow: var(--panel-shadow); }
+.aw-settings-navigation { position: sticky; top: 112px; }
+.aw-settings-search-label { display: block; margin: 0 0 7px; font-size: 12px; font-weight: 800; }
+.aw-settings-search { width: 100%; min-width: 0; min-height: 44px; margin-bottom: 14px; border-radius: 14px; }
+.aw-settings-nav-list, .aw-settings-nav-children { display: grid; gap: 5px; list-style: none; margin: 0; padding: 0; }
+.aw-settings-nav-link { display: flex; align-items: center; min-height: 44px; padding: 10px 13px; border-radius: 14px; color: var(--theme-text); font-size: 13px; font-weight: 700; line-height: 1.3; text-decoration: none; overflow-wrap: anywhere; }
+.aw-settings-nav-link:hover:not(.is-active) { background: var(--theme-surface-soft); }
+.aw-settings-nav-link.is-active { background: var(--theme-accent); color: #fff; }
+.aw-settings-nav-link.is-within { color: var(--theme-accent); background: var(--theme-accent-soft); }
+.aw-settings-nav-children { margin: 4px 0 6px 13px; padding-left: 10px; border-left: 1px solid var(--theme-border); }
+.aw-settings-nav-children .aw-settings-nav-link { min-height: 40px; padding-block: 8px; color: var(--theme-muted); font-size: 12px; }
+.aw-settings-nav-children .aw-settings-nav-link.is-active { background: var(--theme-accent); color: #fff; }
+.aw-settings-search-empty { margin: 8px 0 0; color: var(--theme-muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.aw-settings-content { padding: clamp(18px, 2.5vw, 28px); }
+.aw-settings-content-head { margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--theme-border); }
+.aw-settings-content-head h2 { margin: 0 0 5px; font: 700 clamp(18px, 2vw, 22px)/1.25 'Montserrat', sans-serif; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.aw-settings-content-body { min-width: 0; }
+.aw-settings-content-body > .aw-settings { width: 100%; max-width: none; }
+.aw-settings-general { display: grid; gap: 14px; min-width: 0; }
+.aw-settings-general > .aw-btn { justify-self: start; min-height: 44px; padding-inline: 20px; }
+.aw-settings-general-card { max-width: none; }
+.aw-settings-general-card h3, .aw-settings-preview-card h3 { margin: 0; font-size: 15px; line-height: 1.35; }
+.aw-settings-general-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 14px; }
+.aw-settings-preview-card { max-width: none; background: linear-gradient(145deg, #fff 20%, #faf8fc); }
+.aw-settings-preview-value { margin: 0; font-size: clamp(20px, 3vw, 26px); font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.aw-settings-communication-overview { display: grid; gap: 16px; }
+.aw-settings-communication-overview > p { margin: 0; color: var(--theme-muted); line-height: 1.5; }
+.aw-settings-communication-overview > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+.aw-settings-quick-link { display: grid; gap: 5px; min-width: 0; min-height: 92px; align-content: center; padding: 16px; border: 1px solid var(--theme-border); border-radius: 18px; color: var(--theme-text); text-decoration: none; }
+.aw-settings-quick-link:hover { border-color: var(--theme-focus); background: var(--theme-surface-soft); }
+.aw-settings-quick-link strong { font-size: 14px; }
+.aw-settings-quick-link .aw-muted { line-height: 1.45; }
+.aw-settings-navigation :focus-visible, .aw-settings-content :focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .aw-settings-layout { grid-template-columns: minmax(0, 1fr); }
+  .aw-settings-navigation { position: static; }
+  .aw-settings-navigation, .aw-settings-content { padding: 16px; }
+  .aw-settings-nav-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 7px; }
+  .aw-settings-nav-list > li { min-width: 0; }
+  .aw-settings-nav-children { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 5px 0 0; padding: 0; border: 0; }
+  .aw-settings-nav-children .aw-settings-nav-link { justify-content: center; border: 1px solid var(--theme-border); }
+}
+@media (max-width: 420px) {
+  .aw-settings-layout { gap: 12px; }
+  .aw-settings-navigation, .aw-settings-content { padding: 14px; border-radius: 20px; }
+  .aw-settings-general-card, .aw-settings-preview-card, .aw-settings-content-body > .aw-settings { padding: 16px; }
+  .aw-settings-nav-list { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* Table pager, shared by every admin table */
 .aw-shell .aw-pager--simple { justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .aw-pager-arrows { display: flex; align-items: center; gap: 10px; margin-left: auto; }

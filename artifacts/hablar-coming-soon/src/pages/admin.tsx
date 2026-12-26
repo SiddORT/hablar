@@ -212,7 +212,6 @@ export default function AdminPage() {
             <p className="admin-lede">Sign in to look after the HABLAR space.</p>
             {notice && <p className="form-status admin-notice" role="status" data-testid="text-admin-notice">{notice}</p>}
             <form className="admin-form" onSubmit={submit} noValidate>
-              <p className="admin-required-note">Both fields are required.</p>
               <label className="form-label" htmlFor="admin-email">Email address <span aria-hidden="true">*</span></label>
               <input className="contact-input" id="admin-email" name="email" type="email" autoComplete="username" inputMode="email" required maxLength={254} disabled={submitting} data-testid="input-admin-email" />
               <label className="form-label" htmlFor="admin-password">Password <span aria-hidden="true">*</span></label>

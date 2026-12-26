@@ -1157,7 +1157,6 @@ html[data-theme="yellow-orange"] {
 .admin-form .contact-input { height: 46px; min-height: 46px; margin-bottom: 12px; }
 .admin-password-field .contact-input { margin-bottom: 0; }
 .admin-form .form-submit { margin-top: 12px; min-height: 46px; }
-.admin-required-note { margin: 0 0 14px; font-size: 13px; color: var(--theme-muted); }
 .admin-form label > span { color: var(--theme-accent); }
 .admin-password-field { position: relative; }
 .admin-password-field .contact-input { padding-right: 54px; }

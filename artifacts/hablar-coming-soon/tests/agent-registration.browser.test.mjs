@@ -22,6 +22,15 @@ async function findFreePort() {
   return port;
 }
 
+async function tabToTestId(page, testId) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    await page.keyboard.press('Tab');
+    const focusedTestId = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'));
+    if (focusedTestId === testId) return;
+  }
+  assert.fail(`Could not reach ${testId} with Tab`);
+}
+
 before(async () => {
   const port = await findFreePort();
   appUrl = `http://127.0.0.1:${port}`;
@@ -337,4 +346,77 @@ test('failed registration can be deliberately retried without losing details or 
     await page.getByTestId('text-agent-confirmation').innerText(),
     'Your agent registration has been received.',
   );
+});
+
+test('keyboard users can complete public agent registration and recover from validation', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  let submittedBody;
+  await page.route('**/api/pincodes/123456', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ city: 'Bengaluru', state: 'Karnataka', country: 'India' }),
+  }));
+  await page.route('**/api/agents/register', async (route) => {
+    submittedBody = route.request().postDataJSON();
+    await route.fulfill({
+      status: 201,
+      contentType: 'application/json',
+      body: JSON.stringify({ message: 'Your registration was received.' }),
+    });
+  });
+
+  await page.goto(`${appUrl}/portals/agent-registration`, { waitUntil: 'networkidle' });
+  const step = page.getByTestId('text-agent-step');
+  assert.equal((await step.innerText()).trim(), 'Step 1 of 2 · About you');
+
+  await tabToTestId(page, 'button-agent-next');
+  await page.keyboard.press('Enter');
+  const error = page.getByRole('alert');
+  await error.waitFor();
+  assert.match(await error.innerText(), /Enter the full name/);
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'input-agent-name');
+  assert.equal(await page.getByTestId('input-agent-name').getAttribute('aria-invalid'), 'true');
+  assert.equal(await page.getByTestId('input-agent-name').getAttribute('aria-describedby'), 'agent-form-error');
+
+  const firstStepValues = {
+    name: 'Alex Morgan',
+    dateOfBirth: '1990-04-15',
+    email: 'alex.morgan@example.com',
+    mobile: '9876543210',
+    about: 'I want to help people feel heard.',
+  };
+  for (const [field, value] of Object.entries(firstStepValues)) {
+    await page.getByTestId(`input-agent-${field}`).fill(value);
+  }
+
+  await tabToTestId(page, 'button-agent-next');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'text-agent-step');
+  assert.equal((await step.innerText()).trim(), 'Step 2 of 2 · Address');
+
+  await page.getByTestId('input-agent-pincode').fill('123456');
+  await page.waitForFunction(() => document.querySelector('[data-testid="input-agent-city"]')?.value === 'Bengaluru');
+  await page.getByTestId('input-agent-addressLine1').fill('42 Listener Lane');
+  await page.getByTestId('input-agent-addressLine2').fill('Apartment 7');
+
+  await tabToTestId(page, 'input-agent-consent');
+  await page.keyboard.press('Space');
+  assert.equal(await page.getByTestId('input-agent-consent').isChecked(), true);
+
+  await tabToTestId(page, 'button-agent-back');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'text-agent-step');
+  assert.equal((await step.innerText()).trim(), 'Step 1 of 2 · About you');
+
+  await tabToTestId(page, 'button-agent-next');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'text-agent-step');
+  assert.equal((await step.innerText()).trim(), 'Step 2 of 2 · Address');
+
+  await tabToTestId(page, 'button-register-agent');
+  await page.keyboard.press('Enter');
+  await page.getByTestId('text-agent-confirmation').waitFor();
+  assert.equal(await page.getByTestId('text-agent-confirmation').innerText(), 'Your registration was received.');
+  assert.equal(submittedBody.consent, true);
 });

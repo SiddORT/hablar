@@ -28,6 +28,7 @@ type Problem = { field: Field | ''; message: string };
 type Languages = ListenerLanguageList['items'] | 'loading' | 'error';
 
 type Failure = { status?: number; data?: { detail?: unknown }; headers?: Headers };
+const LANGUAGE_RETRY_DELAYS = [350, 900] as const;
 
 function explain(error: unknown, fallback: string) {
   const { status, data } = error as Failure;
@@ -63,13 +64,22 @@ export default function ListenerRegisterPage() {
   const moved = useRef(false);
 
   const loadLanguages = useCallback(async () => {
-    try {
-      const { items } = await getListenerLanguages();
-      setLanguages(items);
-      return items;
-    } catch {
-      setLanguages((current) => (Array.isArray(current) ? current : 'error'));
-      return null;
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const { items } = await getListenerLanguages();
+        setLanguages(items);
+        return items;
+      } catch (error) {
+        const { status } = error as Failure;
+        const temporary = error instanceof TypeError || (status !== undefined && status >= 500);
+        const delay = LANGUAGE_RETRY_DELAYS[attempt];
+        if (temporary && delay !== undefined) {
+          await new Promise((resolve) => window.setTimeout(resolve, delay));
+          continue;
+        }
+        setLanguages((current) => (Array.isArray(current) ? current : 'error'));
+        return null;
+      }
     }
   }, []);
   useEffect(() => { void loadLanguages(); }, [loadLanguages]);

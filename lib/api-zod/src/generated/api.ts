@@ -573,6 +573,10 @@ export const GetListenersQueryParams = zod.object({
   "search": zod.coerce.string().max(getListenersQuerySearchMax).optional()
 })
 
+export const getListenersResponseItemsItemWalletBalanceMin = 0;
+
+
+
 export const GetListenersResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.string().uuid(),
@@ -585,7 +589,8 @@ export const GetListenersResponse = zod.object({
   "dateOfBirth": zod.coerce.date(),
   "age": zod.number().int(),
   "language": zod.string(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "walletBalance": zod.number().int().min(getListenersResponseItemsItemWalletBalanceMin).describe('HABLAR coins in the caller\'s wallet')
 })),
   "total": zod.number().int(),
   "page": zod.number().int(),

@@ -70,7 +70,7 @@ export const messageTemplatesTable = pgTable("message_templates", {
   check("message_templates_channel_check", sql`${table.channel} IN ('email', 'sms')`),
 ]);
 
-// HABLAR coins for a new caller. Recorded only: nothing grants coins yet.
+// HABLAR coins credited to a new caller's wallet on registration.
 export const signupCreditTable = pgTable("signup_credit", {
   id: smallint("id").primaryKey().default(1),
   coins: integer("coins").notNull().default(0),

@@ -1,7 +1,7 @@
-"""The HABLAR coins a caller will receive on registration, and its change history.
+"""The HABLAR coins a caller receives on registration, and its change history.
 
-Nothing here grants coins. Future caller registration must read the value with
-load_signup_credit().
+Caller registration (listeners.py) reads the value with load_signup_credit() and
+credits it to the new wallet. Changing it never alters existing wallets.
 """
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictInt

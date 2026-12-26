@@ -1574,7 +1574,7 @@ components:
         message: {type: string}
     Listener:
       type: object
-      required: [id, firstName, lastName, email, mobileCountry, mobile, gender, dateOfBirth, age, language, createdAt]
+      required: [id, firstName, lastName, email, mobileCountry, mobile, gender, dateOfBirth, age, language, createdAt, walletBalance]
       properties:
         id: {type: string, format: uuid}
         firstName: {type: string}
@@ -1587,6 +1587,7 @@ components:
         age: {type: integer}
         language: {type: string}
         createdAt: {type: string, format: date-time}
+        walletBalance: {type: integer, minimum: 0, description: HABLAR coins in the caller's wallet}
     ListenerPage:
       type: object
       required: [items, total, page, pageSize, totalPages]

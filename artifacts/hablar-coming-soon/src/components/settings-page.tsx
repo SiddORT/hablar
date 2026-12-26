@@ -162,7 +162,7 @@ export function SettingsPage({ onAuthLost, onSaved, when }: Props & { when: (val
   const content = templates
     ? { title: 'Message templates', description: '' }
     : signupCredit
-    ? { title: 'Signup credit', description: 'Set the HABLAR coins a caller will receive on registration.' }
+    ? { title: 'Signup credit', description: 'Set the HABLAR coins a caller receives on registration.' }
     : talkTimeRate
     ? { title: 'Talk time rate', description: 'Set how much talk time 1 HABLAR coin is worth.' }
     : { title: 'General', description: 'Set how dates and times appear across the system.' };

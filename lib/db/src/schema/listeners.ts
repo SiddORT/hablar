@@ -1,4 +1,5 @@
-import { customType, index, pgTable, smallint, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { bigint, check, customType, index, integer, pgTable, smallint, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
@@ -37,3 +38,25 @@ export const listenerVerificationsTable = pgTable("listener_verifications", {
   windowStartedAt: timestamp("window_started_at", { withTimezone: true }).notNull(),
   sends: smallint("sends").notNull(),
 });
+
+// One HABLAR coin wallet per caller.
+export const callerWalletsTable = pgTable("caller_wallets", {
+  listenerId: uuid("listener_id").primaryKey().references(() => listenersTable.id),
+  balance: integer("balance").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  check("caller_wallets_balance_check", sql`${table.balance} >= 0`),
+]);
+
+// Append-only; the triggers that enforce this are in the tracked SQL migration.
+export const callerWalletCreditsTable = pgTable("caller_wallet_credits", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  listenerId: uuid("listener_id").notNull().references(() => callerWalletsTable.listenerId),
+  kind: varchar("kind", { length: 16 }).notNull(),
+  coins: integer("coins").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+}, (table) => [
+  uniqueIndex("caller_wallet_credits_one_signup_unique").on(table.listenerId).where(sql`${table.kind} = 'signup'`),
+  check("caller_wallet_credits_kind_check", sql`${table.kind} IN ('signup')`),
+  check("caller_wallet_credits_coins_check", sql`${table.coins} >= 0`),
+]);

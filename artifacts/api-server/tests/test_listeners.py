@@ -7,11 +7,14 @@ import uuid
 from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
+import asyncpg
+
 os.environ.setdefault("SESSION_SECRET", "test-only-session-secret-32-bytes-long")
 
 import listeners
 import message_templates
 import test_communication_settings as settings_tests
+from migrate import CONVERSIONS
 from email_delivery import DEFAULT_TEMPLATES, Template, check_template
 
 call = settings_tests.call
@@ -202,6 +205,110 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.list(""))[1]["items"][0]["language"], "Hindustani")
         await self.pool.execute("DELETE FROM languages")
         self.assertEqual((await self.list(""))[1]["items"][0]["language"], "Hindi")
+
+    async def set_credit(self, coins):
+        status, _ = await call("PUT", "/api/auth/settings/signup-credit", {"coins": coins})
+        self.assertEqual(status, 200)
+
+    async def register_person(self, number):
+        change = {"email": f"caller{number}@example.com", "mobile": f"+91987654320{number}"}
+        code = await self.request_code(**change)
+        self.assertEqual(await self.register(code, **change), (201, None))
+
+    async def wallets(self):
+        """Each wallet's balance and credit records, oldest caller first."""
+        rows = await self.pool.fetch(
+            "SELECT w.balance, COALESCE(array_agg(c.coins ORDER BY c.id) FILTER (WHERE c.id IS NOT NULL),'{}') "
+            "AS credits, COALESCE(array_agg(c.kind ORDER BY c.id) FILTER (WHERE c.id IS NOT NULL),'{}') AS kinds "
+            "FROM listeners l JOIN caller_wallets w ON w.listener_id=l.id "
+            "LEFT JOIN caller_wallet_credits c ON c.listener_id=w.listener_id "
+            "GROUP BY w.listener_id,l.created_at ORDER BY l.created_at")
+        return [(row["balance"], row["credits"], row["kinds"]) for row in rows]
+
+    async def test_registration_credits_the_current_signup_credit_once(self):
+        await self.register_person(0)  # Never set, so 0.
+        await self.set_credit(50)
+        await self.register_person(1)
+        await self.set_credit(0)
+        await self.register_person(2)
+        await self.set_credit(75)
+        await self.register_person(3)
+        # Later changes leave earlier balances alone, and every balance matches its records.
+        self.assertEqual(await self.wallets(),
+                         [(coins, [coins], ["signup"]) for coins in (0, 50, 0, 75)])
+        self.assertEqual(await self.count("caller_wallets"), await self.count())
+        items = (await self.list(""))[1]["items"]
+        self.assertEqual([i["walletBalance"] for i in items], [75, 0, 50, 0])
+        self.assertEqual((await self.list("?search=caller1@"))[1]["items"][0]["walletBalance"], 50)
+
+    async def test_failed_registrations_credit_nothing(self):
+        await self.set_credit(50)
+        code = await self.request_code()
+        wrong = "000000" if code != "000000" else "111111"
+        self.assertEqual(await self.register(wrong), (422, listeners.WRONG_CODE))
+        await self.pool.execute("UPDATE listener_verifications SET expires_at=now()-interval '1 second'")
+        self.assertEqual(await self.register(code), (422, listeners.EXPIRED_CODE))
+        self.assertEqual((await self.count("caller_wallets"), await self.count("caller_wallet_credits")), (0, 0))
+        await self.later()
+        self.assertEqual(await self.register(await self.request_code()), (201, None))
+        for change, message in (({}, listeners.DUPLICATE_EMAIL),
+                                ({"email": "new@example.com"}, listeners.DUPLICATE_MOBILE)):
+            await self.later()
+            code = await self.request_code(**change)
+            self.assertEqual(await self.register(code, **change), (409, message))
+        self.assertEqual(await self.wallets(), [(50, [50], ["signup"])])
+        self.assertEqual(await self.count("caller_wallets"), 1)
+
+    async def test_no_caller_is_saved_without_its_wallet_and_credit(self):
+        await self.set_credit(50)
+        code = await self.request_code()
+        load = patch.object(listeners, "load_signup_credit", AsyncMock(return_value=-1))
+        with load, self.assertRaises(Exception):
+            await self.register(code)
+        for table in ("listeners", "caller_wallets", "caller_wallet_credits"):
+            self.assertEqual(await self.count(table), 0, table)
+        # The whole registration was undone, so the same code still works.
+        self.assertEqual(await self.register(code), (201, None))
+
+    async def test_wallet_rules_are_enforced_by_the_database(self):
+        await self.set_credit(5)
+        await self.register_person(0)
+        for statement, error in (
+                ("UPDATE caller_wallets SET balance=-1", asyncpg.CheckViolationError),
+                ("INSERT INTO caller_wallets(listener_id) SELECT id FROM listeners", asyncpg.UniqueViolationError),
+                ("INSERT INTO caller_wallet_credits(listener_id,kind,coins) SELECT id,'signup',5 FROM listeners",
+                 asyncpg.UniqueViolationError),
+                ("UPDATE caller_wallet_credits SET coins=6", asyncpg.RaiseError),
+                ("DELETE FROM caller_wallet_credits", asyncpg.RaiseError),
+                ("TRUNCATE caller_wallet_credits", asyncpg.RaiseError)):
+            with self.subTest(statement), self.assertRaises(error):
+                await self.pool.execute(statement)
+        self.assertEqual(await self.wallets(), [(5, [5], ["signup"])])
+
+    async def test_earlier_callers_get_an_empty_wallet(self):
+        migration = "0023_caller_wallets.sql"
+        schema = self.schema + "_upgrade"
+        await self.admin.execute(f'CREATE SCHEMA "{schema}"')
+        try:
+            async with self.pool.acquire() as conn:
+                await conn.execute(f'SET search_path TO "{schema}"')
+                for path in sorted(settings_tests.MIGRATIONS.glob("*.sql")):
+                    if path.name == migration:
+                        break
+                    await conn.execute(path.read_text())
+                    if path.name in CONVERSIONS:
+                        await CONVERSIONS[path.name](conn)
+                await conn.execute("INSERT INTO signup_credit(id,coins) VALUES(1,50)")
+                await conn.execute(
+                    "INSERT INTO listeners(key_version,email_lookup_hash,consent_at,privacy_notice_version) "
+                    "VALUES(1,'earlier',now(),'v1')")
+                await conn.execute((settings_tests.MIGRATIONS / migration).read_text())
+                self.assertEqual(
+                    [tuple(row) for row in await conn.fetch(
+                        "SELECT w.balance FROM listeners l JOIN caller_wallets w ON w.listener_id=l.id")], [(0,)])
+                self.assertEqual(await conn.fetchval("SELECT count(*) FROM caller_wallet_credits"), 0)
+        finally:
+            await self.admin.execute(f'DROP SCHEMA "{schema}" CASCADE')
 
     async def list(self, query):
         return await call_query("GET", ADMIN, query)

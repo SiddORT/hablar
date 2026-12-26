@@ -24,6 +24,7 @@ from auth_store import insert_record, now
 from communication_settings import load_email_configuration
 from email_delivery import event_message, send_email
 from message_templates import load_delivery
+from signup_credit import load_signup_credit
 
 logger = logging.getLogger("hablar.listeners")
 router = APIRouter(prefix="/api/auth/listeners", tags=["auth"])
@@ -213,6 +214,20 @@ async def insert(conn, payload: ListenerInput, language: str, notice_version: st
         email_lookup_hash=email_hash(payload.email),
         mobile_lookup_hash=lookup("listener-mobile", payload.mobile) if payload.mobile else None,
         consent_at=datetime.now(timezone.utc), privacy_notice_version=notice_version)
+    return listener_id
+
+
+async def open_wallet(conn, listener_id: UUID) -> None:
+    """Give a new caller a wallet holding the current signup credit, recorded even when it is 0.
+
+    Call inside the transaction that saves the caller, so neither is kept without the other.
+    """
+    coins = await load_signup_credit(conn)
+    await conn.execute(
+        "INSERT INTO caller_wallets(listener_id,balance) VALUES($1,$2)", listener_id, coins)
+    await conn.execute(
+        "INSERT INTO caller_wallet_credits(listener_id,kind,coins) VALUES($1,'signup',$2)",
+        listener_id, coins)
 
 
 @public_router.post("", status_code=201)
@@ -240,8 +255,9 @@ async def register_listener(request: Request, payload: ListenerRegistrationInput
                 "WHERE email_lookup_hash=$1", address)
             try:
                 async with conn.transaction():
-                    await insert(conn, payload, language,
-                                 request.app.state.privacy_notice_version)
+                    listener_id = await insert(conn, payload, language,
+                                               request.app.state.privacy_notice_version)
+                    await open_wallet(conn, listener_id)
             except asyncpg.UniqueViolationError as error:
                 refusal = 409, (DUPLICATE_MOBILE if error.constraint_name
                                 == "listeners_mobile_lookup_hash_unique" else DUPLICATE_EMAIL)
@@ -260,6 +276,7 @@ def listener(row, data, languages):
         # A renamed language shows its new name; a deleted one the name that was chosen.
         "language": languages.get(data["languageId"], data["languageName"]),
         "createdAt": row["created_at"].isoformat(),
+        "walletBalance": row["wallet_balance"],
     }
 
 
@@ -279,7 +296,9 @@ async def list_listeners(
         current, _ = await locked_session(conn, request)
         if not current:
             return unauthorized()
-        rows = await conn.fetch("SELECT * FROM listeners ORDER BY created_at DESC,id DESC")
+        rows = await conn.fetch(
+            "SELECT l.*,COALESCE(w.balance,0) AS wallet_balance FROM listeners l "
+            "LEFT JOIN caller_wallets w ON w.listener_id=l.id ORDER BY l.created_at DESC,l.id DESC")
         languages = {str(row["id"]): row["name"]
                      for row in await conn.fetch("SELECT id,name FROM languages")}
 

@@ -21,4 +21,9 @@ export interface Listener {
   age: number;
   language: string;
   createdAt: Date;
+  /**
+     * HABLAR coins in the caller's wallet
+     * @minimum 0
+     */
+  walletBalance: number;
 }

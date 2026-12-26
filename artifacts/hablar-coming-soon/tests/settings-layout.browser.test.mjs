@@ -506,7 +506,7 @@ test('signup credit validates, saves, lists history, and fits a phone', async (t
   await page.getByTestId('text-signup-credit-empty').waitFor();
   await closeHistory(page, 'signup-credit', 'button');
   assert.equal(await page.getByTestId('link-settings-signup-credit').getAttribute('aria-current'), 'page');
-  assert.match(await page.getByTestId('text-signup-credit-note').textContent(), /once caller registration is available/);
+  assert.match(await page.getByTestId('text-signup-credit-note').textContent(), /New callers receive these coins on registration/);
   const input = page.getByTestId('input-signup-credit');
   assert.equal(await input.inputValue(), '0');
 

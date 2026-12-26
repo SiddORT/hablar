@@ -120,12 +120,13 @@ export function ListenerList({ onAuthLost, when, day }: Props) {
                   <th scope="col">Date of birth</th>
                   <th scope="col">Age</th>
                   <th scope="col">Language</th>
+                  <th scope="col">Wallet balance</th>
                   <th scope="col">Registered</th>
                 </tr>
               </thead>
               <tbody>
                 {!data
-                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 9 }, (_, j) => <td key={j}><i /></td>)}</tr>)
+                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 10 }, (_, j) => <td key={j}><i /></td>)}</tr>)
                   : items.map((item, i) => (
                     <tr key={item.id} data-testid={`row-listener-${item.id}`}>
                       <td className="lm-sr">{startRow + i + 1}</td>
@@ -136,6 +137,7 @@ export function ListenerList({ onAuthLost, when, day }: Props) {
                       <td>{day(item.dateOfBirth)}</td>
                       <td>{item.age}</td>
                       <td>{item.language}</td>
+                      <td data-testid={`text-wallet-balance-${item.id}`}>{item.walletBalance.toLocaleString('en-US')}</td>
                       <td>{when(item.createdAt)}</td>
                     </tr>
                   ))}

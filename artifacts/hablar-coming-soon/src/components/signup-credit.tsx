@@ -97,7 +97,7 @@ export function SignupCreditSettings({ onAuthLost, when }: Props) {
           formatValue={(coins: number) => coins.toLocaleString('en-US')} when={when} />
       </div>
       <form className="aw-settings-card-form" onSubmit={save} noValidate>
-        <p className="aw-settings-note" data-testid="text-signup-credit-note">Coins will be given once caller registration is available. No coins are being granted now.</p>
+        <p className="aw-settings-note" data-testid="text-signup-credit-note">New callers receive these coins on registration. Changing the number does not change existing balances.</p>
         <div className="aw-settings-field">
           <label htmlFor="signup-credit-coins">HABLAR coins</label>
           <input id="signup-credit-coins" className="lm-input" type="text" inputMode="numeric" autoComplete="off" value={draft}

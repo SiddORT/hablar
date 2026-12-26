@@ -58,10 +58,16 @@ const emailSettings = {
   items: [emailItem, { ...emailItem, id: 2, isDefault: false, name: 'Backup server', host: 'backup.example.com' }],
 };
 const smsSettings = {
-  items: [{
-    id: 1, isDefault: true, name: 'SMS', providerName: 'Example SMS', apiUrl: 'https://sms.example.com',
-    senderId: 'HABLAR', apiKeySet: true, apiSecretSet: false,
-  }],
+  items: [
+    {
+      id: 1, isDefault: true, name: 'SMS', providerName: 'Example SMS', apiUrl: 'https://sms.example.com',
+      senderId: 'HABLAR', apiKeySet: true, apiSecretSet: false,
+    },
+    {
+      id: 2, isDefault: false, name: 'Backup SMS', providerName: 'Other SMS', apiUrl: 'https://backup-sms.example.com',
+      senderId: 'HABLAR', apiKeySet: true, apiSecretSet: true,
+    },
+  ],
 };
 const templateSummary = {
   event: 'waitlist_confirmation', channel: 'email', name: 'Waitlist confirmation',
@@ -80,6 +86,8 @@ async function openSettings({
   const page = await browser.newPage();
   const requests = [];
   let display = { ...baseDisplay };
+  let currentEmailSettings = structuredClone(emailSettings);
+  let currentSmsSettings = structuredClone(smsSettings);
   let emailLoadAttempts = 0;
   let emailSaveAttempts = 0;
   let smsLoadAttempts = 0;
@@ -109,22 +117,30 @@ async function openSettings({
       if (failEmailLoad && emailLoadAttempts === 1) {
         await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
       } else {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(emailSettings) });
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(currentEmailSettings) });
       }
     } else if (pathname.startsWith('/api/auth/settings/email') && method !== 'GET') {
       requests.push({ pathname, method, body });
-      emailSaveAttempts += 1;
-      await route.fulfill({ status: failEmailSave && emailSaveAttempts === 1 ? 500 : 200,
-        contentType: 'application/json', body: JSON.stringify(emailSettings) });
+      if (method === 'DELETE') {
+        currentEmailSettings = { ...currentEmailSettings, items: currentEmailSettings.items.filter((item) => item.id !== Number(pathname.split('/').at(-1))) };
+      } else {
+        emailSaveAttempts += 1;
+      }
+      await route.fulfill({ status: method !== 'DELETE' && failEmailSave && emailSaveAttempts === 1 ? 500 : 200,
+        contentType: 'application/json', body: JSON.stringify(currentEmailSettings) });
     } else if (pathname === '/api/auth/settings/sms' && method === 'GET') {
       smsLoadAttempts += 1;
       await route.fulfill({ status: failSmsLoad && smsLoadAttempts === 1 ? 500 : 200,
-        contentType: 'application/json', body: JSON.stringify(smsSettings) });
+        contentType: 'application/json', body: JSON.stringify(currentSmsSettings) });
     } else if (pathname.startsWith('/api/auth/settings/sms') && method !== 'GET') {
       requests.push({ pathname, method, body });
-      smsSaveAttempts += 1;
-      await route.fulfill({ status: failSmsSave && smsSaveAttempts === 1 ? 500 : 200,
-        contentType: 'application/json', body: JSON.stringify(smsSettings) });
+      if (method === 'DELETE') {
+        currentSmsSettings = { ...currentSmsSettings, items: currentSmsSettings.items.filter((item) => item.id !== Number(pathname.split('/').at(-1))) };
+      } else {
+        smsSaveAttempts += 1;
+      }
+      await route.fulfill({ status: method !== 'DELETE' && failSmsSave && smsSaveAttempts === 1 ? 500 : 200,
+        contentType: 'application/json', body: JSON.stringify(currentSmsSettings) });
     } else if (pathname === '/api/auth/templates' && method === 'GET') {
       templateListAttempts += 1;
       if (failTemplateList && templateListAttempts === 1) {
@@ -352,4 +368,33 @@ test('the configuration popup works by keyboard and stays within a phone screen'
     await page.getByTestId('button-cancel-configuration').click();
     await page.getByTestId('dialog-configuration').waitFor({ state: 'detached' });
   }
+});
+
+test('email and SMS setups require confirmation before deletion', async (t) => {
+  const { page, requests } = await openSettings();
+  t.after(() => page.close());
+
+  await page.goto(`${appUrl}/admin/settings/communication/email`, { waitUntil: 'networkidle' });
+  await page.getByTestId('card-email-2').waitFor();
+  assert.equal(await page.getByTestId('button-delete-email-1').count(), 0, 'the default has no delete action');
+
+  await page.getByTestId('button-delete-email-2').click();
+  await page.getByTestId('dialog-delete-configuration').waitFor();
+  await page.getByTestId('button-cancel-delete-configuration').click();
+  await page.getByTestId('dialog-delete-configuration').waitFor({ state: 'detached' });
+  assert.equal(await page.getByTestId('card-email-2').isVisible(), true, 'cancel leaves the setup intact');
+  await page.getByTestId('button-delete-email-2').click();
+  await page.getByTestId('button-confirm-delete-configuration').click();
+  await page.getByTestId('card-email-2').waitFor({ state: 'detached' });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'button-add-configuration');
+
+  await page.goto(`${appUrl}/admin/settings/communication/sms`, { waitUntil: 'networkidle' });
+  await page.getByTestId('card-sms-2').waitFor();
+  await page.getByTestId('button-delete-sms-2').click();
+  await page.getByTestId('button-confirm-delete-configuration').click();
+  await page.getByTestId('card-sms-2').waitFor({ state: 'detached' });
+
+  assert.deepEqual(requests.filter((request) => request.method === 'DELETE').map((request) => request.pathname), [
+    '/api/auth/settings/email/2', '/api/auth/settings/sms/2',
+  ]);
 });

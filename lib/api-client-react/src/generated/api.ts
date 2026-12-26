@@ -2943,6 +2943,80 @@ export const useUpdateEmailConfiguration = <TError = ErrorType<void>,
       return useMutation(getUpdateEmailConfigurationMutationOptions(options));
     }
 
+export const getDeleteEmailConfigurationUrl = (id: number,) => {
+
+
+
+
+  return `/api/auth/settings/email/${id}`
+}
+
+/**
+ * @summary Delete a non-default SMTP configuration; audited without its values
+ */
+export const deleteEmailConfiguration = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<EmailSettings> => {
+
+  return customFetch<EmailSettings>(getDeleteEmailConfigurationUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteEmailConfigurationMutationKey = () => ['deleteEmailConfiguration'] as const;
+
+export const getDeleteEmailConfigurationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEmailConfiguration>>, TError,DeleteEmailConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteEmailConfiguration>>, TError,DeleteEmailConfigurationMutationVariables, TContext> => {
+
+const mutationKey = getDeleteEmailConfigurationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteEmailConfiguration>>, DeleteEmailConfigurationMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteEmailConfiguration(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteEmailConfigurationMutationResult = NonNullable<Awaited<ReturnType<typeof deleteEmailConfiguration>>>
+
+    export type DeleteEmailConfigurationMutationError = ErrorType<void>
+    export type DeleteEmailConfigurationMutationVariables = {id: number}
+
+    /**
+ * @summary Delete a non-default SMTP configuration; audited without its values
+ */
+export const useDeleteEmailConfiguration = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEmailConfiguration>>, TError,DeleteEmailConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteEmailConfiguration>>,
+        TError,
+        DeleteEmailConfigurationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteEmailConfigurationMutationOptions(options));
+    }
+
 export const getSetDefaultEmailConfigurationUrl = (id: number,) => {
 
 
@@ -3269,6 +3343,80 @@ export const useUpdateSmsConfiguration = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateSmsConfigurationMutationOptions(options));
+    }
+
+export const getDeleteSmsConfigurationUrl = (id: number,) => {
+
+
+
+
+  return `/api/auth/settings/sms/${id}`
+}
+
+/**
+ * @summary Delete a non-default SMS configuration; audited without its values
+ */
+export const deleteSmsConfiguration = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<SmsSettings> => {
+
+  return customFetch<SmsSettings>(getDeleteSmsConfigurationUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteSmsConfigurationMutationKey = () => ['deleteSmsConfiguration'] as const;
+
+export const getDeleteSmsConfigurationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSmsConfiguration>>, TError,DeleteSmsConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSmsConfiguration>>, TError,DeleteSmsConfigurationMutationVariables, TContext> => {
+
+const mutationKey = getDeleteSmsConfigurationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSmsConfiguration>>, DeleteSmsConfigurationMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteSmsConfiguration(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSmsConfigurationMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSmsConfiguration>>>
+
+    export type DeleteSmsConfigurationMutationError = ErrorType<void>
+    export type DeleteSmsConfigurationMutationVariables = {id: number}
+
+    /**
+ * @summary Delete a non-default SMS configuration; audited without its values
+ */
+export const useDeleteSmsConfiguration = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSmsConfiguration>>, TError,DeleteSmsConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSmsConfiguration>>,
+        TError,
+        DeleteSmsConfigurationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteSmsConfigurationMutationOptions(options));
     }
 
 export const getSetDefaultSmsConfigurationUrl = (id: number,) => {

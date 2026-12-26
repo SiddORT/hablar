@@ -1040,6 +1040,39 @@ export const UpdateEmailConfigurationResponse = zod.object({
 
 
 /**
+ * @summary Delete a non-default SMTP configuration; audited without its values
+ */
+export const deleteEmailConfigurationPathIdMax = 32767;
+
+
+
+export const DeleteEmailConfigurationParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(deleteEmailConfigurationPathIdMax)
+})
+
+export const DeleteEmailConfigurationHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const DeleteEmailConfigurationResponse = zod.object({
+  "source": zod.enum(['saved', 'environment', 'none']),
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "isDefault": zod.boolean(),
+  "name": zod.string(),
+  "host": zod.string(),
+  "port": zod.number().int(),
+  "security": zod.enum(['starttls', 'tls']),
+  "username": zod.string(),
+  "senderName": zod.string(),
+  "fromAddress": zod.string(),
+  "adminAddress": zod.string(),
+  "passwordSet": zod.boolean()
+}))
+})
+
+
+/**
  * @summary Make this the only default SMTP configuration; audited
  */
 export const setDefaultEmailConfigurationPathIdMax = 32767;
@@ -1172,6 +1205,35 @@ export const UpdateSmsConfigurationBody = zod.object({
 })
 
 export const UpdateSmsConfigurationResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "isDefault": zod.boolean(),
+  "name": zod.string(),
+  "providerName": zod.string(),
+  "apiUrl": zod.string(),
+  "senderId": zod.string(),
+  "apiKeySet": zod.boolean(),
+  "apiSecretSet": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Delete a non-default SMS configuration; audited without its values
+ */
+export const deleteSmsConfigurationPathIdMax = 32767;
+
+
+
+export const DeleteSmsConfigurationParams = zod.object({
+  "id": zod.coerce.number().int().min(1).max(deleteSmsConfigurationPathIdMax)
+})
+
+export const DeleteSmsConfigurationHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const DeleteSmsConfigurationResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.number().int(),
   "isDefault": zod.boolean(),

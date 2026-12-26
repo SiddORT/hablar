@@ -304,7 +304,8 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 .cm-badge { padding: 3px 9px; border-radius: 999px; background: var(--theme-surface-soft); color: var(--theme-muted); font-size: 11px; font-weight: 800; }
 .cm-badge--default { background: var(--theme-accent-soft); color: var(--theme-accent); }
 .cm-card-actions { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--theme-border); }
-.cm-card-actions button { min-height: 44px; padding: 8px 10px; border: 0; background: transparent; color: var(--theme-accent); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.cm-card-actions.has-delete { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cm-card-actions button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 44px; padding: 8px 6px; border: 0; background: transparent; color: var(--theme-accent); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
 .cm-card-actions button + button { border-left: 1px solid var(--theme-border); }
 .cm-card-actions button:hover:not(:disabled) { background: var(--theme-accent-soft); }
 .cm-card-actions button:disabled { color: var(--theme-muted); cursor: default; }

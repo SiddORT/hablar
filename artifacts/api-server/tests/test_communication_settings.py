@@ -131,7 +131,8 @@ class CommunicationSettingsTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_access_control(self):
         for base, body in ((EMAILS, EMAIL), (TEXTS, SMS)):
-            writes = (("POST", base, body), ("PUT", f"{base}/1", body), ("POST", f"{base}/1/default", None))
+            writes = (("POST", base, body), ("PUT", f"{base}/1", body),
+                      ("DELETE", f"{base}/1", None), ("POST", f"{base}/1/default", None))
             self.assertEqual((await call("GET", base, token=None))[0], 401)
             self.assertEqual((await call("GET", base, token="wrong"))[0], 401)
             for method, path, payload in writes:
@@ -231,6 +232,45 @@ class CommunicationSettingsTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(asyncpg.UniqueViolationError):
                 await self.pool.execute(f"UPDATE {table} SET is_default=true")
 
+    async def test_delete_non_default_records_and_never_reuses_ids(self):
+        for base, table, body, channel, secrets in (
+            (EMAILS, "smtp_settings", EMAIL, "email",
+             (EMAIL["password"], EMAIL["username"])),
+            (TEXTS, "sms_settings", SMS, "sms",
+             (SMS["apiKey"], SMS["apiSecret"])),
+        ):
+            first = (await call("POST", base, {**body, "name": "Default"}))[1]["items"][0]
+            second = (await call("POST", base, {**body, "name": "Old setup"}))[1]["items"][1]
+            third = (await call("POST", base, {**body, "name": "Spare"}))[1]["items"][2]
+
+            status, rejected = await call("DELETE", f"{base}/{first['id']}")
+            self.assertEqual((status, rejected["detail"]),
+                             (422, "The default configuration cannot be deleted."))
+
+            status, after_delete = await call("DELETE", f"{base}/{second['id']}")
+            self.assertEqual(status, 200)
+            self.assertEqual([item["id"] for item in after_delete["items"]],
+                             [first["id"], third["id"]])
+            self.assertEqual((await call("DELETE", f"{base}/{second['id']}"))[0], 404)
+            status, after_highest_delete = await call("DELETE", f"{base}/{third['id']}")
+            self.assertEqual(status, 200)
+            self.assertEqual([item["id"] for item in after_highest_delete["items"]], [first["id"]])
+            recreated = (await call("POST", base, {**body, "name": "New setup"}))[1]["items"][-1]
+            self.assertGreater(recreated["id"], third["id"])
+            self.assertEqual(await self.names(table), [("Default", True), ("New setup", False)])
+            self.assertEqual(await self.pool.fetchval(
+                f"SELECT count(*) FROM {table} WHERE id IN ($1,$2)", second["id"], third["id"]), 0)
+
+            events = await self.events()
+            delete_events = [event for event in events
+                             if event["event"] == f"{channel}_configuration_deleted"]
+            self.assertEqual(len(delete_events), 2)
+            serialized = json.dumps(delete_events)
+            for secret in secrets:
+                self.assertNotIn(secret, serialized)
+            for name in ("Old setup", "Spare"):
+                self.assertNotIn(name, serialized)
+
     async def test_delivery_uses_only_the_default_configuration(self):
         await call("POST", EMAILS, EMAIL)
         other = {**EMAIL, "name": "Backup", "host": "backup.example.com", "port": 2525,
@@ -310,6 +350,7 @@ class CommunicationSettingsTests(unittest.IsolatedAsyncioTestCase):
         second = (await call("POST", EMAILS, {**EMAIL, "name": "Second"}))[1]["items"][1]["id"]
         with patch.object(communication_settings, "audit", AsyncMock(side_effect=OSError)):
             self.assertEqual((await call("POST", f"{EMAILS}/{second}/default"))[0], 500)
+            self.assertEqual((await call("DELETE", f"{EMAILS}/{second}"))[0], 500)
         self.assertEqual(await self.names("smtp_settings"), [("Primary", True), ("Second", False)])
 
     async def test_settings_saved_before_configurations_become_the_default(self):
@@ -346,6 +387,7 @@ class CommunicationSettingsTests(unittest.IsolatedAsyncioTestCase):
                     *(sealed("sms_settings", column, value) for column, value in (
                         ("api_key", "old-key"), ("api_secret", "old-secret"), ("sender_id", "OLD"))))
                 await conn.execute((MIGRATIONS / CONFIGURATIONS).read_text())
+                await conn.execute((MIGRATIONS / "0017_communication_configuration_id_sequences.sql").read_text())
                 settings, missing = await communication_settings.load_email_configuration(pool)
                 self.assertEqual(
                     (settings.host, settings.username, settings.password, settings.sender,
@@ -360,6 +402,8 @@ class CommunicationSettingsTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(
                     [communication_settings._open("sms_settings", row, c) for c in ("api_key", "api_secret")],
                     ["old-key", "old-secret"])
+                self.assertEqual(await communication_settings._next_id(conn, "smtp_settings"), (2, False))
+                self.assertEqual(await communication_settings._next_id(conn, "sms_settings"), (2, False))
         finally:
             await drop()
 

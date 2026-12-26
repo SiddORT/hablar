@@ -217,7 +217,9 @@ async def _write(request: Request, channel: str, change):
 async def _next_id(conn, table):
     """The id is part of what each value is encrypted to, so it is chosen first.
     The first configuration of a channel becomes its default."""
-    row = await conn.fetchrow(f"SELECT COALESCE(max(id),0)+1 AS id, count(*)=0 AS first FROM {table}")
+    row = await conn.fetchrow(
+        f"SELECT nextval('{table}_id_seq') AS id, "
+        f"NOT EXISTS (SELECT 1 FROM {table}) AS first")
     return row["id"], row["first"]
 
 
@@ -313,6 +315,19 @@ async def _make_default(request: Request, channel: str, record_id: int):
     return await _write(request, channel, change)
 
 
+async def _delete_configuration(request: Request, channel: str, record_id: int):
+    table, _ = _CHANNELS[channel]
+
+    async def change(conn):
+        saved = await _saved(conn, table, record_id)
+        if saved["is_default"]:
+            raise HTTPException(422, "The default configuration cannot be deleted.")
+        await conn.execute(f"DELETE FROM {table} WHERE id=$1", record_id)
+        return f"{channel}_configuration_deleted"
+
+    return await _write(request, channel, change)
+
+
 @router.get("/email")
 async def read_email_settings(request: Request):
     return await _read(request, "email")
@@ -335,6 +350,11 @@ async def update_email_configuration(request: Request, payload: EmailSettingsInp
         return "email_settings_updated"
 
     return await _write(request, "email", change)
+
+
+@router.delete("/email/{id}")
+async def delete_email_configuration(request: Request, id: int = ConfigurationId):
+    return await _delete_configuration(request, "email", id)
 
 
 @router.post("/email/{id}/default")
@@ -364,6 +384,11 @@ async def update_sms_configuration(request: Request, payload: SmsSettingsInput,
         return "sms_settings_updated"
 
     return await _write(request, "sms", change)
+
+
+@router.delete("/sms/{id}")
+async def delete_sms_configuration(request: Request, id: int = ConfigurationId):
+    return await _delete_configuration(request, "sms", id)
 
 
 @router.post("/sms/{id}/default")

@@ -665,6 +665,23 @@ paths:
         "403": {description: Same-origin intent required}
         "404": {description: No such configuration}
         "422": {description: Invalid setting or a required secret is missing}
+    delete:
+      operationId: deleteEmailConfiguration
+      tags: [auth]
+      summary: Delete a non-default SMTP configuration; audited without its values
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+        - {name: id, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 32767}}
+      responses:
+        "200":
+          description: All configurations after deletion
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/EmailSettings"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: No such configuration}
+        "422": {description: The default configuration cannot be deleted}
   /auth/settings/email/{id}/default:
     post:
       operationId: setDefaultEmailConfiguration
@@ -737,6 +754,23 @@ paths:
         "403": {description: Same-origin intent required}
         "404": {description: No such configuration}
         "422": {description: Invalid setting or a required secret is missing}
+    delete:
+      operationId: deleteSmsConfiguration
+      tags: [auth]
+      summary: Delete a non-default SMS configuration; audited without its values
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+        - {name: id, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 32767}}
+      responses:
+        "200":
+          description: All configurations after deletion
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SmsSettings"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: No such configuration}
+        "422": {description: The default configuration cannot be deleted}
   /auth/settings/sms/{id}/default:
     post:
       operationId: setDefaultSmsConfiguration

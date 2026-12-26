@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes }
 import { useLocation } from 'wouter';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as TabsPrimitive from '@radix-ui/react-tabs';
-import { X } from 'lucide-react';
+import { Trash2, X } from 'lucide-react';
+import * as AlertPrimitive from '@radix-ui/react-alert-dialog';
 import {
-  createEmailConfiguration, createSmsConfiguration, getEmailSettings, getSmsSettings,
+  createEmailConfiguration, createSmsConfiguration, deleteEmailConfiguration, deleteSmsConfiguration,
+  getEmailSettings, getSmsSettings,
   setDefaultEmailConfiguration, setDefaultSmsConfiguration, updateEmailConfiguration, updateSmsConfiguration,
   type EmailConfiguration, type EmailSettings, type EmailSettingsInput,
   type SmsConfiguration, type SmsSettings, type SmsSettingsInput,
@@ -63,7 +65,7 @@ function useChannel<T>(load: (signal: AbortSignal) => Promise<T>, onAuthLost: Pr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tick]);
 
-  async function write(request: () => Promise<T>, done: string): Promise<boolean> {
+  async function write(request: () => Promise<T>, done: string, failed = 'Settings could not be saved. Please try again.'): Promise<boolean> {
     if (busy) return false;
     setBusy(true);
     try {
@@ -74,7 +76,7 @@ function useChannel<T>(load: (signal: AbortSignal) => Promise<T>, onAuthLost: Pr
       const status = statusOf(err);
       if (status === 401) { onAuthLost('Your session ended. Please sign in again.'); return false; }
       const detail = (err as { data?: { detail?: unknown } } | null)?.data?.detail;
-      notify('error', (status === 422 || status === 404) && typeof detail === 'string' ? detail : 'Settings could not be saved. Please try again.');
+      notify('error', (status === 422 || status === 404) && typeof detail === 'string' ? detail : failed);
       return false;
     } finally {
       setBusy(false);
@@ -209,9 +211,10 @@ function SmsDialog({ saved, saving, onSave, ...dialog }: DialogProps<SmsConfigur
 
 type CardData = { id: number; isDefault: boolean; name: string; details: [string, string][] };
 
-function Cards({ channel, items, disabled, onEdit, onDefault }: {
+function Cards({ channel, items, disabled, onEdit, onDefault, onDelete }: {
   channel: Channel; items: CardData[]; disabled: boolean;
   onEdit: (id: number, opener: HTMLElement) => void; onDefault: (id: number) => Promise<boolean>;
+  onDelete: (item: CardData, opener: HTMLElement) => void;
 }) {
   const edits = useRef(new Map<number, HTMLButtonElement>());
   return (
@@ -230,7 +233,7 @@ function Cards({ channel, items, disabled, onEdit, onDefault }: {
             </dl>
             <p className="aw-muted">Credential saved. Connection status not checked.</p>
           </div>
-          <div className="cm-card-actions">
+          <div className={`cm-card-actions${item.isDefault ? '' : ' has-delete'}`}>
             <button type="button" ref={(el) => { if (el) edits.current.set(item.id, el); else edits.current.delete(item.id); }}
               disabled={disabled} onClick={(e) => onEdit(item.id, e.currentTarget)}
               aria-label={`Edit ${item.name}`} data-testid={`button-edit-${channel}-${item.id}`}>Edit</button>
@@ -239,6 +242,12 @@ function Cards({ channel, items, disabled, onEdit, onDefault }: {
               onClick={() => { void onDefault(item.id).then((done) => { if (done) requestAnimationFrame(() => edits.current.get(item.id)?.focus()); }); }}
               aria-label={item.isDefault ? `${item.name} is the default` : `Set ${item.name} as default`}
               data-testid={`button-default-${channel}-${item.id}`}>{item.isDefault ? 'Default' : 'Set as default'}</button>
+            {!item.isDefault && (
+              <button type="button" disabled={disabled} onClick={(e) => onDelete(item, e.currentTarget)}
+                aria-label={`Delete ${item.name}`} data-testid={`button-delete-${channel}-${item.id}`}>
+                <Trash2 size={15} aria-hidden="true" /> Delete
+              </button>
+            )}
           </div>
         </li>
       ))}
@@ -267,10 +276,13 @@ export function CommunicationSettings({ channel, onAuthLost }: Props & { channel
   const sms = useChannel<SmsSettings>((signal) => getSmsSettings({ credentials: 'same-origin', signal }), onAuthLost);
   // The configuration open in the popup; a null id adds a new one.
   const [open, setOpen] = useState<{ channel: Channel; id: number | null } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ channel: Channel; id: number; name: string } | null>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const deleteOpener = useRef<HTMLElement | null>(null);
+  const addButton = useRef<HTMLButtonElement | null>(null);
   const active = channel === 'email' ? email : sms;
 
-  useEffect(() => { setOpen(null); }, [channel]);
+  useEffect(() => { setOpen(null); setDeleteTarget(null); }, [channel]);
 
   function show(id: number | null, from: HTMLElement) {
     opener.current = from;
@@ -278,6 +290,26 @@ export function CommunicationSettings({ channel, onAuthLost }: Props & { channel
   }
   const restoreFocus = () => { if (opener.current?.isConnected) opener.current.focus(); };
   const close = () => setOpen(null);
+  function askDelete(item: CardData, from: HTMLElement) {
+    deleteOpener.current = from;
+    setDeleteTarget({ channel, id: item.id, name: item.name });
+  }
+  function closeDelete() {
+    setDeleteTarget(null);
+  }
+  function deleteConfiguration() {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    const request = target.channel === 'email'
+      ? email.write(() => deleteEmailConfiguration(target.id, WRITE), 'Email configuration deleted.', 'Email configuration could not be deleted. Please try again.')
+      : sms.write(() => deleteSmsConfiguration(target.id, WRITE), 'SMS configuration deleted.', 'SMS configuration could not be deleted. Please try again.');
+    void request.then((done) => {
+      if (!done) return;
+      setDeleteTarget(null);
+      deleteOpener.current = null;
+      requestAnimationFrame(() => addButton.current?.focus());
+    });
+  }
 
   function saveEmail(input: EmailSettingsInput) {
     const id = open?.id;
@@ -302,6 +334,7 @@ export function CommunicationSettings({ channel, onAuthLost }: Props & { channel
     id: c.id, isDefault: c.isDefault, name: c.name,
     details: [['Provider', c.providerName], ['API address', c.apiUrl], ['Sender', c.senderId]],
   }));
+  const deleteBusy = deleteTarget?.channel === 'email' ? email.busy : sms.busy;
 
   return (
     <>
@@ -313,7 +346,7 @@ export function CommunicationSettings({ channel, onAuthLost }: Props & { channel
         <div className="cm-head-actions">
           <button type="button" className="aw-btn" disabled={email.loading || sms.loading || email.busy || sms.busy}
             onClick={() => { email.reload(); sms.reload(); }} data-testid="button-load-latest">Load latest settings</button>
-          <button type="button" className="aw-btn aw-btn--primary" disabled={!active.data || active.loading || active.busy}
+          <button ref={addButton} type="button" className="aw-btn aw-btn--primary" disabled={!active.data || active.loading || active.busy}
             onClick={(e) => show(null, e.currentTarget)} data-testid="button-add-configuration">Add configuration</button>
         </div>
       </header>
@@ -331,6 +364,7 @@ export function CommunicationSettings({ channel, onAuthLost }: Props & { channel
               <p className="aw-settings-note" data-testid="text-email-source">{emailNote(email.data.source)}</p>
               <Cards channel="email" items={emailCards} disabled={email.loading || email.busy}
                 onEdit={show}
+                onDelete={askDelete}
                 onDefault={(id) => email.write(() => setDefaultEmailConfiguration(id, WRITE), 'Default email configuration changed.')} />
             </>
           )}
@@ -344,6 +378,7 @@ export function CommunicationSettings({ channel, onAuthLost }: Props & { channel
               </p>
               <Cards channel="sms" items={smsCards} disabled={sms.loading || sms.busy}
                 onEdit={show}
+                onDelete={askDelete}
                 onDefault={(id) => sms.write(() => setDefaultSmsConfiguration(id, WRITE), 'Default SMS configuration changed.')} />
             </>
           )}
@@ -358,6 +393,35 @@ export function CommunicationSettings({ channel, onAuthLost }: Props & { channel
         <SmsDialog saved={sms.data?.items.find((c) => c.id === open.id) ?? null} saving={sms.busy}
           onSave={saveSms} onClose={close} onCloseFocus={restoreFocus} />
       )}
+      <AlertPrimitive.Root open={!!deleteTarget} onOpenChange={(shown) => { if (!shown && !deleteBusy) closeDelete(); }}>
+        <AlertPrimitive.Portal>
+          <AlertPrimitive.Overlay className="lm-overlay" />
+          <AlertPrimitive.Content className="lm-dialog" data-testid="dialog-delete-configuration"
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
+              requestAnimationFrame(() => {
+                const target = deleteOpener.current;
+                if (target?.isConnected) target.focus();
+                else addButton.current?.focus();
+              });
+            }}
+            onEscapeKeyDown={(e) => { if (deleteBusy) e.preventDefault(); }}>
+            <AlertPrimitive.Title className="lm-dialog-title">Delete this configuration?</AlertPrimitive.Title>
+            <AlertPrimitive.Description className="aw-muted lm-dialog-text">
+              {deleteTarget?.name} and its saved credentials will be permanently removed. The default configuration cannot be deleted.
+            </AlertPrimitive.Description>
+            <div className="lm-dialog-actions">
+              <AlertPrimitive.Cancel asChild>
+                <button type="button" className="aw-btn" disabled={deleteBusy} data-testid="button-cancel-delete-configuration">Cancel</button>
+              </AlertPrimitive.Cancel>
+              <button type="button" className="aw-btn aw-btn--primary" disabled={deleteBusy} onClick={deleteConfiguration}
+                data-testid="button-confirm-delete-configuration">
+                {deleteBusy ? 'Deleting…' : 'Delete configuration'}
+              </button>
+            </div>
+          </AlertPrimitive.Content>
+        </AlertPrimitive.Portal>
+      </AlertPrimitive.Root>
     </>
   );
 }

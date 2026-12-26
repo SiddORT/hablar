@@ -229,8 +229,15 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
       : identityProblem() ?? addressProblem() ?? contactProblem() ?? consentProblem();
     if (found) return reject(found, 2);
     busy.current = true; setSaving(true); setInvalid(null);
-    const message = await onSubmit(input());
-    busy.current = false; setSaving(false);
+    let message: string | null;
+    try {
+      message = await onSubmit(input());
+    } catch {
+      message = 'Your registration could not be saved. Please try again.';
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
     if (message) setInvalid({ field: '', message });
   }
 

@@ -188,7 +188,6 @@ test('duplicate agent registration shows the API error and preserves applicant d
     await page.getByTestId(`input-agent-${field}`).fill(value);
   }
   await page.getByTestId('button-agent-next').click();
-
   await page.getByTestId('input-agent-pincode').fill('110001');
   await page.waitForFunction(() =>
     document.querySelector('[data-testid="input-agent-city"]')?.value === 'New Delhi',
@@ -215,7 +214,6 @@ test('duplicate agent registration shows the API error and preserves applicant d
   assert.equal(await page.getByTestId('text-agent-form-error').innerText(), duplicateMessage);
   assert.equal(await page.getByTestId('text-agent-confirmation').count(), 0);
   assert.equal(await page.getByRole('heading', { name: 'Register as an agent' }).count(), 1);
-
   for (const [field, value] of Object.entries(secondStepValues)) {
     assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain after the duplicate response`);
   }
@@ -233,4 +231,110 @@ test('duplicate agent registration shows the API error and preserves applicant d
     assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain after returning to the address step`);
   }
   assert.equal(await page.getByTestId('input-agent-consent').isChecked(), true);
+});
+
+test('failed registration can be deliberately retried without losing details or consent', async (t) => {
+  const page = await browser.newPage();
+  t.after(async () => {
+    releaseFirstRequest?.();
+    await page.close();
+  });
+
+  const registrationRequests = [];
+  let releaseFirstRequest;
+  let registrationStarted;
+  const firstRequestStarted = new Promise((resolve) => { registrationStarted = resolve; });
+
+  await page.route('**/api/pincodes/110001', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ city: 'New Delhi', state: 'Delhi' }),
+  }));
+  await page.route('**/api/agents/register', async (route) => {
+    registrationRequests.push(JSON.parse(route.request().postData() || '{}'));
+    if (registrationRequests.length === 1) {
+      registrationStarted();
+      await new Promise((resolve) => { releaseFirstRequest = resolve; });
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'Registration is temporarily unavailable.' }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 201,
+      contentType: 'application/json',
+      body: JSON.stringify({ message: 'Your agent registration has been received.' }),
+    });
+  });
+
+  await page.goto(`${appUrl}/portals/agent-registration`, { waitUntil: 'networkidle' });
+  const firstStepValues = {
+    name: 'Retry Test Agent',
+    dateOfBirth: '1990-01-01',
+    email: 'retry.agent@example.com',
+    mobile: '9876543210',
+    about: 'I want to support people who need someone to listen.',
+  };
+  for (const [field, value] of Object.entries(firstStepValues)) {
+    await page.getByTestId(`input-agent-${field}`).fill(value);
+  }
+  await page.getByTestId('button-agent-next').click();
+  await page.getByTestId('input-agent-pincode').fill('110001');
+  await page.waitForFunction(() =>
+    document.querySelector('[data-testid="input-agent-city"]')?.value === 'New Delhi',
+  );
+  const secondStepValues = {
+    pincode: '110001',
+    city: 'New Delhi',
+    state: 'Delhi',
+    addressLine1: '1 Retry Lane',
+    addressLine2: 'Apartment 2',
+  };
+  await page.getByTestId('input-agent-addressLine1').fill(secondStepValues.addressLine1);
+  await page.getByTestId('input-agent-addressLine2').fill(secondStepValues.addressLine2);
+  await page.getByTestId('input-agent-consent').check();
+
+  const submit = page.getByTestId('button-register-agent');
+  await submit.click();
+  await firstRequestStarted;
+  assert.equal(await submit.isDisabled(), true, 'the submit button is disabled while the request is pending');
+  assert.equal(registrationRequests.length, 1, 'the pending request is sent only once');
+
+  releaseFirstRequest();
+  await page.getByTestId('text-agent-form-error').waitFor({ state: 'visible' });
+  await page.waitForFunction(() => {
+    const button = document.querySelector('[data-testid="button-register-agent"]');
+    return button instanceof HTMLButtonElement && !button.disabled;
+  });
+  assert.match(await page.getByTestId('text-agent-form-error').innerText(), /could not be saved/i);
+  for (const [field, value] of Object.entries(secondStepValues)) {
+    assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain after failure`);
+  }
+  assert.equal(await page.getByTestId('input-agent-consent').isChecked(), true, 'consent should remain checked after failure');
+  assert.equal(registrationRequests.length, 1, 'failure must not trigger an automatic retry');
+
+  await page.getByTestId('button-agent-back').click();
+  await page.getByTestId('text-agent-step').getByText('Step 1 of 2').waitFor();
+  for (const [field, value] of Object.entries(firstStepValues)) {
+    assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain after failure`);
+  }
+  await page.getByTestId('button-agent-next').click();
+  await page.getByTestId('text-agent-step').getByText('Step 2 of 2').waitFor();
+  for (const [field, value] of Object.entries(secondStepValues)) {
+    assert.equal(await page.getByTestId(`input-agent-${field}`).inputValue(), value, `${field} should remain after revisiting the address`);
+  }
+  assert.equal(await page.getByTestId('input-agent-consent').isChecked(), true, 'consent should remain checked after revisiting the address');
+
+  await submit.click();
+  await page.getByTestId('text-agent-confirmation').waitFor({ state: 'visible' });
+  assert.equal(registrationRequests.length, 2, 'the second request follows the deliberate retry');
+  assert.equal(registrationRequests[1].consent, true, 'the retry retains consent');
+  assert.equal(registrationRequests[1].name, firstStepValues.name);
+  assert.equal(registrationRequests[1].email, firstStepValues.email);
+  assert.equal(
+    await page.getByTestId('text-agent-confirmation').innerText(),
+    'Your agent registration has been received.',
+  );
 });

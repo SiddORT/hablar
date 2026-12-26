@@ -106,36 +106,35 @@ export function TalkTimeRateSettings({ onAuthLost, when }: Props) {
   }
 
   return (
-    <div className="aw-settings-general">
-      <form className="aw-settings-general" onSubmit={save} noValidate>
-        <section className="aw-settings aw-settings-general-card" aria-labelledby="talk-time-rate-heading">
-          <h3 id="talk-time-rate-heading"><Rainbow>Talk time per coin</Rainbow></h3>
-          <p className="aw-settings-note" data-testid="text-talk-time-rate-note">This rate is not used yet. Calls and coin charging are not available.</p>
-          <p className="aw-muted" data-testid="text-talk-time-rate-current">
-            Current rate: {data.value === null ? 'Not set' : <>1 HABLAR coin = {inUnits(asDuration(data.value, data.unit))} of talk time</>}
-          </p>
-          <div className="aw-settings-field">
-            <label htmlFor="talk-time-rate-value">1 HABLAR coin =</label>
-            <div className="aw-talk-time-row">
-              <input id="talk-time-rate-value" className="lm-input" type="text" inputMode="numeric" autoComplete="off" placeholder="Number" value={draft.amount}
-                onChange={(event) => { setDraft({ ...draft, amount: event.target.value }); setProblem(null); }}
-                aria-invalid={problem ? true : undefined} aria-describedby={problem ? 'talk-time-rate-suffix talk-time-rate-problem' : 'talk-time-rate-suffix'}
-                data-testid="input-talk-time-rate" />
-              <label className="sr-only" htmlFor="talk-time-rate-unit">Unit</label>
-              <ThemedSelect id="talk-time-rate-unit" value={draft.unit} options={UNITS} data-testid="select-talk-time-rate-unit"
-                onChange={(unit) => { setDraft({ ...draft, unit }); setProblem(null); }} />
-            </div>
-            <span id="talk-time-rate-suffix">of talk time</span>
-            {problem && <p id="talk-time-rate-problem" className="form-status form-status--error" role="alert">{problem}</p>}
+    <section className="aw-settings aw-settings-general-card" aria-labelledby="talk-time-rate-heading">
+      <div className="aw-settings-card-head">
+        <h3 id="talk-time-rate-heading"><Rainbow>Talk time per coin</Rainbow></h3>
+        <ChangeHistoryDrawer id="talk-time-rate" setting="Talk time per coin" label="Talk time rate history"
+          data={{ ...data, items: data.items.map((item) => ({ ...item,
+            previousValue: asDuration(item.previousValue, item.previousUnit), newValue: { value: item.newValue, unit: item.newUnit } })) }} loading={loading} loadError={loadError} request={request} onRequest={setRequest}
+          formatValue={inUnits} when={when} />
+      </div>
+      <form className="aw-settings-card-form" onSubmit={save} noValidate>
+        <p className="aw-settings-note" data-testid="text-talk-time-rate-note">This rate is not used yet. Calls and coin charging are not available.</p>
+        <p className="aw-muted" data-testid="text-talk-time-rate-current">
+          Current rate: {data.value === null ? 'Not set' : <>1 HABLAR coin = {inUnits(asDuration(data.value, data.unit))} of talk time</>}
+        </p>
+        <div className="aw-settings-field">
+          <label htmlFor="talk-time-rate-value">1 HABLAR coin =</label>
+          <div className="aw-talk-time-row">
+            <input id="talk-time-rate-value" className="lm-input" type="text" inputMode="numeric" autoComplete="off" placeholder="Number" value={draft.amount}
+              onChange={(event) => { setDraft({ ...draft, amount: event.target.value }); setProblem(null); }}
+              aria-invalid={problem ? true : undefined} aria-describedby={problem ? 'talk-time-rate-suffix talk-time-rate-problem' : 'talk-time-rate-suffix'}
+              data-testid="input-talk-time-rate" />
+            <label className="sr-only" htmlFor="talk-time-rate-unit">Unit</label>
+            <ThemedSelect id="talk-time-rate-unit" value={draft.unit} options={UNITS} data-testid="select-talk-time-rate-unit"
+              onChange={(unit) => { setDraft({ ...draft, unit }); setProblem(null); }} />
           </div>
-        </section>
+          <span id="talk-time-rate-suffix">of talk time</span>
+          {problem && <p id="talk-time-rate-problem" className="form-status form-status--error" role="alert">{problem}</p>}
+        </div>
         <button type="submit" className="aw-btn aw-btn--primary" disabled={saving} data-testid="button-save-talk-time-rate">{saving ? 'Saving…' : 'Save talk time rate'}</button>
       </form>
-
-      <ChangeHistoryDrawer id="talk-time-rate" setting="Talk time per coin" label="Talk time rate history"
-        data={{ ...data, items: data.items.map((item) => ({ ...item,
-          previousValue: asDuration(item.previousValue, item.previousUnit), newValue: { value: item.newValue, unit: item.newUnit } })) }} loading={loading} loadError={loadError} request={request} onRequest={setRequest}
-        formatValue={inUnits} when={when} />
-    </div>
+    </section>
   );
 }

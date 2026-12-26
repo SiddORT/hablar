@@ -89,26 +89,25 @@ export function SignupCreditSettings({ onAuthLost, when }: Props) {
   }
 
   return (
-    <div className="aw-settings-general">
-      <form className="aw-settings-general" onSubmit={save} noValidate>
-        <section className="aw-settings aw-settings-general-card" aria-labelledby="signup-credit-heading">
-          <h3 id="signup-credit-heading"><Rainbow>Initial signup credit</Rainbow></h3>
-          <p className="aw-settings-note" data-testid="text-signup-credit-note">Coins will be given once caller registration is available. No coins are being granted now.</p>
-          <div className="aw-settings-field">
-            <label htmlFor="signup-credit-coins">HABLAR coins</label>
-            <input id="signup-credit-coins" className="lm-input" type="text" inputMode="numeric" autoComplete="off" value={draft}
-              onChange={(event) => { setDraft(event.target.value); setProblem(null); }}
-              aria-invalid={problem ? true : undefined} aria-describedby={problem ? 'signup-credit-problem' : undefined}
-              data-testid="input-signup-credit" />
-            {problem && <p id="signup-credit-problem" className="form-status form-status--error" role="alert">{problem}</p>}
-          </div>
-        </section>
+    <section className="aw-settings aw-settings-general-card" aria-labelledby="signup-credit-heading">
+      <div className="aw-settings-card-head">
+        <h3 id="signup-credit-heading"><Rainbow>Initial signup credit</Rainbow></h3>
+        <ChangeHistoryDrawer id="signup-credit" setting="Initial signup credit" label="Signup credit history"
+          data={data} loading={loading} loadError={loadError} request={request} onRequest={setRequest}
+          formatValue={(coins: number) => coins.toLocaleString('en-US')} when={when} />
+      </div>
+      <form className="aw-settings-card-form" onSubmit={save} noValidate>
+        <p className="aw-settings-note" data-testid="text-signup-credit-note">Coins will be given once caller registration is available. No coins are being granted now.</p>
+        <div className="aw-settings-field">
+          <label htmlFor="signup-credit-coins">HABLAR coins</label>
+          <input id="signup-credit-coins" className="lm-input" type="text" inputMode="numeric" autoComplete="off" value={draft}
+            onChange={(event) => { setDraft(event.target.value); setProblem(null); }}
+            aria-invalid={problem ? true : undefined} aria-describedby={problem ? 'signup-credit-problem' : undefined}
+            data-testid="input-signup-credit" />
+          {problem && <p id="signup-credit-problem" className="form-status form-status--error" role="alert">{problem}</p>}
+        </div>
         <button type="submit" className="aw-btn aw-btn--primary" disabled={saving} data-testid="button-save-signup-credit">{saving ? 'Saving…' : 'Save signup credit'}</button>
       </form>
-
-      <ChangeHistoryDrawer id="signup-credit" setting="Initial signup credit" label="Signup credit history"
-        data={data} loading={loading} loadError={loadError} request={request} onRequest={setRequest}
-        formatValue={(coins: number) => coins.toLocaleString('en-US')} when={when} />
-    </div>
+    </section>
   );
 }

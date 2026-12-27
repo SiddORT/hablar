@@ -253,6 +253,25 @@ test('a server email refusal returns to step 1 and focuses Email', async (t) => 
   assert.doesNotMatch(error, /private-marker@example\.\.com/i);
 });
 
+test('a server mobile refusal returns to step 1 and focuses Mobile', async (t) => {
+  const { page } = await openForm(t, {
+    replies: { send: [json({
+      detail: 'Enter a valid mobile number with its country code, or leave it blank.',
+    }, 422)] },
+  });
+  await fillAbout(page);
+  await page.getByTestId('input-listener-mobile').fill('9876543210');
+  await page.getByTestId('button-listener-next').click();
+  await fillAccount(page);
+  await page.getByTestId('button-listener-send').click();
+
+  await onStep(page, 1);
+  await focused(page, 'input-listener-mobile');
+  const error = await page.getByTestId('text-listener-form-error').innerText();
+  assert.equal(error, 'Enter a valid mobile number with its country code, or leave it blank.');
+  assert.doesNotMatch(error, /9876543210|asha@example\.com|Asha|Rao/i);
+});
+
 test('a withdrawn language and other server errors stay on step 2', async (t) => {
   const replies = { send: [json({ detail: 'Please wait 30 seconds before asking for another code.' }, 429)] };
   const { page, languages } = await openForm(t, { replies });

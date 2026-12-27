@@ -40,6 +40,7 @@ UNKNOWN_LANGUAGE = "That language is not available. Choose another from the list
 # Shown only to someone who has just proved they own the email address they entered.
 DUPLICATE_EMAIL = "This email address is already registered as a caller."
 INVALID_EMAIL = "Enter a valid email address."
+INVALID_MOBILE = "Enter a valid mobile number with its country code, or leave it blank."
 DUPLICATE_MOBILE = ("This mobile number is already registered. Use another number or leave it blank, "
                     "then request a new code.")
 
@@ -47,6 +48,13 @@ DUPLICATE_MOBILE = ("This mobile number is already registered. Use another numbe
 def has_email_validation_error(errors) -> bool:
     """Identify caller email validation failures without exposing submitted values."""
     return any(tuple(error.get("loc", ()))[:2] == ("body", "email") for error in errors)
+
+
+def has_mobile_validation_error(errors) -> bool:
+    """Identify caller mobile validation failures without exposing submitted values."""
+    return any(tuple(error.get("loc", ()))[:2] in {
+        ("body", "mobile"), ("body", "mobileCountry"),
+    } for error in errors)
 
 
 class ListenerInput(BaseModel):

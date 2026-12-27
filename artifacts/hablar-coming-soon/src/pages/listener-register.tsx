@@ -182,6 +182,7 @@ export default function ListenerRegisterPage() {
   /** The step 1 field a server refusal is about, if any. */
   function refusedField(status: number | undefined, message: string): Field | '' {
     if (status === 409) return /mobile number/i.test(message) ? 'mobile' : 'email';
+    if (status === 422 && /mobile number/i.test(message)) return 'mobile';
     if (status === 422 && /valid email address/i.test(message)) return 'email';
     return status === 422 && /years old/i.test(message) ? 'dateOfBirth' : '';
   }

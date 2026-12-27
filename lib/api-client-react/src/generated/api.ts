@@ -4300,7 +4300,7 @@ export const getGetSignupValidityUrl = (params?: GetSignupValidityParams,) => {
 }
 
 /**
- * @summary Days that new signup coins last and its change history, newest first
+ * @summary How long new signup coins last and its change history, newest first
  */
 export const getSignupValidity = async (params?: GetSignupValidityParams, options?: Parameters<typeof customFetch>[1]): Promise<SignupValidity> => {
 
@@ -4347,7 +4347,7 @@ export type GetSignupValidityQueryError = ErrorType<void>
 
 
 /**
- * @summary Days that new signup coins last and its change history, newest first
+ * @summary How long new signup coins last and its change history, newest first
  */
 
 export function useGetSignupValidity<TData = Awaited<ReturnType<typeof getSignupValidity>>, TError = ErrorType<void>>(

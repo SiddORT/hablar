@@ -181,7 +181,7 @@ async def open_wallet(conn, listener_id: UUID) -> int:
     """
     coins = await load_signup_credit(conn)
     await conn.execute("INSERT INTO caller_wallets(listener_id) VALUES($1)", listener_id)
-    await grant_coins(conn, listener_id, "signup", coins, await load_signup_validity(conn))
+    await grant_coins(conn, listener_id, "signup", coins, *await load_signup_validity(conn))
     return coins
 
 

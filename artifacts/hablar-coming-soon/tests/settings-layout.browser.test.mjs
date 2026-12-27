@@ -102,6 +102,8 @@ async function openSettings({
 
     if (pathname === '/api/auth/session') {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(session) });
+    } else if (pathname === '/api/auth/settings/signup-validity' && method === 'GET') {
+      await route.fulfill({ json: { value: null, unit: null, items: [], total: 0, page: 1, pageSize: 10, totalPages: 1 } });
     } else if (pathname === '/api/auth/settings' && method === 'GET') {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(display) });
     } else if (pathname === '/api/auth/settings' && method === 'PUT') {
@@ -576,6 +578,26 @@ test('signup credit validates, saves, lists history, and fits a phone', async (t
     }
   });
 
+  const expirySaves = [];
+  const expiryItems = [];
+  let expiry = { value: null, unit: null };
+  let failExpiry = false;
+  await page.route('**/api/auth/settings/signup-validity**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'PUT') {
+      const body = request.postDataJSON();
+      expirySaves.push(body);
+      if (failExpiry) { await route.fulfill({ status: 500, json: {} }); return; }
+      const next = { value: body.value, unit: body.value === null ? null : body.unit };
+      expiryItems.unshift({ id: expiryItems.length + 1, previousValue: expiry.value, previousUnit: expiry.unit,
+        newValue: next.value, newUnit: next.unit, changedBy: 'Superadmin', changedAt: '2026-12-26T10:30:00+00:00' });
+      expiry = next;
+      await route.fulfill({ json: { ...next, changed: true } });
+    } else {
+      await route.fulfill({ json: { ...expiry, items: expiryItems, total: expiryItems.length, page: 1, pageSize: 10, totalPages: 1 } });
+    }
+  });
+
   await page.getByTestId('input-settings-search').fill('signup');
   await page.getByTestId('link-settings-signup-credit').click();
   await page.getByTestId('button-signup-credit-history').waitFor();
@@ -606,11 +628,67 @@ test('signup credit validates, saves, lists history, and fits a phone', async (t
   assert.match(await page.getByTestId('row-signup-credit-1').textContent(), /0250Superadmin26 Dec 2026, 10:30:00 am/);
   await shot('signup-credit-desktop');
   await closeHistory(page, 'signup-credit', 'Escape');
+  assert.deepEqual(expirySaves, [], 'an untouched expiry is not sent');
+
+  const amount = page.getByTestId('input-signup-validity');
+  const save = page.getByTestId('button-save-signup-credit');
+  const current = (text) => page.getByTestId('text-signup-validity-current').getByText(`Current expiry: ${text}`).waitFor();
+  const chooseUnit = async (name) => {
+    await page.getByTestId('select-signup-validity-unit').click();
+    await page.getByRole('option', { name, exact: true }).click();
+  };
+  assert.equal(await amount.inputValue(), '');
+  await current('No expiry');
+  for (const [unit, over, limit] of [['Days', '3651', '3,650'], ['Months', '121', '120']]) {
+    await chooseUnit(unit);
+    for (const value of ['0', '1.5', over]) {
+      await amount.fill(value);
+      await save.click();
+      await page.getByRole('alert').filter({ hasText: `whole number of ${unit.toLowerCase()} from 1 to ${limit}` }).waitFor();
+    }
+  }
+  assert.deepEqual(expirySaves, [], 'refused values are never sent');
+  await chooseUnit('Days');
+  await amount.fill('30');
+  await save.click();
+  await current('30 days');
+  await chooseUnit('Months');
+  await amount.fill('1');
+  await save.click();
+  await current('1 month');
+  await amount.fill('');
+  await save.click();
+  await current('No expiry');
+  assert.deepEqual(expirySaves, [{ value: 30, unit: 'days' }, { value: 1, unit: 'months' }, { value: null, unit: 'months' }]);
+  assert.deepEqual(saves, [{ coins: 250 }], 'untouched coins are not sent');
+  await openHistory(page, 'signup-validity');
+  assert.match(await page.getByTestId('row-signup-validity-1').textContent(), /^No expiry30 daysSuperadmin/);
+  assert.match(await page.getByTestId('row-signup-validity-2').textContent(), /^30 days1 monthSuperadmin/);
+  assert.match(await page.getByTestId('row-signup-validity-3').textContent(), /^1 monthNo expirySuperadmin/);
+  await closeHistory(page, 'signup-validity', 'button');
+
+  failExpiry = true;
+  await input.fill('300');
+  await amount.fill('6');
+  await save.click();
+  await page.getByText('The coin amount was saved, but the expiry was not.').first().waitFor();
+  assert.equal(await amount.inputValue(), '6', 'the unsaved expiry stays typed');
+  assert.deepEqual(saves.at(-1), { coins: 300 });
+  failExpiry = false;
+  await save.click();
+  await current('6 months');
+  assert.equal(saves.length, 2, 'retrying sends only what was not saved');
 
   await page.setViewportSize({ width: 360, height: 740 });
   await page.locator('.aw-side').waitFor({ state: 'hidden' });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal overflow');
   await shot('signup-credit-phone');
+  const fits = await page.locator('#signup-validity-value, [data-testid="select-signup-validity-unit"]').evaluateAll(
+    (controls) => controls.map((el) => el.getBoundingClientRect()).every((r) => r.width > 60 && r.left >= 0 && r.right <= innerWidth));
+  assert.ok(fits, 'the expiry number and unit fit a phone');
+  await openHistory(page, 'signup-validity');
+  await checkPhoneHistory(page, 'signup-validity');
+  await closeHistory(page, 'signup-validity', 'button');
   await openHistory(page, 'signup-credit');
   await checkPhoneHistory(page, 'signup-credit');
   await shot('signup-credit-phone-history');

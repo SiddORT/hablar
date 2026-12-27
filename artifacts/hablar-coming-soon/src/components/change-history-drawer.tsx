@@ -14,6 +14,8 @@ type Props<V> = {
   setting: string;
   /** Names the table and its page controls, e.g. "Signup credit history". */
   label: string;
+  /** Set when one card has more than one history. */
+  buttonLabel?: string;
   data: { items: Change<V>[]; total: number; page: number; totalPages: number };
   loading: boolean;
   loadError: boolean;
@@ -24,11 +26,11 @@ type Props<V> = {
 };
 
 /** A "Change history" button and the right-side drawer it opens, for settings with an append-only history. */
-export function ChangeHistoryDrawer<V>({ id, setting, label, data, loading, loadError, request, onRequest, formatValue, when }: Props<V>) {
+export function ChangeHistoryDrawer<V>({ id, setting, label, buttonLabel = 'Change history', data, loading, loadError, request, onRequest, formatValue, when }: Props<V>) {
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <button type="button" className="aw-btn" data-testid={`button-${id}-history`}>Change history</button>
+        <button type="button" className="aw-btn" data-testid={`button-${id}-history`}>{buttonLabel}</button>
       </SheetTrigger>
       <SheetContent side="right" className="aw-drawer aw-history-drawer" data-testid={`drawer-${id}-history`}>
         <SheetHeader className="aw-drawer-head">

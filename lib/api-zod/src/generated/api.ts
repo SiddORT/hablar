@@ -1460,7 +1460,7 @@ export const UpdateSignupCreditResponse = zod.object({
 
 
 /**
- * @summary Days that new signup coins last and its change history, newest first
+ * @summary How long new signup coins last and its change history, newest first
  */
 export const getSignupValidityQueryPageDefault = 1;
 export const getSignupValidityQueryPageMax = 1000000;
@@ -1476,11 +1476,14 @@ export const GetSignupValidityQueryParams = zod.object({
 })
 
 export const GetSignupValidityResponse = zod.object({
-  "days": zod.number().int().nullable(),
+  "value": zod.number().int().nullable(),
+  "unit": zod.union([zod.enum(['days', 'months']),zod.null()]),
   "items": zod.array(zod.object({
   "id": zod.number().int(),
   "previousValue": zod.number().int().nullable(),
-  "newValue": zod.number().int(),
+  "previousUnit": zod.union([zod.enum(['days', 'months']),zod.null()]),
+  "newValue": zod.number().int().nullable(),
+  "newUnit": zod.union([zod.enum(['days', 'months']),zod.null()]),
   "changedBy": zod.string().nullable(),
   "changedAt": zod.coerce.date()
 })),
@@ -1498,16 +1501,18 @@ export const UpdateSignupValidityHeader = zod.object({
   "X-Hablar-Intent": zod.enum(['admin'])
 })
 
-export const updateSignupValidityBodyDaysMax = 3650;
+export const updateSignupValidityBodyValueMax = 3650;
 
 
 
 export const UpdateSignupValidityBody = zod.object({
-  "days": zod.number().int().min(1).max(updateSignupValidityBodyDaysMax)
+  "value": zod.number().int().min(1).max(updateSignupValidityBodyValueMax).nullable().describe('Null means no expiry; months go up to 120'),
+  "unit": zod.enum(['days', 'months'])
 })
 
 export const UpdateSignupValidityResponse = zod.object({
-  "days": zod.number().int(),
+  "value": zod.number().int().nullable(),
+  "unit": zod.union([zod.enum(['days', 'months']),zod.null()]),
   "changed": zod.boolean()
 })
 

@@ -5,11 +5,15 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { SignupValidityUnit } from './signupValidityUnit';
 
 export interface SignupValidityInput {
   /**
+     * Null means no expiry; months go up to 120
      * @minimum 1
      * @maximum 3650
+     * @nullable
      */
-  days: number;
+  value: number | null;
+  unit: SignupValidityUnit;
 }

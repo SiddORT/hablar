@@ -1059,16 +1059,29 @@ export interface SignupCredit {
   totalPages: number;
 }
 
+export type SignupValidityUnit = typeof SignupValidityUnit[keyof typeof SignupValidityUnit];
+
+
+export const SignupValidityUnit = {
+  days: 'days',
+  months: 'months',
+} as const;
+
 export interface SignupValidityInput {
   /**
+     * Null means no expiry; months go up to 120
      * @minimum 1
      * @maximum 3650
+     * @nullable
      */
-  days: number;
+  value: number | null;
+  unit: SignupValidityUnit;
 }
 
 export interface SignupValiditySaved {
-  days: number;
+  /** @nullable */
+  value: number | null;
+  unit: SignupValidityUnit | null;
   changed: boolean;
 }
 
@@ -1076,7 +1089,10 @@ export interface SignupValidityChange {
   id: number;
   /** @nullable */
   previousValue: number | null;
-  newValue: number;
+  previousUnit: SignupValidityUnit | null;
+  /** @nullable */
+  newValue: number | null;
+  newUnit: SignupValidityUnit | null;
   /** @nullable */
   changedBy: string | null;
   changedAt: string;
@@ -1084,7 +1100,8 @@ export interface SignupValidityChange {
 
 export interface SignupValidity {
   /** @nullable */
-  days: number | null;
+  value: number | null;
+  unit: SignupValidityUnit | null;
   items: SignupValidityChange[];
   total: number;
   page: number;

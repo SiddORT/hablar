@@ -132,6 +132,7 @@ export * from './signupValidity';
 export * from './signupValidityChange';
 export * from './signupValidityInput';
 export * from './signupValiditySaved';
+export * from './signupValidityUnit';
 export * from './smsConfiguration';
 export * from './smsSettings';
 export * from './smsSettingsInput';

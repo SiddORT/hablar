@@ -6,7 +6,6 @@ import { ThemedSelect } from '@/components/themed-select';
 import { CommunicationSettings } from '@/components/communication-settings';
 import { TemplatesPage } from '@/components/templates-page';
 import { SignupCreditSettings } from '@/components/signup-credit';
-import { SignupValiditySettings } from '@/components/signup-validity';
 import { TalkTimeRateSettings } from '@/components/talk-time-rate';
 import { notify } from '@/hooks/use-toast';
 import { formatDateTime, type DisplaySettings } from '@/lib/display-settings';
@@ -218,12 +217,7 @@ export function SettingsPage({ onAuthLost, onSaved, when }: Props & { when: (val
               </header>
               <div className="aw-settings-content-body">
                 {templates ? <TemplatesPage onAuthLost={onAuthLost} />
-                  : signupCredit ? (
-                    <div className="cp-settings">
-                      <SignupCreditSettings onAuthLost={onAuthLost} when={when} />
-                      <SignupValiditySettings onAuthLost={onAuthLost} when={when} />
-                    </div>
-                  )
+                  : signupCredit ? <SignupCreditSettings onAuthLost={onAuthLost} when={when} />
                   : talkTimeRate ? <TalkTimeRateSettings onAuthLost={onAuthLost} when={when} />
                   : <GeneralSettings onAuthLost={onAuthLost} onSaved={onSaved} />}
               </div>

@@ -6,20 +6,41 @@ on a background process. Wallet history (caller_wallet_credits) is append-only.
 
 Every function here must be called inside a transaction.
 """
+from datetime import datetime
 from uuid import UUID
+
+from display_settings import DisplaySettings
 
 EXPIRING_SOON_DAYS = 7
 
 
-async def grant_coins(conn, listener_id: UUID, kind: str, coins: int, validity_days: int | None) -> None:
+async def expires_after(conn, start: datetime, validity: int, unit: str = "days") -> datetime:
+    """When coins granted at `start` expire, `unit` being "days" or "months".
+
+    Months are calendar months in the system timezone. A day that the final month
+    does not have becomes its last day: one month after 31 January is the end of February.
+    """
+    if unit == "days":
+        return await conn.fetchval("SELECT $1::timestamptz + make_interval(days => $2)", start, validity)
+    zone = await conn.fetchval("SELECT timezone FROM system_settings WHERE id=1")
+    return await conn.fetchval(
+        "SELECT (($1::timestamptz AT TIME ZONE $3) + make_interval(months => $2)) AT TIME ZONE $3",
+        start, validity, zone or DisplaySettings().timezone)
+
+
+async def grant_coins(conn, listener_id: UUID, kind: str, coins: int,
+                      validity: int | None, unit: str = "days") -> None:
     """Record a credit as its own batch. Its expiry is fixed now; None means it never expires.
 
     The wallet must exist; its balance is increased by `coins`.
     """
+    expires_at = None
+    if coins and validity is not None:
+        granted_at = await conn.fetchval("SELECT clock_timestamp()")
+        expires_at = await expires_after(conn, granted_at, validity, unit)
     credit = await conn.fetchrow(
-        "INSERT INTO caller_wallet_credits(listener_id,kind,coins,expires_at) VALUES($1,$2,$3,"
-        "CASE WHEN $3::int > 0 THEN clock_timestamp() + make_interval(days => $4::int) END) "
-        "RETURNING id,expires_at", listener_id, kind, coins, validity_days)
+        "INSERT INTO caller_wallet_credits(listener_id,kind,coins,expires_at) VALUES($1,$2,$3,$4) "
+        "RETURNING id,expires_at", listener_id, kind, coins, expires_at)
     if coins:
         await conn.execute(
             "INSERT INTO caller_coin_batches(credit_id,listener_id,remaining,expires_at) "

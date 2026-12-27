@@ -117,25 +117,29 @@ export const talkTimeRateHistoryTable = pgTable("talk_time_rate_history", {
   check("talk_time_rate_history_value_unit_check", sql`${table.newUnit} IN ('seconds', 'minutes') AND ${table.newValue} BETWEEN 1 AND CASE ${table.newUnit} WHEN 'seconds' THEN 86400 ELSE 1440 END AND (${table.previousValue} IS NULL OR (${table.previousUnit} IS NOT NULL AND ${table.previousUnit} IN ('seconds', 'minutes') AND ${table.previousValue} BETWEEN 1 AND CASE ${table.previousUnit} WHEN 'seconds' THEN 86400 ELSE 1440 END AND (${table.previousValue} <> ${table.newValue} OR ${table.previousUnit} <> ${table.newUnit})))`),
 ]);
 
-// Days new signup coins last; no row or null means they do not expire.
+// How long new signup coins last (`days` holds the number in `unit`); no row or null means they do not expire.
 export const signupCoinValidityTable = pgTable("signup_coin_validity", {
   id: smallint("id").primaryKey().default(1),
   days: integer("days"),
+  unit: varchar("unit", { length: 6 }).notNull().default("days"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   check("signup_coin_validity_single_check", sql`${table.id} = 1`),
-  check("signup_coin_validity_days_check", sql`${table.days} BETWEEN 1 AND 3650`),
+  check("signup_coin_validity_value_unit_check", sql`${table.unit} IN ('days', 'months') AND ${table.days} BETWEEN 1 AND CASE ${table.unit} WHEN 'days' THEN 3650 ELSE 120 END`),
 ]);
 
 // Append-only; the triggers that enforce this are in the tracked SQL migration.
 export const signupCoinValidityHistoryTable = pgTable("signup_coin_validity_history", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
   previousValue: integer("previous_value"),
-  newValue: integer("new_value").notNull(),
+  previousUnit: varchar("previous_unit", { length: 6 }).notNull().default("days"),
+  newValue: integer("new_value"),
+  newUnit: varchar("new_unit", { length: 6 }).notNull().default("days"),
   changedBy: uuid("changed_by").notNull().references(() => usersTable.id),
   changedAt: timestamp("changed_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
 }, (table) => [
-  check("signup_coin_validity_history_values_check", sql`${table.newValue} BETWEEN 1 AND 3650 AND (${table.previousValue} IS NULL OR (${table.previousValue} BETWEEN 1 AND 3650 AND ${table.previousValue} <> ${table.newValue}))`),
+  check("signup_coin_validity_history_value_unit_check", sql`${table.previousUnit} IN ('days', 'months') AND ${table.newUnit} IN ('days', 'months') AND ${table.previousValue} BETWEEN 1 AND CASE ${table.previousUnit} WHEN 'days' THEN 3650 ELSE 120 END AND ${table.newValue} BETWEEN 1 AND CASE ${table.newUnit} WHEN 'days' THEN 3650 ELSE 120 END`),
+  check("signup_coin_validity_history_changed_check", sql`${table.previousValue} IS DISTINCT FROM ${table.newValue} OR (${table.newValue} IS NOT NULL AND ${table.previousUnit} <> ${table.newUnit})`),
 ]);
 
 // Prepaid coin plans. Never deleted (trigger in the SQL migration).

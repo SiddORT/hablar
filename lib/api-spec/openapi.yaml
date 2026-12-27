@@ -945,7 +945,7 @@ paths:
     get:
       operationId: getSignupValidity
       tags: [auth]
-      summary: Days that new signup coins last and its change history, newest first
+      summary: How long new signup coins last and its change history, newest first
       parameters:
         - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
         - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
@@ -976,7 +976,7 @@ paths:
               schema: {$ref: "#/components/schemas/SignupValiditySaved"}
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
-        "422": {description: Not a whole number of days from 1 to 3650}
+        "422": {description: "Not null, 1 to 3650 days or 1 to 120 months"}
   /auth/coin-plans:
     get:
       operationId: getCoinPlans
@@ -2323,29 +2323,37 @@ components:
     SignupValidityInput:
       type: object
       additionalProperties: false
-      required: [days]
+      required: [value, unit]
       properties:
-        days: {type: integer, minimum: 1, maximum: 3650}
+        value: {type: [integer, "null"], minimum: 1, maximum: 3650, description: "Null means no expiry; months go up to 120"}
+        unit: {$ref: "#/components/schemas/SignupValidityUnit"}
+    SignupValidityUnit:
+      type: string
+      enum: [days, months]
     SignupValiditySaved:
       type: object
-      required: [days, changed]
+      required: [value, unit, changed]
       properties:
-        days: {type: integer}
+        value: {type: [integer, "null"]}
+        unit: {oneOf: [{$ref: "#/components/schemas/SignupValidityUnit"}, {type: "null"}]}
         changed: {type: boolean}
     SignupValidityChange:
       type: object
-      required: [id, previousValue, newValue, changedBy, changedAt]
+      required: [id, previousValue, previousUnit, newValue, newUnit, changedBy, changedAt]
       properties:
         id: {type: integer}
         previousValue: {type: [integer, "null"]}
-        newValue: {type: integer}
+        previousUnit: {oneOf: [{$ref: "#/components/schemas/SignupValidityUnit"}, {type: "null"}]}
+        newValue: {type: [integer, "null"]}
+        newUnit: {oneOf: [{$ref: "#/components/schemas/SignupValidityUnit"}, {type: "null"}]}
         changedBy: {type: ["string", "null"]}
         changedAt: {type: string, format: date-time}
     SignupValidity:
       type: object
-      required: [days, items, total, page, pageSize, totalPages]
+      required: [value, unit, items, total, page, pageSize, totalPages]
       properties:
-        days: {type: [integer, "null"]}
+        value: {type: [integer, "null"]}
+        unit: {oneOf: [{$ref: "#/components/schemas/SignupValidityUnit"}, {type: "null"}]}
         items:
           type: array
           items: {$ref: "#/components/schemas/SignupValidityChange"}

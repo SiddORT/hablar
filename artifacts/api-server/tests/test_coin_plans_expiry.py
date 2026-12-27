@@ -3,6 +3,7 @@ import asyncio
 import os
 import unittest
 import uuid
+from datetime import datetime, timezone
 
 import asyncpg
 
@@ -12,7 +13,7 @@ import caller_auth
 import listeners
 import test_communication_settings as settings_tests
 import test_listeners
-from coin_wallet import grant_coins, settle_expired, spend_coins, wallet_summary
+from coin_wallet import expires_after, grant_coins, settle_expired, spend_coins, wallet_summary
 from display_settings import DisplaySettings
 from migrate import CONVERSIONS
 import test_registration_sign_in
@@ -39,8 +40,8 @@ class CoinPlanAndExpiryTests(unittest.IsolatedAsyncioTestCase):
     set_credit = test_listeners.ListenerTests.set_credit
     caller_request = test_registration_sign_in.RegistrationSignInTests.caller
 
-    async def set_validity(self, days):
-        status, body = await call("PUT", VALIDITY, {"days": days})
+    async def set_validity(self, value, unit="days"):
+        status, body = await call("PUT", VALIDITY, {"value": value, "unit": unit})
         self.assertEqual(status, 200, body)
         return body
 
@@ -78,7 +79,7 @@ class CoinPlanAndExpiryTests(unittest.IsolatedAsyncioTestCase):
         one = f"{PLANS}/{plan['id']}"
         requests = (("GET", PLANS, None), ("POST", PLANS, PLAN), ("PUT", one, PLAN),
                     ("PATCH", f"{one}/status", {"status": "Inactive"}), ("GET", VALIDITY, None),
-                    ("PUT", VALIDITY, {"days": 5}))
+                    ("PUT", VALIDITY, {"value": 5, "unit": "days"}))
         for method, path, body in requests:
             for token in (None, "wrong"):
                 self.assertEqual((await call(method, path, body, token=token))[0], 401, (method, path))
@@ -124,10 +125,13 @@ class CoinPlanAndExpiryTests(unittest.IsolatedAsyncioTestCase):
     async def test_signup_validity_applies_only_to_new_coins(self):
         await self.set_credit(10)
         first = await self.caller(0)
-        for days in (0, -1, 3651, 1.5, "7", None):
-            status, body = await call("PUT", VALIDITY, {"days": days})
-            self.assertEqual(status, 422, days)
-            self.assertIn("whole number of days", body["detail"])
+        refused = [{"value": value, "unit": "days"} for value in (0, -1, 3651, 1.5, 5.0, "7", "", True)]
+        refused += [{"value": value, "unit": "months"} for value in (0, 121, 1.5)]
+        refused += [{}, {"value": 5}, {"unit": "days"}, {"value": 5, "unit": "years"}, {"days": 5}]
+        for body in refused:
+            status, error = await call("PUT", VALIDITY, body)
+            self.assertEqual(status, 422, body)
+            self.assertIn("whole number of days", error["detail"])
         self.assertTrue((await self.set_validity(30))["changed"])
         self.assertFalse((await self.set_validity(30))["changed"])
         second = await self.caller(1)
@@ -137,10 +141,99 @@ class CoinPlanAndExpiryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await self.pool.fetchval(lasts, first))
         self.assertAlmostEqual((await self.pool.fetchval(lasts, second)).total_seconds(), 30 * 86400, delta=5)
         _, page = await call("GET", VALIDITY)
-        self.assertEqual((page["days"], [(i["previousValue"], i["newValue"]) for i in page["items"]]),
-                         (60, [(30, 60), (None, 30)]))
+        self.assertEqual((page["value"], page["unit"],
+                          [(i["previousValue"], i["newValue"]) for i in page["items"]]),
+                         (60, "days", [(30, 60), (None, 30)]))
         with self.assertRaises(asyncpg.RaiseError):
             await self.pool.execute("UPDATE caller_coin_batches SET expires_at=now()")
+
+    async def test_months_no_expiry_and_history_of_units(self):
+        await self.set_credit(10)
+        # Nothing saved yet, so saving "no expiry" is not a change.
+        self.assertEqual(await self.set_validity(None, "months"), {"value": None, "unit": None, "changed": False})
+        self.assertTrue((await self.set_validity(2))["changed"])
+        # The same number in another unit is a change.
+        self.assertEqual(await self.set_validity(2, "months"), {"value": 2, "unit": "months", "changed": True})
+        self.assertFalse((await self.set_validity(2, "months"))["changed"])
+        first = await self.caller(0)
+        await self.set_validity(None)
+        self.assertFalse((await self.set_validity(None, "months"))["changed"])
+        second = await self.caller(1)
+        await self.set_validity(120, "months")
+        calendar = ("SELECT abs(extract(epoch FROM b.expires_at - "
+                    "(((c.created_at AT TIME ZONE 'Asia/Kolkata') + interval '2 months') "
+                    "AT TIME ZONE 'Asia/Kolkata'))) < 5 FROM caller_coin_batches b "
+                    "JOIN caller_wallet_credits c ON c.id=b.credit_id WHERE b.listener_id=$1")
+        # Neither removing nor changing the setting moved coins already granted.
+        self.assertTrue(await self.pool.fetchval(calendar, first))
+        self.assertIsNone(await self.pool.fetchval(
+            "SELECT expires_at FROM caller_coin_batches WHERE listener_id=$1", second))
+        _, page = await call("GET", VALIDITY)
+        self.assertEqual((page["value"], page["unit"]), (120, "months"))
+        self.assertEqual([(i["previousValue"], i["previousUnit"], i["newValue"], i["newUnit"], i["changedBy"])
+                          for i in page["items"]],
+                         [(None, None, 120, "months", "Meera"), (2, "months", None, None, "Meera"),
+                          (2, "days", 2, "months", "Meera"), (None, None, 2, "days", "Meera")])
+        self.assertTrue(all(item["changedAt"] for item in page["items"]))
+        for statement in ("UPDATE signup_coin_validity_history SET new_unit='days'",
+                          "DELETE FROM signup_coin_validity_history"):
+            with self.assertRaises(asyncpg.RaiseError):
+                await self.pool.execute(statement)
+
+    async def test_calendar_months_and_month_ends(self):
+        def at(*parts):
+            return datetime(*parts, tzinfo=timezone.utc)
+
+        cases = (  # The system timezone is Asia/Kolkata (UTC+5:30) unless changed.
+            (at(2027, 1, 15, 6), 1, "months", at(2027, 2, 15, 6)),
+            (at(2027, 1, 31, 6), 1, "months", at(2027, 2, 28, 6)),
+            (at(2028, 1, 31, 6), 1, "months", at(2028, 2, 29, 6)),
+            (at(2027, 8, 31, 6), 1, "months", at(2027, 9, 30, 6)),
+            (at(2027, 2, 28, 6), 1, "months", at(2027, 3, 28, 6)),
+            (at(2027, 11, 30, 6), 3, "months", at(2028, 2, 29, 6)),
+            (at(2028, 2, 29, 6), 12, "months", at(2029, 2, 28, 6)),
+            # 01:30 on 1 March in India is still 28 February in UTC.
+            (at(2027, 2, 28, 20), 1, "months", at(2027, 3, 31, 20)),
+            (at(2027, 1, 31, 6), 30, "days", at(2027, 3, 2, 6)),
+        )
+        async with self.pool.acquire() as conn:
+            for start, value, unit, expected in cases:
+                self.assertEqual(await expires_after(conn, start, value, unit), expected, (start, value, unit))
+
+    async def test_validity_saved_in_days_is_kept(self):
+        migration = "0026_signup_coin_validity_unit.sql"
+        schema = self.schema + "_unit"
+        await self.admin.execute(f'CREATE SCHEMA "{schema}"')
+        try:
+            async with self.pool.acquire() as conn:
+                await conn.execute(f'SET search_path TO "{schema}"')
+                for path in sorted(settings_tests.MIGRATIONS.glob("*.sql")):
+                    if path.name == migration:
+                        break
+                    await conn.execute(path.read_text())
+                    if path.name in CONVERSIONS:
+                        await CONVERSIONS[path.name](conn)
+                user = await conn.fetchval("SELECT id FROM users LIMIT 1") or uuid.uuid4()
+                # Only the history's author reference needs a user; skip building an encrypted one.
+                await conn.execute("ALTER TABLE signup_coin_validity_history "
+                                   "DROP CONSTRAINT signup_coin_validity_history_changed_by_fkey")
+                await conn.execute("INSERT INTO signup_coin_validity(id,days) VALUES(1,45)")
+                await conn.execute("INSERT INTO signup_coin_validity_history(new_value,changed_by) "
+                                   "VALUES(45,$1)", user)
+                await conn.execute((settings_tests.MIGRATIONS / migration).read_text())
+                self.assertEqual(tuple(await conn.fetchrow("SELECT days,unit FROM signup_coin_validity")),
+                                 (45, "days"))
+                self.assertEqual(tuple(await conn.fetchrow(
+                    "SELECT new_value,new_unit FROM signup_coin_validity_history")), (45, "days"))
+                for values in ("(45,'days',45,'days')", "(NULL,'days',NULL,'months')",
+                               "(NULL,'days',121,'months')", "(NULL,'days',3651,'days')"):
+                    with self.assertRaises(asyncpg.CheckViolationError, msg=values):
+                        await conn.execute(
+                            "INSERT INTO signup_coin_validity_history"
+                            "(previous_value,previous_unit,new_value,new_unit,changed_by) "
+                            f"SELECT a::int,b,c::int,d,'{user}'::uuid FROM (VALUES {values}) v(a,b,c,d)")
+        finally:
+            await self.admin.execute(f'DROP SCHEMA "{schema}" CASCADE')
 
     async def test_batches_keep_their_own_expiry_and_are_spent_soonest_first(self):
         await self.set_credit(10)

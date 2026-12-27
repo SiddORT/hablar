@@ -6,10 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SignupValidityChange } from './signupValidityChange';
+import type { SignupValidityUnit } from './signupValidityUnit';
 
 export interface SignupValidity {
   /** @nullable */
-  days: number | null;
+  value: number | null;
+  unit: SignupValidityUnit | null;
   items: SignupValidityChange[];
   total: number;
   page: number;

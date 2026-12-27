@@ -5,12 +5,16 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { SignupValidityUnit } from './signupValidityUnit';
 
 export interface SignupValidityChange {
   id: number;
   /** @nullable */
   previousValue: number | null;
-  newValue: number;
+  previousUnit: SignupValidityUnit | null;
+  /** @nullable */
+  newValue: number | null;
+  newUnit: SignupValidityUnit | null;
   /** @nullable */
   changedBy: string | null;
   changedAt: Date;

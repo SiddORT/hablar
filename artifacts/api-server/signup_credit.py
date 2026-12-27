@@ -4,15 +4,17 @@ Caller registration (listeners.py) reads them with load_signup_credit() and
 load_signup_validity() and credits the new wallet. Changing either never alters
 existing wallets or the expiry of coins already granted.
 """
+from typing import Annotated, Literal
+
 from fastapi import APIRouter, Query, Request
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
 from admin_auth import locked_session, require_intent, unauthorized, user_names
 
 router = APIRouter(prefix="/api/auth/settings/signup-credit", tags=["auth"])
 validity_router = APIRouter(prefix="/api/auth/settings/signup-validity", tags=["auth"])
 MAX_COINS = 1_000_000
-MAX_DAYS = 3650
+MAX_VALIDITY = {"days": 3650, "months": 120}
 
 
 class SignupCreditInput(BaseModel):
@@ -28,12 +30,27 @@ async def load_signup_credit(conn) -> int:
 
 class SignupValidityInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    days: StrictInt = Field(ge=1, le=MAX_DAYS)
+    # Required, so only an explicit null removes the expiry.
+    value: Annotated[StrictInt, Field(ge=1)] | None
+    unit: Literal["days", "months"]
+
+    @model_validator(mode="after")
+    def within_limit(self):
+        if self.value is not None and self.value > MAX_VALIDITY[self.unit]:
+            raise ValueError("Above the limit for the unit.")
+        return self
 
 
-async def load_signup_validity(conn) -> int | None:
-    """Days new signup coins last; None (no expiry) until the superadmin sets it."""
-    return await conn.fetchval("SELECT days FROM signup_coin_validity WHERE id=1")
+async def load_signup_validity(conn) -> tuple[int | None, str]:
+    """How long new signup coins last, as (number, unit); a None number means no expiry."""
+    # The `days` column holds the number in `unit`.
+    row = await conn.fetchrow("SELECT days,unit FROM signup_coin_validity WHERE id=1")
+    return (row["days"], row["unit"]) if row else (None, "days")
+
+
+def duration(value: int | None, unit: str) -> tuple[int | None, str | None]:
+    """No expiry has no unit."""
+    return value, unit if value is not None else None
 
 
 @router.get("")
@@ -99,11 +116,16 @@ async def read_signup_validity(
             "SELECT * FROM signup_coin_validity_history ORDER BY id DESC LIMIT $1 OFFSET $2",
             pageSize, (page - 1) * pageSize)
         names = await user_names(conn, [row["changed_by"] for row in rows])
-        days = await load_signup_validity(conn)
-    return {"days": days,
-            "items": [{"id": row["id"], "previousValue": row["previous_value"],
-                       "newValue": row["new_value"], "changedBy": names.get(row["changed_by"]),
-                       "changedAt": row["changed_at"].isoformat()} for row in rows],
+        value, unit = duration(*await load_signup_validity(conn))
+    items = []
+    for row in rows:
+        previous_value, previous_unit = duration(row["previous_value"], row["previous_unit"])
+        new_value, new_unit = duration(row["new_value"], row["new_unit"])
+        items.append({"id": row["id"], "previousValue": previous_value, "previousUnit": previous_unit,
+                      "newValue": new_value, "newUnit": new_unit,
+                      "changedBy": names.get(row["changed_by"]),
+                      "changedAt": row["changed_at"].isoformat()})
+    return {"value": value, "unit": unit, "items": items,
             "total": total, "page": page, "pageSize": pageSize, "totalPages": total_pages}
 
 
@@ -115,12 +137,14 @@ async def update_signup_validity(request: Request, payload: SignupValidityInput)
         if not current:
             return unauthorized()
         await conn.execute("INSERT INTO signup_coin_validity(id) VALUES(1) ON CONFLICT (id) DO NOTHING")
-        previous = await conn.fetchval("SELECT days FROM signup_coin_validity WHERE id=1 FOR UPDATE")
-        changed = previous != payload.days
+        previous = await conn.fetchrow("SELECT days,unit FROM signup_coin_validity WHERE id=1 FOR UPDATE")
+        value, unit = duration(payload.value, payload.unit)
+        changed = duration(previous["days"], previous["unit"]) != (value, unit)
         if changed:
-            await conn.execute("UPDATE signup_coin_validity SET days=$1,updated_at=now() WHERE id=1",
-                               payload.days)
+            await conn.execute("UPDATE signup_coin_validity SET days=$1,unit=$2,updated_at=now() WHERE id=1",
+                               payload.value, payload.unit)
             await conn.execute(
-                "INSERT INTO signup_coin_validity_history(previous_value,new_value,changed_by) "
-                "VALUES($1,$2,$3)", previous, payload.days, current["user_id"])
-    return {"days": payload.days, "changed": changed}
+                "INSERT INTO signup_coin_validity_history"
+                "(previous_value,previous_unit,new_value,new_unit,changed_by) VALUES($1,$2,$3,$4,$5)",
+                previous["days"], previous["unit"], payload.value, payload.unit, current["user_id"])
+    return {"value": value, "unit": unit, "changed": changed}

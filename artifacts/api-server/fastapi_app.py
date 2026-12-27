@@ -460,7 +460,7 @@ async def validation_error_handler(
                      and has_birth_date_validation_error(exception.errors()))
                  else "Enter a whole number of HABLAR coins from 0 to 1,000,000."
                  if _request.url.path.startswith("/api/auth/settings/signup-credit")
-                 else "Enter a whole number of days from 1 to 3,650."
+                 else "Enter a whole number of days from 1 to 3,650 or months from 1 to 120, or leave the expiry empty."
                  if _request.url.path.startswith("/api/auth/settings/signup-validity")
                  else "Check the plan: a name of 1–100 characters, whole numbers for price (1 to 1,000,000), coins (1 to 1,000,000), bonus coins (0 to 1,000,000), validity (1 to 3,650 days) and display order (0 to 10,000)."
                  if _request.url.path.startswith("/api/auth/coin-plans")

@@ -254,3 +254,34 @@ test('a caller can retry code sign-in after a temporary server failure', async (
   assert.equal(new URL(page.url()).pathname, '/portals/caller');
   assert.equal(verificationAttempts, 2);
 });
+
+test('a caller can retry requesting a sign-in code after a temporary server failure', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  let codeRequestAttempts = 0;
+  await page.route('**/api/caller/session', (route) => route.fulfill(
+    json({ detail: 'Sign in to continue.' }, 401)));
+  await page.route('**/api/caller/sign-in-code-requests', (route) => {
+    codeRequestAttempts += 1;
+    if (codeRequestAttempts === 1) {
+      return route.fulfill(json({ detail: 'Service temporarily unavailable.' }, 500));
+    }
+    return route.fulfill(json({ message: 'Code sent.', resendAfterSeconds: 60, expiresInMinutes: 10 }, 202));
+  });
+
+  await page.goto(`${appUrl}/portals/caller-login`);
+  await page.getByTestId('button-caller-method-otp').click();
+  await page.getByTestId('input-caller-email').fill('asha@example.com');
+  await page.getByTestId('button-caller-code-submit').click();
+  await page.getByRole('alert').getByText('We could not send a code just now. Please try again.').waitFor();
+
+  assert.equal(new URL(page.url()).pathname, '/portals/caller-login');
+  assert.equal(await page.getByTestId('input-caller-email').inputValue(), 'asha@example.com');
+  assert.equal(await page.getByTestId('button-caller-code-submit').isEnabled(), true);
+
+  await page.getByTestId('button-caller-code-submit').click();
+  await page.getByTestId('text-caller-code-sent').waitFor();
+  await page.getByTestId('input-caller-code').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/portals/caller-login');
+  assert.equal(codeRequestAttempts, 2);
+});

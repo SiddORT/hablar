@@ -19,13 +19,18 @@ from admin_auth import (NAME_COLUMNS, client_details, locked_session, require_in
 from auth_crypto import decrypt, decrypt_value
 from auth_store import insert_record, instant, now
 from display_settings import load_display_settings
-from waitlist_export import (MEDIA_TYPES, async_csv_chunks, csv_text, signed_up,
-                             xlsx_file)
+from waitlist_export import MEDIA_TYPES as EXPORT_MEDIA_TYPES
+from waitlist_export import async_csv_chunks, csv_text, signed_up, xlsx_file
 
 logger = logging.getLogger("hablar.downloads")
 router = APIRouter(prefix="/api/auth/download-logs", tags=["auth"])
 
-FILE_TYPES = {"csv": "CSV", "xlsx": "Excel"}
+FILE_TYPES = {"csv": "CSV", "xlsx": "Excel", "pdf": "PDF", "doc": "Word", "docx": "Word",
+              "ppt": "PowerPoint", "pptx": "PowerPoint"}
+_OFFICE = "application/vnd.openxmlformats-officedocument"
+MEDIA_TYPES = {**EXPORT_MEDIA_TYPES, "pdf": "application/pdf", "doc": "application/msword",
+               "docx": f"{_OFFICE}.wordprocessingml.document", "ppt": "application/vnd.ms-powerpoint",
+               "pptx": f"{_OFFICE}.presentationml.presentation"}
 WAITLIST_EXPORT_EVENTS = {"contacts_exported_csv": "csv", "contacts_exported_xlsx": "xlsx"}
 NOT_RECORDED = "Not recorded"
 HEADERS = ("Sr. No.", "Downloaded at", "Downloaded by", "File name", "File type", "Page",

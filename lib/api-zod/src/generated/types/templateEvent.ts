@@ -18,4 +18,5 @@ export const TemplateEvent = {
   listener_verification: 'listener_verification',
   agent_verification: 'agent_verification',
   caller_sign_in_code: 'caller_sign_in_code',
+  training_assignment: 'training_assignment',
 } as const;

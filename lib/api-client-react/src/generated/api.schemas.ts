@@ -17,6 +17,7 @@ export const TemplateEvent = {
   listener_verification: 'listener_verification',
   agent_verification: 'agent_verification',
   caller_sign_in_code: 'caller_sign_in_code',
+  training_assignment: 'training_assignment',
 } as const;
 
 export type TemplateChannel = typeof TemplateChannel[keyof typeof TemplateChannel];
@@ -1519,6 +1520,445 @@ export interface ApiError {
   detail: string;
 }
 
+export type TrainingMaterialKind = typeof TrainingMaterialKind[keyof typeof TrainingMaterialKind];
+
+
+export const TrainingMaterialKind = {
+  video: 'video',
+  document: 'document',
+} as const;
+
+export type TrainingMaterialStatus = typeof TrainingMaterialStatus[keyof typeof TrainingMaterialStatus];
+
+
+export const TrainingMaterialStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
+} as const;
+
+/**
+ * @nullable
+ */
+export type TrainingMaterialProvider = typeof TrainingMaterialProvider[keyof typeof TrainingMaterialProvider] | null;
+
+
+export const TrainingMaterialProvider = {
+  youtube: 'youtube',
+  vimeo: 'vimeo',
+  other: 'other',
+} as const;
+
+export interface TrainingMaterial {
+  id: string;
+  kind: TrainingMaterialKind;
+  title: string;
+  description: string;
+  displayOrder: number;
+  status: TrainingMaterialStatus;
+  /** @nullable */
+  url: string | null;
+  /** @nullable */
+  provider: TrainingMaterialProvider;
+  /** @nullable */
+  videoId: string | null;
+  /** @nullable */
+  durationSeconds: number | null;
+  /** @nullable */
+  fileName: string | null;
+  /** @nullable */
+  fileType: string | null;
+  /** @nullable */
+  fileSize: number | null;
+  selfConfirmed: boolean;
+  assigned: boolean;
+  createdAt: string;
+  /** @nullable */
+  createdBy: string | null;
+  /** @nullable */
+  updatedBy: string | null;
+  /** @nullable */
+  updatedAt: string | null;
+}
+
+export interface TrainingMaterialPage {
+  items: TrainingMaterial[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface TrainingVideoInput {
+  /**
+     * @minLength 1
+     * @maxLength 150
+     */
+  title: string;
+  /** @maxLength 1000 */
+  description?: string;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  displayOrder?: number;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  url: string;
+  /**
+     * @maximum 86400
+     * @exclusiveMinimum 0
+     * @nullable
+     */
+  durationSeconds?: number | null;
+}
+
+export interface TrainingMaterialUpdateInput {
+  /**
+     * @minLength 1
+     * @maxLength 150
+     */
+  title: string;
+  /** @maxLength 1000 */
+  description?: string;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  displayOrder?: number;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  url?: string | null;
+  /**
+     * @maximum 86400
+     * @exclusiveMinimum 0
+     * @nullable
+     */
+  durationSeconds?: number | null;
+}
+
+export interface TrainingDocumentInput {
+  /**
+     * @minLength 1
+     * @maxLength 150
+     */
+  title: string;
+  /** @maxLength 1000 */
+  description?: string;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  displayOrder?: number;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  fileName: string;
+  /**
+     * Base64 file contents
+     * @minLength 1
+     */
+  fileData: string;
+}
+
+export interface TrainingMaterialChange {
+  id: number;
+  field: string;
+  /** @nullable */
+  previousValue: string | null;
+  /** @nullable */
+  newValue: string | null;
+  /** @nullable */
+  changedBy: string | null;
+  changedAt: string;
+}
+
+export interface TrainingMaterialHistory {
+  items: TrainingMaterialChange[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface TrainingAssignInput {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  agentIds: string[];
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  materialIds: string[];
+}
+
+export interface TrainingAssignResult {
+  agentId: string;
+  assigned: number;
+  alreadyAssigned: number;
+  /** @nullable */
+  sent: boolean | null;
+  message: string;
+}
+
+export interface TrainingAssignResults {
+  results: TrainingAssignResult[];
+}
+
+export type TrainingAgentProgressAgentStatus = typeof TrainingAgentProgressAgentStatus[keyof typeof TrainingAgentProgressAgentStatus];
+
+
+export const TrainingAgentProgressAgentStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
+} as const;
+
+export type TrainingAgentProgressStatus = typeof TrainingAgentProgressStatus[keyof typeof TrainingAgentProgressStatus];
+
+
+export const TrainingAgentProgressStatus = {
+  none: 'none',
+  not_started: 'not_started',
+  in_progress: 'in_progress',
+  completed: 'completed',
+} as const;
+
+/**
+ * @nullable
+ */
+export type TrainingAgentProgressEmailStatus = typeof TrainingAgentProgressEmailStatus[keyof typeof TrainingAgentProgressEmailStatus] | null;
+
+
+export const TrainingAgentProgressEmailStatus = {
+  pending: 'pending',
+  sent: 'sent',
+  failed: 'failed',
+} as const;
+
+export interface TrainingAgentProgress {
+  agentId: string;
+  name: string;
+  email: string;
+  agentStatus: TrainingAgentProgressAgentStatus;
+  completed: number;
+  total: number;
+  status: TrainingAgentProgressStatus;
+  secondsSpent: number;
+  /** @nullable */
+  lastActivityAt: string | null;
+  /** @nullable */
+  emailStatus: TrainingAgentProgressEmailStatus;
+  /** @nullable */
+  emailMessage: string | null;
+  /** @nullable */
+  emailAt: string | null;
+}
+
+export interface TrainingProgressPage {
+  items: TrainingAgentProgress[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export type TrainingAgentMaterialKind = typeof TrainingAgentMaterialKind[keyof typeof TrainingAgentMaterialKind];
+
+
+export const TrainingAgentMaterialKind = {
+  video: 'video',
+  document: 'document',
+} as const;
+
+/**
+ * @nullable
+ */
+export type TrainingAgentMaterialProvider = typeof TrainingAgentMaterialProvider[keyof typeof TrainingAgentMaterialProvider] | null;
+
+
+export const TrainingAgentMaterialProvider = {
+  youtube: 'youtube',
+  vimeo: 'vimeo',
+  other: 'other',
+} as const;
+
+export type TrainingAgentMaterialMaterialStatus = typeof TrainingAgentMaterialMaterialStatus[keyof typeof TrainingAgentMaterialMaterialStatus];
+
+
+export const TrainingAgentMaterialMaterialStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
+} as const;
+
+export type TrainingAgentMaterialStatus = typeof TrainingAgentMaterialStatus[keyof typeof TrainingAgentMaterialStatus];
+
+
+export const TrainingAgentMaterialStatus = {
+  not_started: 'not_started',
+  in_progress: 'in_progress',
+  completed: 'completed',
+} as const;
+
+export interface TrainingAgentMaterial {
+  assignmentId: string;
+  materialId: string;
+  title: string;
+  kind: TrainingAgentMaterialKind;
+  /** @nullable */
+  provider: TrainingAgentMaterialProvider;
+  materialStatus: TrainingAgentMaterialMaterialStatus;
+  selfConfirmed: boolean;
+  status: TrainingAgentMaterialStatus;
+  assignedAt: string;
+  /** @nullable */
+  firstOpenedAt: string | null;
+  /** @nullable */
+  lastViewedAt: string | null;
+  secondsSpent: number;
+  /** @nullable */
+  percentWatched: number | null;
+  /** @nullable */
+  completedAt: string | null;
+}
+
+export type TrainingHistoryEventEvent = typeof TrainingHistoryEventEvent[keyof typeof TrainingHistoryEventEvent];
+
+
+export const TrainingHistoryEventEvent = {
+  assigned: 'assigned',
+  removed: 'removed',
+  opened: 'opened',
+  completed: 'completed',
+  email_sent: 'email_sent',
+  email_failed: 'email_failed',
+} as const;
+
+export interface TrainingHistoryEvent {
+  id: number;
+  event: TrainingHistoryEventEvent;
+  /** @nullable */
+  title: string | null;
+  at: string;
+  /** @nullable */
+  by: string | null;
+  /** @nullable */
+  seconds: number | null;
+}
+
+export interface TrainingHistoryPage {
+  items: TrainingHistoryEvent[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface AgentTrainingDetail {
+  agent: TrainingAgentProgress;
+  materials: TrainingAgentMaterial[];
+  history: TrainingHistoryPage;
+}
+
+export type MyTrainingItemKind = typeof MyTrainingItemKind[keyof typeof MyTrainingItemKind];
+
+
+export const MyTrainingItemKind = {
+  video: 'video',
+  document: 'document',
+} as const;
+
+/**
+ * @nullable
+ */
+export type MyTrainingItemProvider = typeof MyTrainingItemProvider[keyof typeof MyTrainingItemProvider] | null;
+
+
+export const MyTrainingItemProvider = {
+  youtube: 'youtube',
+  vimeo: 'vimeo',
+  other: 'other',
+} as const;
+
+export type MyTrainingItemStatus = typeof MyTrainingItemStatus[keyof typeof MyTrainingItemStatus];
+
+
+export const MyTrainingItemStatus = {
+  not_started: 'not_started',
+  in_progress: 'in_progress',
+  completed: 'completed',
+} as const;
+
+export interface MyTrainingItem {
+  assignmentId: string;
+  title: string;
+  description: string;
+  kind: MyTrainingItemKind;
+  /** @nullable */
+  provider: MyTrainingItemProvider;
+  /** @nullable */
+  videoId: string | null;
+  /** @nullable */
+  url: string | null;
+  /** @nullable */
+  fileName: string | null;
+  /** @nullable */
+  fileType: string | null;
+  /** @nullable */
+  fileSize: number | null;
+  selfConfirmed: boolean;
+  status: MyTrainingItemStatus;
+  /** @nullable */
+  percentWatched: number | null;
+  positionSeconds: number;
+  contentOpened: boolean;
+  /** @nullable */
+  completedAt: string | null;
+}
+
+export interface MyTraining {
+  items: MyTrainingItem[];
+  total: number;
+  completed: number;
+}
+
+export interface MyTrainingView {
+  viewId: string;
+  item: MyTrainingItem;
+}
+
+export interface MyTrainingProgressInput {
+  viewId: string;
+  /**
+     * @minimum 0
+     * @maximum 3600
+     */
+  seconds?: number;
+  /**
+     * @maxItems 20
+     * @items.minItems 2
+     * @items.maxItems 2
+     */
+  ranges?: number[][];
+  /**
+     * @minimum 0
+     * @maximum 86400
+     * @nullable
+     */
+  position?: number | null;
+  /**
+     * @maximum 86400
+     * @exclusiveMinimum 0
+     * @nullable
+     */
+  duration?: number | null;
+}
+
 /**
  * Authenticated superadmin session
  */
@@ -1743,5 +2183,86 @@ endDate?: string;
  * @maxLength 200
  */
 search?: string;
+};
+
+export type GetTrainingMaterialsParams = {
+/**
+ * @minimum 1
+ * @maximum 1000000
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+status?: GetTrainingMaterialsStatus;
+/**
+ * @maxLength 200
+ */
+search?: string;
+};
+
+export type GetTrainingMaterialsStatus = typeof GetTrainingMaterialsStatus[keyof typeof GetTrainingMaterialsStatus];
+
+
+export const GetTrainingMaterialsStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
+} as const;
+
+export type GetTrainingMaterialHistoryParams = {
+materialId: string;
+/**
+ * @minimum 1
+ * @maximum 1000000
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+};
+
+export type GetTrainingProgressParams = {
+/**
+ * @minimum 1
+ * @maximum 1000000
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+status?: GetTrainingProgressStatus;
+/**
+ * @maxLength 200
+ */
+search?: string;
+};
+
+export type GetTrainingProgressStatus = typeof GetTrainingProgressStatus[keyof typeof GetTrainingProgressStatus];
+
+
+export const GetTrainingProgressStatus = {
+  not_started: 'not_started',
+  in_progress: 'in_progress',
+  completed: 'completed',
+} as const;
+
+export type GetAgentTrainingParams = {
+agentId: string;
+/**
+ * @minimum 1
+ * @maximum 1000000
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
 };
 

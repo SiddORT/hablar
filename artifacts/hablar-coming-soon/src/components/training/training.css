@@ -1,0 +1,72 @@
+/* Training: the player and PDF pages, shared by the admin preview and the agent portal. */
+.tr-video { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 14px; background: #000; }
+.tr-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.tr-pdf { position: relative; display: grid; gap: 10px; align-content: start; height: min(62dvh, 720px); overflow-y: auto; padding: 8px; border: 1px solid var(--theme-border); border-radius: 14px; background: var(--theme-surface-soft, #f4f3f6); }
+.tr-pdf:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.tr-page { position: relative; width: 100%; background: #fff; box-shadow: 0 2px 8px rgb(0 0 0 / 12%); }
+.tr-page canvas { display: block; width: 100%; height: 100%; }
+.tr-muted { margin: 0; color: var(--theme-muted); font-size: 13px; line-height: 1.5; }
+.tr-description { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Progress bar. Colour is never the only signal: the count is written beside it. */
+.tr-bar { display: block; width: 100%; height: 8px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--theme-text) 14%, transparent); }
+.tr-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--logo-rainbow, linear-gradient(90deg, #e0246c, #6c4fd6, #126b55)); }
+
+.tr-status { display: inline-block; padding: 3px 9px; border: 1px solid var(--theme-border); border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; color: var(--theme-muted); }
+.tr-status--in_progress { border-color: #e8c56f; background: #fff1cc; color: #6b4700; }
+.tr-status--completed, .tr-status--sent { border-color: #9fe2d0; background: #dcf6ee; color: #08664f; }
+.tr-status--failed { border-color: #e9a1a1; background: #ffe1e1; color: #8f2424; }
+
+/* Admin */
+.tr-views { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.tr-views .lm-seg-btn { min-height: 40px; padding-inline: 18px; }
+.aw-shell .aw-table.tr-materials { min-width: 1100px; }
+.aw-shell .aw-table.tr-agents { min-width: 1080px; }
+.tr-materials .tr-col-title { width: 24%; }
+.tr-materials .tr-col-type { width: 160px; }
+.tr-agents .tr-col-agent { width: 21%; }
+.tr-agents .tr-col-progress { width: 170px; }
+.tr-agents tbody tr { cursor: pointer; }
+.tr-name { display: block; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; overflow-wrap: anywhere; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.tr-name:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.tr-progress-cell { display: grid; gap: 5px; }
+.tr-material-dialog { width: min(640px, calc(100vw - 24px)) !important; grid-template-columns: minmax(0, 1fr); }
+.tr-material-dialog .lm-input { width: 100%; min-width: 0; min-height: 44px; }
+.tr-material-dialog textarea.lm-input { min-height: 84px; resize: vertical; }
+.tr-assign-list { display: grid; gap: 6px; max-height: 30dvh; overflow-y: auto; margin: 0; padding: 2px; list-style: none; }
+.tr-assign-list .aw-choice { overflow-wrap: anywhere; }
+.tr-assign-list .aw-choice input { flex: none; }
+.tr-assign-list .aw-choice span { min-width: 0; }
+.tr-assign-list small { display: block; font-weight: 400; color: var(--theme-muted); }
+.tr-cards { display: grid; gap: 10px; margin: 0 0 22px; padding: 0; list-style: none; }
+.tr-card { display: grid; gap: 8px; min-width: 0; padding: 14px; border: 1px solid var(--theme-border); border-radius: 14px; background: var(--theme-surface); overflow-wrap: anywhere; }
+.tr-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.tr-card dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 14px; margin: 0; }
+.tr-section-title { margin: 0 0 10px; font: 700 16px/1.3 'Montserrat', sans-serif; }
+
+/* Agent portal */
+.tr-portal { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--theme-border); text-align: left; scroll-margin-top: 16px; }
+.tr-portal h2 { margin: 0 0 6px; color: var(--theme-text); font: 700 18px/1.25 'Montserrat', sans-serif; }
+.tr-portal-summary { display: grid; gap: 6px; margin-bottom: 12px; }
+.tr-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tr-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px; border: 1px solid var(--theme-border); border-radius: 14px; background: var(--theme-surface); }
+.tr-item-text { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.tr-item-text strong { display: block; font-size: 14px; color: var(--theme-text); }
+.tr-item-text span { font-size: 12px; color: var(--theme-muted); }
+.tr-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 18px; border: 1px solid var(--theme-border); border-radius: 999px; background: var(--theme-surface); color: var(--theme-text); font: inherit; font-size: 13px; font-weight: 800; text-decoration: none; cursor: pointer; }
+.tr-button:focus-visible, .tr-close:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.tr-button:disabled { opacity: .55; cursor: not-allowed; }
+.tr-button--primary { border-color: var(--theme-text); background: var(--theme-text); color: var(--theme-surface); }
+
+/* The material viewer renders on <body>, so it follows the chosen theme. */
+.tr-overlay { position: fixed; inset: 0; z-index: 60; background: rgb(0 0 0 / 55%); }
+.tr-viewer { position: fixed; z-index: 61; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; width: min(880px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 18px; border: 1px solid var(--theme-border); border-radius: 20px; background: var(--theme-surface); color: var(--theme-text); font-size: 14px; }
+.tr-viewer h2 { margin: 0; padding-right: 48px; font: 700 20px/1.3 'Montserrat', sans-serif; overflow-wrap: anywhere; }
+.tr-close { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--theme-surface-soft, #f4f3f6); color: var(--theme-text); cursor: pointer; }
+.tr-viewer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+@media (max-width: 560px) {
+  .tr-viewer { padding: 14px 12px; width: calc(100vw - 8px); max-height: calc(100dvh - 8px); }
+  .tr-viewer-actions > * { flex: 1 1 100%; }
+  .tr-item .tr-button { flex: 1 1 100%; }
+  .tr-pdf { height: 56dvh; padding: 4px; }
+}

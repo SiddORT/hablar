@@ -27,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_v
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
-from admin_auth import (client_details, locked_session, require_intent,
+from admin_auth import (COOKIE as ADMIN_COOKIE, client_details, locked_session, require_intent,
                         router as auth_router, unauthorized)
 from agent_auth import router as agent_auth_router
 from agents import public_router as agent_public_router, router as agents_router
@@ -39,6 +39,8 @@ from listeners import (INVALID_BIRTH_DATE, INVALID_EMAIL, INVALID_MOBILE,
                        public_router as listener_public_router, router as listeners_router)
 from issues import router as issues_router
 from system_settings import router as settings_router
+from training import (MAX_UPLOAD_BODY_BYTES, TOO_LARGE, UPLOAD_PATH, agent_router as agent_training_router,
+                      router as training_router)
 from signup_credit import router as signup_credit_router, validity_router as signup_validity_router
 from coin_design import public_router as coin_design_public_router
 from coin_design import router as coin_design_router
@@ -411,6 +413,8 @@ app.include_router(templates_router)
 app.include_router(agents_router)
 app.include_router(agent_public_router)
 app.include_router(agent_auth_router)
+app.include_router(training_router)
+app.include_router(agent_training_router)
 app.include_router(listeners_router)
 app.include_router(caller_auth_router)
 app.include_router(listener_public_router)
@@ -421,17 +425,23 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 async def reject_oversized_requests(request: Request, call_next):
     content_length = request.headers.get("content-length")
     path = request.url.path
-    limit = (MAX_TEMPLATE_BODY_BYTES if path.startswith("/api/auth/templates/")
+    upload = bool(UPLOAD_PATH.fullmatch(path)) and request.method in ("POST", "PUT")
+    limit = (MAX_UPLOAD_BODY_BYTES if upload
+             else MAX_AGENT_BODY_BYTES if path.startswith("/api/auth/training/")
+             else MAX_TEMPLATE_BODY_BYTES if path.startswith("/api/auth/templates/")
              else MAX_AGENT_BODY_BYTES if path.startswith(("/api/auth/agents", "/api/agents/", "/api/listeners"))
              else MAX_BODY_BYTES)
     if content_length and content_length.isdigit() and int(content_length) > limit:
-        return JSONResponse(status_code=413, content={"detail": "Request is too large."})
+        return JSONResponse(status_code=413, content={"detail": TOO_LARGE if upload else "Request is too large."})
+    # A large upload is not read into memory for someone who has not even signed in.
+    if upload and ADMIN_COOKIE not in request.cookies:
+        return unauthorized()
     if request.url.path.startswith(("/api/auth/", "/api/agents/", "/api/agent/", "/api/caller/", "/api/listeners")):
         body = bytearray()
         async for chunk in request.stream():
             body.extend(chunk)
             if len(body) > limit:
-                return JSONResponse(status_code=413, content={"detail": "Request is too large."})
+                return JSONResponse(status_code=413, content={"detail": TOO_LARGE if upload else "Request is too large."})
         request._body = bytes(body)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"

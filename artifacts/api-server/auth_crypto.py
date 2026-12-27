@@ -102,6 +102,19 @@ def decrypt_value(table: str, record_id, column: str, value, version: int):
     return text == "true" if (table, column) in BOOLEAN_COLUMNS else text
 
 
+def encrypt_bytes(table: str, record_id, column: str, value: bytes) -> bytes:
+    """A file's contents, bound like every other encrypted value."""
+    nonce = os.urandom(12)
+    aad = f"{table}:{record_id}:{column}:v{VERSION}".encode()
+    return nonce + AESGCM(key("payload")).encrypt(nonce, value, aad)
+
+
+def decrypt_bytes(table: str, record_id, column: str, value, version: int) -> bytes:
+    aad = f"{table}:{record_id}:{column}:v{version}".encode()
+    value = bytes(value)
+    return AESGCM(key("payload", version)).decrypt(value[:12], value[12:], aad)
+
+
 def seal(table: str, record_id, data: dict) -> dict:
     """Encrypted column values for a whole record; absent fields stay NULL."""
     flat = {}

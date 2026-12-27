@@ -178,6 +178,7 @@
 .lm-seg-btn { min-height: 30px; padding: 5px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--theme-muted); font-weight: 700; font-size: 12px; cursor: pointer; }
 .lm-seg-btn.is-on { background: var(--theme-accent-soft); color: var(--theme-accent); }
 .ag-bulk-controls { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ag-training-controls { margin-bottom: 10px; }
 .ag-select-cell { width: 44px; text-align: center !important; }
 .ag-select-cell input { width: 18px; height: 18px; accent-color: var(--theme-accent); cursor: pointer; }
 .ag-select-cell input:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
@@ -287,6 +288,7 @@
 .im-col-name { width: 14%; }
 .aw-shell .aw-table.im-table { min-width: 1080px; }
 /* Agents: mobile numbers and each labelled date stay on one line. */
+.ag-col-select { width: 64px; }
 .ag-col-mobile { width: 128px; }
 .ag-col-location { width: 180px; }
 .ag-col-since { width: 252px; }
@@ -304,10 +306,11 @@
 /* Laptop-width Agents view: keep every field visible without a horizontal table scroll. */
 @media (min-width: 1200px) {
   .aw-shell .aw-table.ag-table { width: 100%; min-width: 0; }
-  .ag-table col.mt-sr { width: 6%; }
-  .ag-table .ag-col-name { width: 12%; }
-  .ag-table .ag-col-mobile { width: 11%; }
-  .ag-table .ag-col-location { width: 11%; }
+  .ag-table col.ag-col-select { width: 5%; }
+  .ag-table col.mt-sr { width: 5%; }
+  .ag-table .ag-col-name { width: 11%; }
+  .ag-table .ag-col-mobile { width: 10%; }
+  .ag-table .ag-col-location { width: 9%; }
   .ag-table col.mt-audit { width: 10%; }
   .ag-table .ag-col-since { width: 18%; }
   .ag-table col.mt-status { width: 9%; }

@@ -68,6 +68,8 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     dedupe: ['react', 'react-dom'],
   },
   root: path.resolve(import.meta.dirname),
+  // Loaded on demand, so bundle it up front: finding it later would reload the dev page.
+  optimizeDeps: { include: ['pdfjs-dist/legacy/build/pdf.mjs'] },
   build: {
     outDir: path.resolve(import.meta.dirname, 'dist/public'),
     emptyOutDir: true,

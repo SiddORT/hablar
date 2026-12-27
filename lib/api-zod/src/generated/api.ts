@@ -1157,7 +1157,7 @@ export const SetLanguageStatusResponse = zod.object({
  */
 export const GetMessageTemplatesResponse = zod.object({
   "items": zod.array(zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code', 'training_assignment']),
   "channel": zod.enum(['email', 'sms']),
   "name": zod.string(),
   "audience": zod.string().nullable(),
@@ -1173,12 +1173,12 @@ export const GetMessageTemplatesResponse = zod.object({
  * @summary Read one template
  */
 export const GetMessageTemplateParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code', 'training_assignment']),
   "channel": zod.enum(['email', 'sms'])
 })
 
 export const GetMessageTemplateResponse = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code', 'training_assignment']),
   "channel": zod.enum(['email', 'sms']),
   "name": zod.string(),
   "audience": zod.string().nullable(),
@@ -1200,7 +1200,7 @@ export const GetMessageTemplateResponse = zod.object({
  * @summary Save wording; audited
  */
 export const SaveMessageTemplateParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code', 'training_assignment']),
   "channel": zod.enum(['email', 'sms'])
 })
 
@@ -1223,7 +1223,7 @@ export const SaveMessageTemplateBody = zod.object({
 })
 
 export const SaveMessageTemplateResponse = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code', 'training_assignment']),
   "channel": zod.enum(['email', 'sms']),
   "name": zod.string(),
   "audience": zod.string().nullable(),
@@ -1245,7 +1245,7 @@ export const SaveMessageTemplateResponse = zod.object({
  * @summary Restore the default wording; audited
  */
 export const RestoreMessageTemplateParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code', 'training_assignment']),
   "channel": zod.enum(['email', 'sms'])
 })
 
@@ -1254,7 +1254,7 @@ export const RestoreMessageTemplateHeader = zod.object({
 })
 
 export const RestoreMessageTemplateResponse = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code', 'training_assignment']),
   "channel": zod.enum(['email', 'sms']),
   "name": zod.string(),
   "audience": zod.string().nullable(),
@@ -1276,7 +1276,7 @@ export const RestoreMessageTemplateResponse = zod.object({
  * @summary Turn a template on or off; audited
  */
 export const SetMessageTemplateActiveParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code', 'training_assignment']),
   "channel": zod.enum(['email', 'sms'])
 })
 
@@ -1289,7 +1289,7 @@ export const SetMessageTemplateActiveBody = zod.object({
 })
 
 export const SetMessageTemplateActiveResponse = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code', 'training_assignment']),
   "channel": zod.enum(['email', 'sms']),
   "name": zod.string(),
   "audience": zod.string().nullable(),
@@ -1311,7 +1311,7 @@ export const SetMessageTemplateActiveResponse = zod.object({
  * @summary Render unsaved content with sample values
  */
 export const PreviewMessageTemplateParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code']),
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code', 'training_assignment']),
   "channel": zod.enum(['email', 'sms'])
 })
 
@@ -1345,7 +1345,7 @@ export const PreviewMessageTemplateResponse = zod.object({
  * @summary Send the content to one address; audited and rate limited
  */
 export const SendTestMessageTemplateParams = zod.object({
-  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code'])
+  "event": zod.enum(['waitlist_confirmation', 'admin_signup_notice', 'agent_registration', 'agent_invitation', 'agent_sign_in_code', 'listener_verification', 'agent_verification', 'caller_sign_in_code', 'training_assignment'])
 })
 
 export const SendTestMessageTemplateHeader = zod.object({
@@ -2489,5 +2489,710 @@ export const CreateWaitlistSignupBody = zod.object({
 export const CreateWaitlistSignupResponse = zod.object({
   "message": zod.string()
 })
+
+
+/**
+ * @summary List training materials in display order
+ */
+export const getTrainingMaterialsQueryPageDefault = 1;
+export const getTrainingMaterialsQueryPageMax = 1000000;
+
+export const getTrainingMaterialsQueryPageSizeDefault = 10;
+export const getTrainingMaterialsQueryPageSizeMax = 100;
+
+export const getTrainingMaterialsQuerySearchMax = 200;
+
+
+
+export const GetTrainingMaterialsQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(getTrainingMaterialsQueryPageMax).default(getTrainingMaterialsQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(getTrainingMaterialsQueryPageSizeMax).default(getTrainingMaterialsQueryPageSizeDefault),
+  "status": zod.enum(['Active', 'Inactive']).optional(),
+  "search": zod.coerce.string().max(getTrainingMaterialsQuerySearchMax).optional()
+})
+
+export const GetTrainingMaterialsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.enum(['video', 'document']),
+  "title": zod.string(),
+  "description": zod.string(),
+  "displayOrder": zod.number().int(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "url": zod.string().nullable(),
+  "provider": zod.union([zod.literal('youtube'),zod.literal('vimeo'),zod.literal('other'),zod.literal(null)]).nullable(),
+  "videoId": zod.string().nullable(),
+  "durationSeconds": zod.number().nullable(),
+  "fileName": zod.string().nullable(),
+  "fileType": zod.string().nullable(),
+  "fileSize": zod.number().int().nullable(),
+  "selfConfirmed": zod.boolean(),
+  "assigned": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})),
+  "total": zod.number().int(),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+/**
+ * @summary Add a video link
+ */
+export const CreateTrainingVideoHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const createTrainingVideoBodyTitleMax = 150;
+
+export const createTrainingVideoBodyDescriptionMax = 1000;
+
+export const createTrainingVideoBodyDisplayOrderMin = 0;
+export const createTrainingVideoBodyDisplayOrderMax = 1000000;
+
+export const createTrainingVideoBodyUrlMax = 500;
+
+export const createTrainingVideoBodyDurationSecondsExclusiveMin = 0;
+export const createTrainingVideoBodyDurationSecondsMax = 86400;
+
+
+
+export const CreateTrainingVideoBody = zod.object({
+  "title": zod.string().min(1).max(createTrainingVideoBodyTitleMax),
+  "description": zod.string().max(createTrainingVideoBodyDescriptionMax).optional(),
+  "displayOrder": zod.number().int().min(createTrainingVideoBodyDisplayOrderMin).max(createTrainingVideoBodyDisplayOrderMax).optional(),
+  "url": zod.string().min(1).max(createTrainingVideoBodyUrlMax),
+  "durationSeconds": zod.number().gt(createTrainingVideoBodyDurationSecondsExclusiveMin).max(createTrainingVideoBodyDurationSecondsMax).nullish()
+})
+
+export const CreateTrainingVideoResponse = zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.enum(['video', 'document']),
+  "title": zod.string(),
+  "description": zod.string(),
+  "displayOrder": zod.number().int(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "url": zod.string().nullable(),
+  "provider": zod.union([zod.literal('youtube'),zod.literal('vimeo'),zod.literal('other'),zod.literal(null)]).nullable(),
+  "videoId": zod.string().nullable(),
+  "durationSeconds": zod.number().nullable(),
+  "fileName": zod.string().nullable(),
+  "fileType": zod.string().nullable(),
+  "fileSize": zod.number().int().nullable(),
+  "selfConfirmed": zod.boolean(),
+  "assigned": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Edit details; the link only while never assigned
+ */
+export const UpdateTrainingMaterialParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const UpdateTrainingMaterialHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const updateTrainingMaterialBodyTitleMax = 150;
+
+export const updateTrainingMaterialBodyDescriptionMax = 1000;
+
+export const updateTrainingMaterialBodyDisplayOrderMin = 0;
+export const updateTrainingMaterialBodyDisplayOrderMax = 1000000;
+
+export const updateTrainingMaterialBodyUrlMax = 500;
+
+export const updateTrainingMaterialBodyDurationSecondsExclusiveMin = 0;
+export const updateTrainingMaterialBodyDurationSecondsMax = 86400;
+
+
+
+export const UpdateTrainingMaterialBody = zod.object({
+  "title": zod.string().min(1).max(updateTrainingMaterialBodyTitleMax),
+  "description": zod.string().max(updateTrainingMaterialBodyDescriptionMax).optional(),
+  "displayOrder": zod.number().int().min(updateTrainingMaterialBodyDisplayOrderMin).max(updateTrainingMaterialBodyDisplayOrderMax).optional(),
+  "url": zod.string().max(updateTrainingMaterialBodyUrlMax).nullish(),
+  "durationSeconds": zod.number().gt(updateTrainingMaterialBodyDurationSecondsExclusiveMin).max(updateTrainingMaterialBodyDurationSecondsMax).nullish()
+})
+
+export const UpdateTrainingMaterialResponse = zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.enum(['video', 'document']),
+  "title": zod.string(),
+  "description": zod.string(),
+  "displayOrder": zod.number().int(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "url": zod.string().nullable(),
+  "provider": zod.union([zod.literal('youtube'),zod.literal('vimeo'),zod.literal('other'),zod.literal(null)]).nullable(),
+  "videoId": zod.string().nullable(),
+  "durationSeconds": zod.number().nullable(),
+  "fileName": zod.string().nullable(),
+  "fileType": zod.string().nullable(),
+  "fileSize": zod.number().int().nullable(),
+  "selfConfirmed": zod.boolean(),
+  "assigned": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Upload a PDF, Word or PowerPoint document of at most 10 MB
+ */
+export const UploadTrainingDocumentHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const uploadTrainingDocumentBodyTitleMax = 150;
+
+export const uploadTrainingDocumentBodyDescriptionMax = 1000;
+
+export const uploadTrainingDocumentBodyDisplayOrderMin = 0;
+export const uploadTrainingDocumentBodyDisplayOrderMax = 1000000;
+
+export const uploadTrainingDocumentBodyFileNameMax = 200;
+
+
+
+
+export const UploadTrainingDocumentBody = zod.object({
+  "title": zod.string().min(1).max(uploadTrainingDocumentBodyTitleMax),
+  "description": zod.string().max(uploadTrainingDocumentBodyDescriptionMax).optional(),
+  "displayOrder": zod.number().int().min(uploadTrainingDocumentBodyDisplayOrderMin).max(uploadTrainingDocumentBodyDisplayOrderMax).optional(),
+  "fileName": zod.string().min(1).max(uploadTrainingDocumentBodyFileNameMax),
+  "fileData": zod.string().min(1).describe('Base64 file contents')
+})
+
+export const UploadTrainingDocumentResponse = zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.enum(['video', 'document']),
+  "title": zod.string(),
+  "description": zod.string(),
+  "displayOrder": zod.number().int(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "url": zod.string().nullable(),
+  "provider": zod.union([zod.literal('youtube'),zod.literal('vimeo'),zod.literal('other'),zod.literal(null)]).nullable(),
+  "videoId": zod.string().nullable(),
+  "durationSeconds": zod.number().nullable(),
+  "fileName": zod.string().nullable(),
+  "fileType": zod.string().nullable(),
+  "fileSize": zod.number().int().nullable(),
+  "selfConfirmed": zod.boolean(),
+  "assigned": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Replace the file of a never-assigned document
+ */
+export const ReplaceTrainingDocumentParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const ReplaceTrainingDocumentHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const replaceTrainingDocumentBodyTitleMax = 150;
+
+export const replaceTrainingDocumentBodyDescriptionMax = 1000;
+
+export const replaceTrainingDocumentBodyDisplayOrderMin = 0;
+export const replaceTrainingDocumentBodyDisplayOrderMax = 1000000;
+
+export const replaceTrainingDocumentBodyFileNameMax = 200;
+
+
+
+
+export const ReplaceTrainingDocumentBody = zod.object({
+  "title": zod.string().min(1).max(replaceTrainingDocumentBodyTitleMax),
+  "description": zod.string().max(replaceTrainingDocumentBodyDescriptionMax).optional(),
+  "displayOrder": zod.number().int().min(replaceTrainingDocumentBodyDisplayOrderMin).max(replaceTrainingDocumentBodyDisplayOrderMax).optional(),
+  "fileName": zod.string().min(1).max(replaceTrainingDocumentBodyFileNameMax),
+  "fileData": zod.string().min(1).describe('Base64 file contents')
+})
+
+export const ReplaceTrainingDocumentResponse = zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.enum(['video', 'document']),
+  "title": zod.string(),
+  "description": zod.string(),
+  "displayOrder": zod.number().int(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "url": zod.string().nullable(),
+  "provider": zod.union([zod.literal('youtube'),zod.literal('vimeo'),zod.literal('other'),zod.literal(null)]).nullable(),
+  "videoId": zod.string().nullable(),
+  "durationSeconds": zod.number().nullable(),
+  "fileName": zod.string().nullable(),
+  "fileType": zod.string().nullable(),
+  "fileSize": zod.number().int().nullable(),
+  "selfConfirmed": zod.boolean(),
+  "assigned": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Activate or deactivate
+ */
+export const SetTrainingMaterialStatusParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const SetTrainingMaterialStatusHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const SetTrainingMaterialStatusBody = zod.object({
+  "status": zod.enum(['Active', 'Inactive'])
+})
+
+export const SetTrainingMaterialStatusResponse = zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.enum(['video', 'document']),
+  "title": zod.string(),
+  "description": zod.string(),
+  "displayOrder": zod.number().int(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "url": zod.string().nullable(),
+  "provider": zod.union([zod.literal('youtube'),zod.literal('vimeo'),zod.literal('other'),zod.literal(null)]).nullable(),
+  "videoId": zod.string().nullable(),
+  "durationSeconds": zod.number().nullable(),
+  "fileName": zod.string().nullable(),
+  "fileType": zod.string().nullable(),
+  "fileSize": zod.number().int().nullable(),
+  "selfConfirmed": zod.boolean(),
+  "assigned": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Change history, newest first
+ */
+export const getTrainingMaterialHistoryQueryPageDefault = 1;
+export const getTrainingMaterialHistoryQueryPageMax = 1000000;
+
+export const getTrainingMaterialHistoryQueryPageSizeDefault = 10;
+export const getTrainingMaterialHistoryQueryPageSizeMax = 100;
+
+
+
+export const GetTrainingMaterialHistoryQueryParams = zod.object({
+  "materialId": zod.coerce.string().uuid(),
+  "page": zod.coerce.number().int().min(1).max(getTrainingMaterialHistoryQueryPageMax).default(getTrainingMaterialHistoryQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(getTrainingMaterialHistoryQueryPageSizeMax).default(getTrainingMaterialHistoryQueryPageSizeDefault)
+})
+
+export const GetTrainingMaterialHistoryResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "field": zod.string(),
+  "previousValue": zod.string().nullable(),
+  "newValue": zod.string().nullable(),
+  "changedBy": zod.string().nullable(),
+  "changedAt": zod.coerce.date()
+})),
+  "total": zod.number().int(),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+/**
+ * @summary Download a document; recorded in Download Logs
+ */
+export const PreviewTrainingDocumentParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const PreviewTrainingDocumentHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const PreviewTrainingDocumentResponse = zod.unknown()
+
+
+/**
+ * @summary Assign Active materials to Active agents and email each once
+ */
+export const AssignTrainingHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const assignTrainingBodyAgentIdsMax = 100;
+
+export const assignTrainingBodyMaterialIdsMax = 100;
+
+
+
+export const AssignTrainingBody = zod.object({
+  "agentIds": zod.array(zod.string().uuid()).min(1).max(assignTrainingBodyAgentIdsMax),
+  "materialIds": zod.array(zod.string().uuid()).min(1).max(assignTrainingBodyMaterialIdsMax)
+})
+
+export const AssignTrainingResponse = zod.object({
+  "results": zod.array(zod.object({
+  "agentId": zod.string().uuid(),
+  "assigned": zod.number().int(),
+  "alreadyAssigned": zod.number().int(),
+  "sent": zod.boolean().nullable(),
+  "message": zod.string()
+}))
+})
+
+
+/**
+ * @summary Remove an assignment; its history stays
+ */
+export const RemoveTrainingAssignmentParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const RemoveTrainingAssignmentHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const RemoveTrainingAssignmentResponse = zod.void()
+
+
+/**
+ * @summary One row for each agent ever assigned training
+ */
+export const getTrainingProgressQueryPageDefault = 1;
+export const getTrainingProgressQueryPageMax = 1000000;
+
+export const getTrainingProgressQueryPageSizeDefault = 10;
+export const getTrainingProgressQueryPageSizeMax = 100;
+
+export const getTrainingProgressQuerySearchMax = 200;
+
+
+
+export const GetTrainingProgressQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(getTrainingProgressQueryPageMax).default(getTrainingProgressQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(getTrainingProgressQueryPageSizeMax).default(getTrainingProgressQueryPageSizeDefault),
+  "status": zod.enum(['not_started', 'in_progress', 'completed']).optional(),
+  "search": zod.coerce.string().max(getTrainingProgressQuerySearchMax).optional()
+})
+
+export const GetTrainingProgressResponse = zod.object({
+  "items": zod.array(zod.object({
+  "agentId": zod.string().uuid(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "agentStatus": zod.enum(['Active', 'Inactive']),
+  "completed": zod.number().int(),
+  "total": zod.number().int(),
+  "status": zod.enum(['none', 'not_started', 'in_progress', 'completed']),
+  "secondsSpent": zod.number().int(),
+  "lastActivityAt": zod.coerce.date().nullable(),
+  "emailStatus": zod.union([zod.literal('pending'),zod.literal('sent'),zod.literal('failed'),zod.literal(null)]).nullable(),
+  "emailMessage": zod.string().nullable(),
+  "emailAt": zod.coerce.date().nullable()
+})),
+  "total": zod.number().int(),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+/**
+ * @summary One agent: current materials and a page of history
+ */
+export const getAgentTrainingQueryPageDefault = 1;
+export const getAgentTrainingQueryPageMax = 1000000;
+
+export const getAgentTrainingQueryPageSizeDefault = 10;
+export const getAgentTrainingQueryPageSizeMax = 100;
+
+
+
+export const GetAgentTrainingQueryParams = zod.object({
+  "agentId": zod.coerce.string().uuid(),
+  "page": zod.coerce.number().int().min(1).max(getAgentTrainingQueryPageMax).default(getAgentTrainingQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(getAgentTrainingQueryPageSizeMax).default(getAgentTrainingQueryPageSizeDefault)
+})
+
+export const GetAgentTrainingResponse = zod.object({
+  "agent": zod.object({
+  "agentId": zod.string().uuid(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "agentStatus": zod.enum(['Active', 'Inactive']),
+  "completed": zod.number().int(),
+  "total": zod.number().int(),
+  "status": zod.enum(['none', 'not_started', 'in_progress', 'completed']),
+  "secondsSpent": zod.number().int(),
+  "lastActivityAt": zod.coerce.date().nullable(),
+  "emailStatus": zod.union([zod.literal('pending'),zod.literal('sent'),zod.literal('failed'),zod.literal(null)]).nullable(),
+  "emailMessage": zod.string().nullable(),
+  "emailAt": zod.coerce.date().nullable()
+}),
+  "materials": zod.array(zod.object({
+  "assignmentId": zod.string().uuid(),
+  "materialId": zod.string().uuid(),
+  "title": zod.string(),
+  "kind": zod.enum(['video', 'document']),
+  "provider": zod.union([zod.literal('youtube'),zod.literal('vimeo'),zod.literal('other'),zod.literal(null)]).nullable(),
+  "materialStatus": zod.enum(['Active', 'Inactive']),
+  "selfConfirmed": zod.boolean(),
+  "status": zod.enum(['not_started', 'in_progress', 'completed']),
+  "assignedAt": zod.coerce.date(),
+  "firstOpenedAt": zod.coerce.date().nullable(),
+  "lastViewedAt": zod.coerce.date().nullable(),
+  "secondsSpent": zod.number().int(),
+  "percentWatched": zod.number().int().nullable(),
+  "completedAt": zod.coerce.date().nullable()
+})),
+  "history": zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "event": zod.enum(['assigned', 'removed', 'opened', 'completed', 'email_sent', 'email_failed']),
+  "title": zod.string().nullable(),
+  "at": zod.coerce.date(),
+  "by": zod.string().nullable(),
+  "seconds": zod.number().int().nullable()
+})),
+  "total": zod.number().int(),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+})
+
+
+/**
+ * @summary Email the training notice again
+ */
+export const ResendTrainingEmailParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const ResendTrainingEmailHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const ResendTrainingEmailResponse = zod.object({
+  "sent": zod.boolean(),
+  "message": zod.string()
+})
+
+
+/**
+ * @summary The signed-in agent’s assigned training
+ */
+export const GetMyTrainingResponse = zod.object({
+  "items": zod.array(zod.object({
+  "assignmentId": zod.string().uuid(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "kind": zod.enum(['video', 'document']),
+  "provider": zod.union([zod.literal('youtube'),zod.literal('vimeo'),zod.literal('other'),zod.literal(null)]).nullable(),
+  "videoId": zod.string().nullable(),
+  "url": zod.string().nullable(),
+  "fileName": zod.string().nullable(),
+  "fileType": zod.string().nullable(),
+  "fileSize": zod.number().int().nullable(),
+  "selfConfirmed": zod.boolean(),
+  "status": zod.enum(['not_started', 'in_progress', 'completed']),
+  "percentWatched": zod.number().int().nullable(),
+  "positionSeconds": zod.number(),
+  "contentOpened": zod.boolean(),
+  "completedAt": zod.coerce.date().nullable()
+})),
+  "total": zod.number().int(),
+  "completed": zod.number().int()
+})
+
+
+/**
+ * @summary Start a viewing of one material
+ */
+export const OpenMyTrainingParams = zod.object({
+  "assignmentId": zod.coerce.string().uuid()
+})
+
+export const OpenMyTrainingHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const OpenMyTrainingResponse = zod.object({
+  "viewId": zod.string().uuid(),
+  "item": zod.object({
+  "assignmentId": zod.string().uuid(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "kind": zod.enum(['video', 'document']),
+  "provider": zod.union([zod.literal('youtube'),zod.literal('vimeo'),zod.literal('other'),zod.literal(null)]).nullable(),
+  "videoId": zod.string().nullable(),
+  "url": zod.string().nullable(),
+  "fileName": zod.string().nullable(),
+  "fileType": zod.string().nullable(),
+  "fileSize": zod.number().int().nullable(),
+  "selfConfirmed": zod.boolean(),
+  "status": zod.enum(['not_started', 'in_progress', 'completed']),
+  "percentWatched": zod.number().int().nullable(),
+  "positionSeconds": zod.number(),
+  "contentOpened": zod.boolean(),
+  "completedAt": zod.coerce.date().nullable()
+})
+})
+
+
+/**
+ * @summary Report time and watched video; capped to real time
+ */
+export const ReportMyTrainingProgressParams = zod.object({
+  "assignmentId": zod.coerce.string().uuid()
+})
+
+export const ReportMyTrainingProgressHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const reportMyTrainingProgressBodySecondsMin = 0;
+export const reportMyTrainingProgressBodySecondsMax = 3600;
+
+export const reportMyTrainingProgressBodyRangesItemMin = 2;
+export const reportMyTrainingProgressBodyRangesItemMax = 2;
+
+export const reportMyTrainingProgressBodyRangesMax = 20;
+
+export const reportMyTrainingProgressBodyPositionMin = 0;
+export const reportMyTrainingProgressBodyPositionMax = 86400;
+
+export const reportMyTrainingProgressBodyDurationExclusiveMin = 0;
+export const reportMyTrainingProgressBodyDurationMax = 86400;
+
+
+
+export const ReportMyTrainingProgressBody = zod.object({
+  "viewId": zod.string().uuid(),
+  "seconds": zod.number().min(reportMyTrainingProgressBodySecondsMin).max(reportMyTrainingProgressBodySecondsMax).optional(),
+  "ranges": zod.array(zod.array(zod.number()).min(reportMyTrainingProgressBodyRangesItemMin).max(reportMyTrainingProgressBodyRangesItemMax)).max(reportMyTrainingProgressBodyRangesMax).optional(),
+  "position": zod.number().min(reportMyTrainingProgressBodyPositionMin).max(reportMyTrainingProgressBodyPositionMax).nullish(),
+  "duration": zod.number().gt(reportMyTrainingProgressBodyDurationExclusiveMin).max(reportMyTrainingProgressBodyDurationMax).nullish()
+})
+
+export const ReportMyTrainingProgressResponse = zod.object({
+  "assignmentId": zod.string().uuid(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "kind": zod.enum(['video', 'document']),
+  "provider": zod.union([zod.literal('youtube'),zod.literal('vimeo'),zod.literal('other'),zod.literal(null)]).nullable(),
+  "videoId": zod.string().nullable(),
+  "url": zod.string().nullable(),
+  "fileName": zod.string().nullable(),
+  "fileType": zod.string().nullable(),
+  "fileSize": zod.number().int().nullable(),
+  "selfConfirmed": zod.boolean(),
+  "status": zod.enum(['not_started', 'in_progress', 'completed']),
+  "percentWatched": zod.number().int().nullable(),
+  "positionSeconds": zod.number(),
+  "contentOpened": zod.boolean(),
+  "completedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Record that an outside video link was opened
+ */
+export const FollowMyTrainingLinkParams = zod.object({
+  "assignmentId": zod.coerce.string().uuid()
+})
+
+export const FollowMyTrainingLinkHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const FollowMyTrainingLinkResponse = zod.object({
+  "assignmentId": zod.string().uuid(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "kind": zod.enum(['video', 'document']),
+  "provider": zod.union([zod.literal('youtube'),zod.literal('vimeo'),zod.literal('other'),zod.literal(null)]).nullable(),
+  "videoId": zod.string().nullable(),
+  "url": zod.string().nullable(),
+  "fileName": zod.string().nullable(),
+  "fileType": zod.string().nullable(),
+  "fileSize": zod.number().int().nullable(),
+  "selfConfirmed": zod.boolean(),
+  "status": zod.enum(['not_started', 'in_progress', 'completed']),
+  "percentWatched": zod.number().int().nullable(),
+  "positionSeconds": zod.number(),
+  "contentOpened": zod.boolean(),
+  "completedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Confirm a self-confirmed material
+ */
+export const CompleteMyTrainingParams = zod.object({
+  "assignmentId": zod.coerce.string().uuid()
+})
+
+export const CompleteMyTrainingHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const CompleteMyTrainingResponse = zod.object({
+  "assignmentId": zod.string().uuid(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "kind": zod.enum(['video', 'document']),
+  "provider": zod.union([zod.literal('youtube'),zod.literal('vimeo'),zod.literal('other'),zod.literal(null)]).nullable(),
+  "videoId": zod.string().nullable(),
+  "url": zod.string().nullable(),
+  "fileName": zod.string().nullable(),
+  "fileType": zod.string().nullable(),
+  "fileSize": zod.number().int().nullable(),
+  "selfConfirmed": zod.boolean(),
+  "status": zod.enum(['not_started', 'in_progress', 'completed']),
+  "percentWatched": zod.number().int().nullable(),
+  "positionSeconds": zod.number(),
+  "contentOpened": zod.boolean(),
+  "completedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Fetch an assigned document; recorded in Download Logs
+ */
+export const GetMyTrainingDocumentParams = zod.object({
+  "assignmentId": zod.coerce.string().uuid()
+})
+
+export const GetMyTrainingDocumentHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const GetMyTrainingDocumentResponse = zod.unknown()
 
 

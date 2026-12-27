@@ -23,9 +23,11 @@ export function DialogHeading({ icon: Icon, tone, title, children, alert = false
 }
 
 /** Confirms an Activate or Deactivate. Nothing is sent until the confirm button is pressed. */
-export function StatusDialog({ record, noun, saving, onCancel, onConfirm, onCloseFocus }: {
+export function StatusDialog({ record, noun, note, saving, onCancel, onConfirm, onCloseFocus }: {
   record: { name: string; status: string } | null;
   noun: string;
+  /** An extra consequence worth knowing before confirming. */
+  note?: string;
   saving: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -45,7 +47,7 @@ export function StatusDialog({ record, noun, saving, onCancel, onConfirm, onClos
           onCloseAutoFocus={(e) => { e.preventDefault(); onCloseFocus(); }}
           onEscapeKeyDown={(e) => { if (saving) e.preventDefault(); }}>
           <DialogHeading alert icon={Power} tone={activating ? 'on' : 'off'} title={`${verb} ${noun}?`}>
-            <strong className="lm-strong">{shown?.name}</strong> will become <strong className="lm-strong">{activating ? 'Active' : 'Inactive'}</strong>.
+            <strong className="lm-strong">{shown?.name}</strong> will become <strong className="lm-strong">{activating ? 'Active' : 'Inactive'}</strong>.{note ? ` ${note}` : ''}
           </DialogHeading>
           <div className="lm-dialog-actions">
             <AlertPrimitive.Cancel asChild>

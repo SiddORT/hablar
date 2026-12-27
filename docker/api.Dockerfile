@@ -21,6 +21,7 @@ COPY artifacts/api-server/agents.py artifacts/api-server/listeners.py artifacts/
 COPY artifacts/api-server/email_codes.py artifacts/api-server/caller_auth.py ./
 COPY artifacts/api-server/coin_plans.py artifacts/api-server/coin_wallet.py artifacts/api-server/coin_design.py ./
 COPY artifacts/api-server/waitlist_export.py artifacts/api-server/download_log.py ./
+COPY artifacts/api-server/training.py ./
 COPY --chmod=0755 artifacts/api-server/assets/ ./assets/
 RUN chmod 0644 /app/assets/hablar-email-logo.png
 COPY artifacts/api-server/migrate.py artifacts/api-server/encrypted_columns.py ./

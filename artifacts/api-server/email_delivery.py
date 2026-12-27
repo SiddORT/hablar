@@ -40,6 +40,8 @@ AGENT_REGISTRATION_COPY = (
 )
 SIGN_OFF = "HABLAR — Come as you are. Speak as you feel."
 AGENT_INVITATION_SUBJECT = "Welcome to HABLAR — set your password"
+TRAINING_SUBJECT = "Your HABLAR training is ready"
+TRAINING_PATH = "/portals/agent-login?next=training"
 SET_PASSWORD_PATH = "/portals/agent-set-password"
 AGENT_PASSWORD_RESET_SUBJECT = "Reset your HABLAR agent password"
 RESET_PASSWORD_PATH = "/portals/agent-reset-password"
@@ -182,6 +184,18 @@ EVENTS = {
         },
         # An email without it would invite nobody.
         "required": ("invitation_link",),
+    },
+    "training_assignment": {
+        "name": "Training assigned",
+        "audience": "Agents",
+        "recipient": "The agent given training",
+        "placeholders": {
+            "agent_name": "The agent's name",
+            "training_link": "The link to sign in and open the training",
+        },
+        # An email without it would not say where to go.
+        "required": ("training_link",),
+        "channels": ("email",),
     },
     "agent_sign_in_code": {
         "name": "Agent sign-in code",
@@ -344,6 +358,40 @@ DEFAULT_TEMPLATES = {
             <p style="margin:0 0 22px;"><a href="{{{{invitation_link}}}}" style="display:inline-block;padding:13px 22px;border-radius:999px;background:{EMAIL_BLUE};color:#ffffff;font-weight:bold;text-decoration:none;">Set your password</a></p>
             <p style="margin:0 0 14px;font-size:13px;line-height:1.6;color:{EMAIL_MUTED};word-break:break-all;">Or open this address: {{{{invitation_link}}}}</p>
             <p style="margin:0;font-size:13px;line-height:1.6;color:{EMAIL_MUTED};">The link works once and expires on {{{{link_expiry}}}}. If you were not expecting this email, you can ignore it.</p>
+            <p style="margin:26px 0 0;font-size:15px;line-height:1.6;font-weight:bold;color:{EMAIL_GREEN};">{SIGN_OFF}</p>
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>
+""",
+    ),
+    ("training_assignment", "email"): Template(
+        subject=TRAINING_SUBJECT,
+        text=("Hello {{agent_name}},\n\n"
+              "Training has been assigned to you. Please complete it; a test will be conducted "
+              "on it.\n\n"
+              "Sign in to start your training:\n{{training_link}}\n\n"
+              f"{SIGN_OFF}"),
+        html=f"""\
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+  <body style="margin:0;padding:0;background:{EMAIL_PAGE_BG};color:{EMAIL_TEXT};font-family:Arial,Helvetica,sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="{EMAIL_PAGE_BG}" style="background:{EMAIL_PAGE_BG};padding:32px 14px;">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:{EMAIL_SURFACE};border:1px solid {EMAIL_BORDER};border-radius:18px;overflow:hidden;">
+          <tr><td align="center" bgcolor="{EMAIL_SURFACE_SOFT}" style="padding:22px 24px;background:{EMAIL_SURFACE_SOFT};border-bottom:4px solid {EMAIL_GREEN};">
+            <img src="cid:{EMAIL_LOGO_CID}" width="104" alt="HABLAR" style="display:block;width:104px;max-width:100%;height:auto;border:0;">
+          </td></tr>
+          <tr><td height="4" bgcolor="{EMAIL_BLUE}" style="height:4px;background:{EMAIL_BLUE};font-size:0;line-height:4px;">&nbsp;</td></tr>
+          <tr><td style="padding:24px 32px 28px;color:{EMAIL_TEXT};">
+            <h1 style="margin:0 0 18px;font-size:25px;line-height:1.3;color:{EMAIL_TEXT};">Your training is ready</h1>
+            <p style="margin:0 0 14px;font-size:16px;line-height:1.7;">Hello {{{{agent_name}}}},</p>
+            <p style="margin:0 0 22px;font-size:16px;line-height:1.7;">Training has been assigned to you. Please complete it; a test will be conducted on it.</p>
+            <p style="margin:0 0 22px;"><a href="{{{{training_link}}}}" style="display:inline-block;padding:13px 22px;border-radius:999px;background:{EMAIL_BLUE};color:#ffffff;font-weight:bold;text-decoration:none;">Sign in to your training</a></p>
+            <p style="margin:0;font-size:13px;line-height:1.6;color:{EMAIL_MUTED};word-break:break-all;">Or open this address: {{{{training_link}}}}</p>
             <p style="margin:26px 0 0;font-size:15px;line-height:1.6;font-weight:bold;color:{EMAIL_GREEN};">{SIGN_OFF}</p>
           </td></tr>
         </table>
@@ -613,6 +661,10 @@ def public_app_url() -> str | None:
 def invitation_link(base: str, token: str) -> str:
     # In the fragment, so the token never reaches a web server or its logs.
     return f"{base}{SET_PASSWORD_PATH}#token={token}"
+
+
+def training_link(base: str) -> str:
+    return f"{base}{TRAINING_PATH}"
 
 
 def password_reset_link(base: str, token: str) -> str:

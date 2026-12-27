@@ -42,6 +42,7 @@ import type {
   AgentSignInCodeRequestInput,
   AgentSignInCodeSent,
   AgentStatusInput,
+  AgentTrainingDetail,
   ApiError,
   BulkAgentInvitationInput,
   BulkAgentInvitationResults,
@@ -64,6 +65,7 @@ import type {
   EmailSettings,
   EmailSettingsInput,
   GetAdminLogsParams,
+  GetAgentTrainingParams,
   GetAgentsParams,
   GetCoinPlanHistoryParams,
   GetCoinPlansParams,
@@ -73,6 +75,9 @@ import type {
   GetSignupCreditParams,
   GetSignupValidityParams,
   GetTalkTimeRateParams,
+  GetTrainingMaterialHistoryParams,
+  GetTrainingMaterialsParams,
+  GetTrainingProgressParams,
   HealthStatus,
   Issue,
   IssueInput,
@@ -96,6 +101,10 @@ import type {
   MessageTemplatePreview,
   MessageTemplateTestInput,
   MessageTemplateTestResult,
+  MyTraining,
+  MyTrainingItem,
+  MyTrainingProgressInput,
+  MyTrainingView,
   PincodePlace,
   PublicCoinDesign,
   SignupCredit,
@@ -113,6 +122,15 @@ import type {
   TalkTimeRateSaved,
   TemplateChannel,
   TemplateEvent,
+  TrainingAssignInput,
+  TrainingAssignResults,
+  TrainingDocumentInput,
+  TrainingMaterial,
+  TrainingMaterialHistory,
+  TrainingMaterialPage,
+  TrainingMaterialUpdateInput,
+  TrainingProgressPage,
+  TrainingVideoInput,
   WaitlistContactPage,
   WaitlistExportCount,
   WaitlistExportCountInput,
@@ -7171,5 +7189,1556 @@ export const useCreateWaitlistSignup = <TError = ErrorType<ApiError>,
         TContext
       > => {
       return useMutation(getCreateWaitlistSignupMutationOptions(options));
+    }
+
+export const getGetTrainingMaterialsUrl = (params?: GetTrainingMaterialsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/training/materials?${stringifiedParams}` : `/api/auth/training/materials`
+}
+
+/**
+ * @summary List training materials in display order
+ */
+export const getTrainingMaterials = async (params?: GetTrainingMaterialsParams, options?: Parameters<typeof customFetch>[1]): Promise<TrainingMaterialPage> => {
+
+  return customFetch<TrainingMaterialPage>(getGetTrainingMaterialsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTrainingMaterialsQueryKey = (params?: GetTrainingMaterialsParams,) => {
+    return [
+    `/api/auth/training/materials`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetTrainingMaterialsQueryOptions = <TData = Awaited<ReturnType<typeof getTrainingMaterials>>, TError = ErrorType<void>>(params?: GetTrainingMaterialsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTrainingMaterials>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTrainingMaterialsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTrainingMaterials>>> = ({ signal }) => getTrainingMaterials(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTrainingMaterials>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTrainingMaterialsQueryResult = NonNullable<Awaited<ReturnType<typeof getTrainingMaterials>>>
+export type GetTrainingMaterialsQueryError = ErrorType<void>
+
+
+/**
+ * @summary List training materials in display order
+ */
+
+export function useGetTrainingMaterials<TData = Awaited<ReturnType<typeof getTrainingMaterials>>, TError = ErrorType<void>>(
+ params?: GetTrainingMaterialsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTrainingMaterials>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTrainingMaterialsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateTrainingVideoUrl = () => {
+
+
+
+
+  return `/api/auth/training/materials`
+}
+
+/**
+ * @summary Add a video link
+ */
+export const createTrainingVideo = async (trainingVideoInput: TrainingVideoInput, options?: Parameters<typeof customFetch>[1]): Promise<TrainingMaterial> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TrainingMaterial>(getCreateTrainingVideoUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(trainingVideoInput)
+  }
+);}
+
+
+
+
+
+export const getCreateTrainingVideoMutationKey = () => ['createTrainingVideo'] as const;
+
+export const getCreateTrainingVideoMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTrainingVideo>>, TError,CreateTrainingVideoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTrainingVideo>>, TError,CreateTrainingVideoMutationVariables, TContext> => {
+
+const mutationKey = getCreateTrainingVideoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTrainingVideo>>, CreateTrainingVideoMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createTrainingVideo(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTrainingVideoMutationResult = NonNullable<Awaited<ReturnType<typeof createTrainingVideo>>>
+    export type CreateTrainingVideoMutationBody = BodyType<TrainingVideoInput>
+    export type CreateTrainingVideoMutationError = ErrorType<void>
+    export type CreateTrainingVideoMutationVariables = {data: BodyType<TrainingVideoInput>}
+
+    /**
+ * @summary Add a video link
+ */
+export const useCreateTrainingVideo = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTrainingVideo>>, TError,CreateTrainingVideoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createTrainingVideo>>,
+        TError,
+        CreateTrainingVideoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateTrainingVideoMutationOptions(options));
+    }
+
+export const getUpdateTrainingMaterialUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/training/materials/${id}`
+}
+
+/**
+ * @summary Edit details; the link only while never assigned
+ */
+export const updateTrainingMaterial = async (id: string,
+    trainingMaterialUpdateInput: TrainingMaterialUpdateInput, options?: Parameters<typeof customFetch>[1]): Promise<TrainingMaterial> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TrainingMaterial>(getUpdateTrainingMaterialUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(trainingMaterialUpdateInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateTrainingMaterialMutationKey = () => ['updateTrainingMaterial'] as const;
+
+export const getUpdateTrainingMaterialMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTrainingMaterial>>, TError,UpdateTrainingMaterialMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTrainingMaterial>>, TError,UpdateTrainingMaterialMutationVariables, TContext> => {
+
+const mutationKey = getUpdateTrainingMaterialMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTrainingMaterial>>, UpdateTrainingMaterialMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateTrainingMaterial(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTrainingMaterialMutationResult = NonNullable<Awaited<ReturnType<typeof updateTrainingMaterial>>>
+    export type UpdateTrainingMaterialMutationBody = BodyType<TrainingMaterialUpdateInput>
+    export type UpdateTrainingMaterialMutationError = ErrorType<void>
+    export type UpdateTrainingMaterialMutationVariables = {id: string;data: BodyType<TrainingMaterialUpdateInput>}
+
+    /**
+ * @summary Edit details; the link only while never assigned
+ */
+export const useUpdateTrainingMaterial = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTrainingMaterial>>, TError,UpdateTrainingMaterialMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateTrainingMaterial>>,
+        TError,
+        UpdateTrainingMaterialMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateTrainingMaterialMutationOptions(options));
+    }
+
+export const getUploadTrainingDocumentUrl = () => {
+
+
+
+
+  return `/api/auth/training/documents`
+}
+
+/**
+ * @summary Upload a PDF, Word or PowerPoint document of at most 10 MB
+ */
+export const uploadTrainingDocument = async (trainingDocumentInput: TrainingDocumentInput, options?: Parameters<typeof customFetch>[1]): Promise<TrainingMaterial> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TrainingMaterial>(getUploadTrainingDocumentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(trainingDocumentInput)
+  }
+);}
+
+
+
+
+
+export const getUploadTrainingDocumentMutationKey = () => ['uploadTrainingDocument'] as const;
+
+export const getUploadTrainingDocumentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadTrainingDocument>>, TError,UploadTrainingDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadTrainingDocument>>, TError,UploadTrainingDocumentMutationVariables, TContext> => {
+
+const mutationKey = getUploadTrainingDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadTrainingDocument>>, UploadTrainingDocumentMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  uploadTrainingDocument(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadTrainingDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof uploadTrainingDocument>>>
+    export type UploadTrainingDocumentMutationBody = BodyType<TrainingDocumentInput>
+    export type UploadTrainingDocumentMutationError = ErrorType<void>
+    export type UploadTrainingDocumentMutationVariables = {data: BodyType<TrainingDocumentInput>}
+
+    /**
+ * @summary Upload a PDF, Word or PowerPoint document of at most 10 MB
+ */
+export const useUploadTrainingDocument = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadTrainingDocument>>, TError,UploadTrainingDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof uploadTrainingDocument>>,
+        TError,
+        UploadTrainingDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadTrainingDocumentMutationOptions(options));
+    }
+
+export const getReplaceTrainingDocumentUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/training/documents/${id}`
+}
+
+/**
+ * @summary Replace the file of a never-assigned document
+ */
+export const replaceTrainingDocument = async (id: string,
+    trainingDocumentInput: TrainingDocumentInput, options?: Parameters<typeof customFetch>[1]): Promise<TrainingMaterial> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TrainingMaterial>(getReplaceTrainingDocumentUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(trainingDocumentInput)
+  }
+);}
+
+
+
+
+
+export const getReplaceTrainingDocumentMutationKey = () => ['replaceTrainingDocument'] as const;
+
+export const getReplaceTrainingDocumentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceTrainingDocument>>, TError,ReplaceTrainingDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof replaceTrainingDocument>>, TError,ReplaceTrainingDocumentMutationVariables, TContext> => {
+
+const mutationKey = getReplaceTrainingDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceTrainingDocument>>, ReplaceTrainingDocumentMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  replaceTrainingDocument(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplaceTrainingDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof replaceTrainingDocument>>>
+    export type ReplaceTrainingDocumentMutationBody = BodyType<TrainingDocumentInput>
+    export type ReplaceTrainingDocumentMutationError = ErrorType<void>
+    export type ReplaceTrainingDocumentMutationVariables = {id: string;data: BodyType<TrainingDocumentInput>}
+
+    /**
+ * @summary Replace the file of a never-assigned document
+ */
+export const useReplaceTrainingDocument = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceTrainingDocument>>, TError,ReplaceTrainingDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof replaceTrainingDocument>>,
+        TError,
+        ReplaceTrainingDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReplaceTrainingDocumentMutationOptions(options));
+    }
+
+export const getSetTrainingMaterialStatusUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/training/materials/${id}/status`
+}
+
+/**
+ * @summary Activate or deactivate
+ */
+export const setTrainingMaterialStatus = async (id: string,
+    agentStatusInput: AgentStatusInput, options?: Parameters<typeof customFetch>[1]): Promise<TrainingMaterial> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TrainingMaterial>(getSetTrainingMaterialStatusUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentStatusInput)
+  }
+);}
+
+
+
+
+
+export const getSetTrainingMaterialStatusMutationKey = () => ['setTrainingMaterialStatus'] as const;
+
+export const getSetTrainingMaterialStatusMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTrainingMaterialStatus>>, TError,SetTrainingMaterialStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setTrainingMaterialStatus>>, TError,SetTrainingMaterialStatusMutationVariables, TContext> => {
+
+const mutationKey = getSetTrainingMaterialStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setTrainingMaterialStatus>>, SetTrainingMaterialStatusMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setTrainingMaterialStatus(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetTrainingMaterialStatusMutationResult = NonNullable<Awaited<ReturnType<typeof setTrainingMaterialStatus>>>
+    export type SetTrainingMaterialStatusMutationBody = BodyType<AgentStatusInput>
+    export type SetTrainingMaterialStatusMutationError = ErrorType<void>
+    export type SetTrainingMaterialStatusMutationVariables = {id: string;data: BodyType<AgentStatusInput>}
+
+    /**
+ * @summary Activate or deactivate
+ */
+export const useSetTrainingMaterialStatus = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTrainingMaterialStatus>>, TError,SetTrainingMaterialStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setTrainingMaterialStatus>>,
+        TError,
+        SetTrainingMaterialStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetTrainingMaterialStatusMutationOptions(options));
+    }
+
+export const getGetTrainingMaterialHistoryUrl = (params: GetTrainingMaterialHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/training/material-history?${stringifiedParams}` : `/api/auth/training/material-history`
+}
+
+/**
+ * @summary Change history, newest first
+ */
+export const getTrainingMaterialHistory = async (params: GetTrainingMaterialHistoryParams, options?: Parameters<typeof customFetch>[1]): Promise<TrainingMaterialHistory> => {
+
+  return customFetch<TrainingMaterialHistory>(getGetTrainingMaterialHistoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTrainingMaterialHistoryQueryKey = (params?: GetTrainingMaterialHistoryParams,) => {
+    return [
+    `/api/auth/training/material-history`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetTrainingMaterialHistoryQueryOptions = <TData = Awaited<ReturnType<typeof getTrainingMaterialHistory>>, TError = ErrorType<void>>(params: GetTrainingMaterialHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTrainingMaterialHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTrainingMaterialHistoryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTrainingMaterialHistory>>> = ({ signal }) => getTrainingMaterialHistory(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTrainingMaterialHistory>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTrainingMaterialHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getTrainingMaterialHistory>>>
+export type GetTrainingMaterialHistoryQueryError = ErrorType<void>
+
+
+/**
+ * @summary Change history, newest first
+ */
+
+export function useGetTrainingMaterialHistory<TData = Awaited<ReturnType<typeof getTrainingMaterialHistory>>, TError = ErrorType<void>>(
+ params: GetTrainingMaterialHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTrainingMaterialHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTrainingMaterialHistoryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPreviewTrainingDocumentUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/training/materials/${id}/file`
+}
+
+/**
+ * @summary Download a document; recorded in Download Logs
+ */
+export const previewTrainingDocument = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getPreviewTrainingDocumentUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getPreviewTrainingDocumentMutationKey = () => ['previewTrainingDocument'] as const;
+
+export const getPreviewTrainingDocumentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewTrainingDocument>>, TError,PreviewTrainingDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewTrainingDocument>>, TError,PreviewTrainingDocumentMutationVariables, TContext> => {
+
+const mutationKey = getPreviewTrainingDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewTrainingDocument>>, PreviewTrainingDocumentMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  previewTrainingDocument(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewTrainingDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof previewTrainingDocument>>>
+
+    export type PreviewTrainingDocumentMutationError = ErrorType<void>
+    export type PreviewTrainingDocumentMutationVariables = {id: string}
+
+    /**
+ * @summary Download a document; recorded in Download Logs
+ */
+export const usePreviewTrainingDocument = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewTrainingDocument>>, TError,PreviewTrainingDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewTrainingDocument>>,
+        TError,
+        PreviewTrainingDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewTrainingDocumentMutationOptions(options));
+    }
+
+export const getAssignTrainingUrl = () => {
+
+
+
+
+  return `/api/auth/training/assignments`
+}
+
+/**
+ * @summary Assign Active materials to Active agents and email each once
+ */
+export const assignTraining = async (trainingAssignInput: TrainingAssignInput, options?: Parameters<typeof customFetch>[1]): Promise<TrainingAssignResults> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TrainingAssignResults>(getAssignTrainingUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(trainingAssignInput)
+  }
+);}
+
+
+
+
+
+export const getAssignTrainingMutationKey = () => ['assignTraining'] as const;
+
+export const getAssignTrainingMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignTraining>>, TError,AssignTrainingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof assignTraining>>, TError,AssignTrainingMutationVariables, TContext> => {
+
+const mutationKey = getAssignTrainingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof assignTraining>>, AssignTrainingMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  assignTraining(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AssignTrainingMutationResult = NonNullable<Awaited<ReturnType<typeof assignTraining>>>
+    export type AssignTrainingMutationBody = BodyType<TrainingAssignInput>
+    export type AssignTrainingMutationError = ErrorType<void>
+    export type AssignTrainingMutationVariables = {data: BodyType<TrainingAssignInput>}
+
+    /**
+ * @summary Assign Active materials to Active agents and email each once
+ */
+export const useAssignTraining = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignTraining>>, TError,AssignTrainingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof assignTraining>>,
+        TError,
+        AssignTrainingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAssignTrainingMutationOptions(options));
+    }
+
+export const getRemoveTrainingAssignmentUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/training/assignments/${id}`
+}
+
+/**
+ * @summary Remove an assignment; its history stays
+ */
+export const removeTrainingAssignment = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRemoveTrainingAssignmentUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveTrainingAssignmentMutationKey = () => ['removeTrainingAssignment'] as const;
+
+export const getRemoveTrainingAssignmentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeTrainingAssignment>>, TError,RemoveTrainingAssignmentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeTrainingAssignment>>, TError,RemoveTrainingAssignmentMutationVariables, TContext> => {
+
+const mutationKey = getRemoveTrainingAssignmentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeTrainingAssignment>>, RemoveTrainingAssignmentMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  removeTrainingAssignment(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveTrainingAssignmentMutationResult = NonNullable<Awaited<ReturnType<typeof removeTrainingAssignment>>>
+
+    export type RemoveTrainingAssignmentMutationError = ErrorType<void>
+    export type RemoveTrainingAssignmentMutationVariables = {id: string}
+
+    /**
+ * @summary Remove an assignment; its history stays
+ */
+export const useRemoveTrainingAssignment = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeTrainingAssignment>>, TError,RemoveTrainingAssignmentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof removeTrainingAssignment>>,
+        TError,
+        RemoveTrainingAssignmentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveTrainingAssignmentMutationOptions(options));
+    }
+
+export const getGetTrainingProgressUrl = (params?: GetTrainingProgressParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/training/agents?${stringifiedParams}` : `/api/auth/training/agents`
+}
+
+/**
+ * @summary One row for each agent ever assigned training
+ */
+export const getTrainingProgress = async (params?: GetTrainingProgressParams, options?: Parameters<typeof customFetch>[1]): Promise<TrainingProgressPage> => {
+
+  return customFetch<TrainingProgressPage>(getGetTrainingProgressUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTrainingProgressQueryKey = (params?: GetTrainingProgressParams,) => {
+    return [
+    `/api/auth/training/agents`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetTrainingProgressQueryOptions = <TData = Awaited<ReturnType<typeof getTrainingProgress>>, TError = ErrorType<void>>(params?: GetTrainingProgressParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTrainingProgress>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTrainingProgressQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTrainingProgress>>> = ({ signal }) => getTrainingProgress(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTrainingProgress>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTrainingProgressQueryResult = NonNullable<Awaited<ReturnType<typeof getTrainingProgress>>>
+export type GetTrainingProgressQueryError = ErrorType<void>
+
+
+/**
+ * @summary One row for each agent ever assigned training
+ */
+
+export function useGetTrainingProgress<TData = Awaited<ReturnType<typeof getTrainingProgress>>, TError = ErrorType<void>>(
+ params?: GetTrainingProgressParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTrainingProgress>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTrainingProgressQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAgentTrainingUrl = (params: GetAgentTrainingParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/training/agent-detail?${stringifiedParams}` : `/api/auth/training/agent-detail`
+}
+
+/**
+ * @summary One agent: current materials and a page of history
+ */
+export const getAgentTraining = async (params: GetAgentTrainingParams, options?: Parameters<typeof customFetch>[1]): Promise<AgentTrainingDetail> => {
+
+  return customFetch<AgentTrainingDetail>(getGetAgentTrainingUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAgentTrainingQueryKey = (params?: GetAgentTrainingParams,) => {
+    return [
+    `/api/auth/training/agent-detail`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAgentTrainingQueryOptions = <TData = Awaited<ReturnType<typeof getAgentTraining>>, TError = ErrorType<void>>(params: GetAgentTrainingParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgentTraining>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAgentTrainingQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAgentTraining>>> = ({ signal }) => getAgentTraining(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAgentTraining>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAgentTrainingQueryResult = NonNullable<Awaited<ReturnType<typeof getAgentTraining>>>
+export type GetAgentTrainingQueryError = ErrorType<void>
+
+
+/**
+ * @summary One agent: current materials and a page of history
+ */
+
+export function useGetAgentTraining<TData = Awaited<ReturnType<typeof getAgentTraining>>, TError = ErrorType<void>>(
+ params: GetAgentTrainingParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgentTraining>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAgentTrainingQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getResendTrainingEmailUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/training/agents/${id}/email`
+}
+
+/**
+ * @summary Email the training notice again
+ */
+export const resendTrainingEmail = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<AgentInvitationResult> => {
+
+  return customFetch<AgentInvitationResult>(getResendTrainingEmailUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getResendTrainingEmailMutationKey = () => ['resendTrainingEmail'] as const;
+
+export const getResendTrainingEmailMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendTrainingEmail>>, TError,ResendTrainingEmailMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resendTrainingEmail>>, TError,ResendTrainingEmailMutationVariables, TContext> => {
+
+const mutationKey = getResendTrainingEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resendTrainingEmail>>, ResendTrainingEmailMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  resendTrainingEmail(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResendTrainingEmailMutationResult = NonNullable<Awaited<ReturnType<typeof resendTrainingEmail>>>
+
+    export type ResendTrainingEmailMutationError = ErrorType<void>
+    export type ResendTrainingEmailMutationVariables = {id: string}
+
+    /**
+ * @summary Email the training notice again
+ */
+export const useResendTrainingEmail = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resendTrainingEmail>>, TError,ResendTrainingEmailMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resendTrainingEmail>>,
+        TError,
+        ResendTrainingEmailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResendTrainingEmailMutationOptions(options));
+    }
+
+export const getGetMyTrainingUrl = () => {
+
+
+
+
+  return `/api/agent/training`
+}
+
+/**
+ * @summary The signed-in agent’s assigned training
+ */
+export const getMyTraining = async ( options?: Parameters<typeof customFetch>[1]): Promise<MyTraining> => {
+
+  return customFetch<MyTraining>(getGetMyTrainingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyTrainingQueryKey = () => {
+    return [
+    `/api/agent/training`
+    ] as const;
+    }
+
+
+export const getGetMyTrainingQueryOptions = <TData = Awaited<ReturnType<typeof getMyTraining>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyTraining>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyTrainingQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyTraining>>> = ({ signal }) => getMyTraining({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyTraining>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMyTrainingQueryResult = NonNullable<Awaited<ReturnType<typeof getMyTraining>>>
+export type GetMyTrainingQueryError = ErrorType<void>
+
+
+/**
+ * @summary The signed-in agent’s assigned training
+ */
+
+export function useGetMyTraining<TData = Awaited<ReturnType<typeof getMyTraining>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyTraining>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMyTrainingQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getOpenMyTrainingUrl = (assignmentId: string,) => {
+
+
+
+
+  return `/api/agent/training/${assignmentId}/open`
+}
+
+/**
+ * @summary Start a viewing of one material
+ */
+export const openMyTraining = async (assignmentId: string, options?: Parameters<typeof customFetch>[1]): Promise<MyTrainingView> => {
+
+  return customFetch<MyTrainingView>(getOpenMyTrainingUrl(assignmentId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getOpenMyTrainingMutationKey = () => ['openMyTraining'] as const;
+
+export const getOpenMyTrainingMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openMyTraining>>, TError,OpenMyTrainingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof openMyTraining>>, TError,OpenMyTrainingMutationVariables, TContext> => {
+
+const mutationKey = getOpenMyTrainingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof openMyTraining>>, OpenMyTrainingMutationVariables> = (props) => {
+          const {assignmentId} = props ?? {};
+
+          return  openMyTraining(assignmentId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OpenMyTrainingMutationResult = NonNullable<Awaited<ReturnType<typeof openMyTraining>>>
+
+    export type OpenMyTrainingMutationError = ErrorType<void>
+    export type OpenMyTrainingMutationVariables = {assignmentId: string}
+
+    /**
+ * @summary Start a viewing of one material
+ */
+export const useOpenMyTraining = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openMyTraining>>, TError,OpenMyTrainingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof openMyTraining>>,
+        TError,
+        OpenMyTrainingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getOpenMyTrainingMutationOptions(options));
+    }
+
+export const getReportMyTrainingProgressUrl = (assignmentId: string,) => {
+
+
+
+
+  return `/api/agent/training/${assignmentId}/progress`
+}
+
+/**
+ * @summary Report time and watched video; capped to real time
+ */
+export const reportMyTrainingProgress = async (assignmentId: string,
+    myTrainingProgressInput: MyTrainingProgressInput, options?: Parameters<typeof customFetch>[1]): Promise<MyTrainingItem> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MyTrainingItem>(getReportMyTrainingProgressUrl(assignmentId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(myTrainingProgressInput)
+  }
+);}
+
+
+
+
+
+export const getReportMyTrainingProgressMutationKey = () => ['reportMyTrainingProgress'] as const;
+
+export const getReportMyTrainingProgressMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportMyTrainingProgress>>, TError,ReportMyTrainingProgressMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportMyTrainingProgress>>, TError,ReportMyTrainingProgressMutationVariables, TContext> => {
+
+const mutationKey = getReportMyTrainingProgressMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportMyTrainingProgress>>, ReportMyTrainingProgressMutationVariables> = (props) => {
+          const {assignmentId,data} = props ?? {};
+
+          return  reportMyTrainingProgress(assignmentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportMyTrainingProgressMutationResult = NonNullable<Awaited<ReturnType<typeof reportMyTrainingProgress>>>
+    export type ReportMyTrainingProgressMutationBody = BodyType<MyTrainingProgressInput>
+    export type ReportMyTrainingProgressMutationError = ErrorType<void>
+    export type ReportMyTrainingProgressMutationVariables = {assignmentId: string;data: BodyType<MyTrainingProgressInput>}
+
+    /**
+ * @summary Report time and watched video; capped to real time
+ */
+export const useReportMyTrainingProgress = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportMyTrainingProgress>>, TError,ReportMyTrainingProgressMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reportMyTrainingProgress>>,
+        TError,
+        ReportMyTrainingProgressMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReportMyTrainingProgressMutationOptions(options));
+    }
+
+export const getFollowMyTrainingLinkUrl = (assignmentId: string,) => {
+
+
+
+
+  return `/api/agent/training/${assignmentId}/link`
+}
+
+/**
+ * @summary Record that an outside video link was opened
+ */
+export const followMyTrainingLink = async (assignmentId: string, options?: Parameters<typeof customFetch>[1]): Promise<MyTrainingItem> => {
+
+  return customFetch<MyTrainingItem>(getFollowMyTrainingLinkUrl(assignmentId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getFollowMyTrainingLinkMutationKey = () => ['followMyTrainingLink'] as const;
+
+export const getFollowMyTrainingLinkMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof followMyTrainingLink>>, TError,FollowMyTrainingLinkMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof followMyTrainingLink>>, TError,FollowMyTrainingLinkMutationVariables, TContext> => {
+
+const mutationKey = getFollowMyTrainingLinkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof followMyTrainingLink>>, FollowMyTrainingLinkMutationVariables> = (props) => {
+          const {assignmentId} = props ?? {};
+
+          return  followMyTrainingLink(assignmentId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FollowMyTrainingLinkMutationResult = NonNullable<Awaited<ReturnType<typeof followMyTrainingLink>>>
+
+    export type FollowMyTrainingLinkMutationError = ErrorType<void>
+    export type FollowMyTrainingLinkMutationVariables = {assignmentId: string}
+
+    /**
+ * @summary Record that an outside video link was opened
+ */
+export const useFollowMyTrainingLink = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof followMyTrainingLink>>, TError,FollowMyTrainingLinkMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof followMyTrainingLink>>,
+        TError,
+        FollowMyTrainingLinkMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFollowMyTrainingLinkMutationOptions(options));
+    }
+
+export const getCompleteMyTrainingUrl = (assignmentId: string,) => {
+
+
+
+
+  return `/api/agent/training/${assignmentId}/complete`
+}
+
+/**
+ * @summary Confirm a self-confirmed material
+ */
+export const completeMyTraining = async (assignmentId: string, options?: Parameters<typeof customFetch>[1]): Promise<MyTrainingItem> => {
+
+  return customFetch<MyTrainingItem>(getCompleteMyTrainingUrl(assignmentId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCompleteMyTrainingMutationKey = () => ['completeMyTraining'] as const;
+
+export const getCompleteMyTrainingMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeMyTraining>>, TError,CompleteMyTrainingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeMyTraining>>, TError,CompleteMyTrainingMutationVariables, TContext> => {
+
+const mutationKey = getCompleteMyTrainingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeMyTraining>>, CompleteMyTrainingMutationVariables> = (props) => {
+          const {assignmentId} = props ?? {};
+
+          return  completeMyTraining(assignmentId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteMyTrainingMutationResult = NonNullable<Awaited<ReturnType<typeof completeMyTraining>>>
+
+    export type CompleteMyTrainingMutationError = ErrorType<void>
+    export type CompleteMyTrainingMutationVariables = {assignmentId: string}
+
+    /**
+ * @summary Confirm a self-confirmed material
+ */
+export const useCompleteMyTraining = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeMyTraining>>, TError,CompleteMyTrainingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof completeMyTraining>>,
+        TError,
+        CompleteMyTrainingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompleteMyTrainingMutationOptions(options));
+    }
+
+export const getGetMyTrainingDocumentUrl = (assignmentId: string,) => {
+
+
+
+
+  return `/api/agent/training/${assignmentId}/file`
+}
+
+/**
+ * @summary Fetch an assigned document; recorded in Download Logs
+ */
+export const getMyTrainingDocument = async (assignmentId: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetMyTrainingDocumentUrl(assignmentId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyTrainingDocumentMutationKey = () => ['getMyTrainingDocument'] as const;
+
+export const getGetMyTrainingDocumentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getMyTrainingDocument>>, TError,GetMyTrainingDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getMyTrainingDocument>>, TError,GetMyTrainingDocumentMutationVariables, TContext> => {
+
+const mutationKey = getGetMyTrainingDocumentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getMyTrainingDocument>>, GetMyTrainingDocumentMutationVariables> = (props) => {
+          const {assignmentId} = props ?? {};
+
+          return  getMyTrainingDocument(assignmentId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetMyTrainingDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof getMyTrainingDocument>>>
+
+    export type GetMyTrainingDocumentMutationError = ErrorType<void>
+    export type GetMyTrainingDocumentMutationVariables = {assignmentId: string}
+
+    /**
+ * @summary Fetch an assigned document; recorded in Download Logs
+ */
+export const useGetMyTrainingDocument = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getMyTrainingDocument>>, TError,GetMyTrainingDocumentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof getMyTrainingDocument>>,
+        TError,
+        GetMyTrainingDocumentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetMyTrainingDocumentMutationOptions(options));
     }
 

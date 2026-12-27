@@ -29,12 +29,14 @@
 !artifacts/api-server/pincodes.py
 !artifacts/api-server/waitlist_export.py
 !artifacts/api-server/download_log.py
+!artifacts/api-server/training.py
 !artifacts/api-server/migrate.py
 !artifacts/api-server/encrypted_columns.py
 !artifacts/api-server/caller_auth.py
 !artifacts/api-server/email_codes.py
 !artifacts/api-server/coin_plans.py
 !artifacts/api-server/coin_wallet.py
+!artifacts/api-server/coin_design.py
 !artifacts/api-server/assets/
 !artifacts/api-server/assets/hablar-email-logo.png
 !lib/

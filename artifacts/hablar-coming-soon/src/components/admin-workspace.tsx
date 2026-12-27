@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { getAdminLogs, getSystemSettings, type AdminLog } from '@workspace/api-client-react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardList, Contact, Database, Download, Ear, Filter, Headphones, History, IndianRupee, Languages, ListTree, LogOut, Menu, RefreshCw, Search, Settings, UserRound, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardList, Contact, Database, Download, Ear, Filter, GraduationCap, Headphones, History, IndianRupee, Languages, ListTree, LogOut, Menu, RefreshCw, Search, Settings, UserRound, X } from 'lucide-react';
 import { LanguageMaster } from '@/components/language-master';
 import { IssueMaster } from '@/components/issue-master';
 import { PlanMaster } from '@/components/plan-master';
 import { AgentMaster } from '@/components/agent-master';
+import { TrainingMaster } from '@/components/training/training-master';
 import { ListenerList } from '@/components/listener-list';
 import { WaitlistContacts } from '@/components/waitlist-contacts';
 import { DownloadLogs } from '@/components/download-logs';
@@ -38,6 +39,7 @@ const TEMPLATE_NAMES: Record<string, string> = {
   agent_registration: 'New agent registration notice', agent_invitation: 'Agent invitation',
   agent_sign_in_code: 'Agent sign-in code', listener_verification: 'Caller verification code',
   agent_verification: 'Agent verification code', caller_sign_in_code: 'Caller sign-in code',
+  training_assignment: 'Training assigned',
 };
 
 function exportDateRange(event: AdminLog['events'][number]) {
@@ -491,6 +493,13 @@ function Sidebar({ open, onClose, path, collapsed, onCollapse, onLogout, logging
               </Link>
             </li>
             <li>
+              <Link href="/admin/training" onClick={onClose}
+                className={`aw-side-item${path === '/admin/training' ? ' is-active' : ''}`}
+                aria-current={path === '/admin/training' ? 'page' : undefined} title="Training" data-testid="link-nav-training">
+                <GraduationCap size={17} aria-hidden="true" /> <span className="aw-side-text">Training</span>
+              </Link>
+            </li>
+            <li>
               <Link href="/admin/listeners" onClick={onClose}
                 className={`aw-side-item${path === '/admin/listeners' ? ' is-active' : ''}`}
                 aria-current={path === '/admin/listeners' ? 'page' : undefined} title="Callers" data-testid="link-nav-listeners">
@@ -529,6 +538,7 @@ export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
   const isSettings = path === '/admin/settings' || path.startsWith('/admin/settings/');
   const isAgents = path === '/admin/agents';
   const isWaitlist = path === '/admin/waitlist';
+  const isTraining = path === '/admin/training';
   const isListeners = path === '/admin/listeners';
   const isDownloads = path === '/admin/download-logs';
   const [display, setDisplay] = useState<DisplaySettings>(DEFAULT_DISPLAY);
@@ -565,13 +575,14 @@ export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
         <Sidebar open={sideOpen} onClose={() => setSideOpen(false)} path={path}
           collapsed={collapsed} onCollapse={() => setCollapsed((v) => !v)}
           onLogout={onLogout} loggingOut={loggingOut} />
-        <main className={`aw-main${isLogs || isLanguages || isIssues || isPlans || isSettings || isAgents || isListeners || isWaitlist || isDownloads ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
+        <main className={`aw-main${isLogs || isLanguages || isIssues || isPlans || isSettings || isAgents || isListeners || isWaitlist || isDownloads || isTraining ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
           {isLogs ? <ActivityLogs onAuthLost={onAuthLost} when={when} />
             : isSettings ? <SettingsPage onAuthLost={onAuthLost} onSaved={setDisplay} when={when} />
             : isLanguages ? <LanguageMaster onAuthLost={onAuthLost} when={when} />
             : isIssues ? <IssueMaster onAuthLost={onAuthLost} when={when} />
             : isPlans ? <PlanMaster onAuthLost={onAuthLost} when={when} />
             : isAgents ? <AgentMaster onAuthLost={onAuthLost} when={when} />
+            : isTraining ? <TrainingMaster onAuthLost={onAuthLost} when={when} />
             : isListeners ? <ListenerList onAuthLost={onAuthLost} when={when} day={day} />
             : isWaitlist ? <WaitlistContacts onAuthLost={onAuthLost} when={when} />
             : isDownloads ? <DownloadLogs onAuthLost={onAuthLost} when={when} />

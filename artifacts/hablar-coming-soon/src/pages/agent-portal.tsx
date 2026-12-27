@@ -14,11 +14,14 @@ import listeningArt from '@/assets/agent-register-armchairs.webp';
 import phoneArt from '@/assets/caller-phone-call.webp';
 import { Rainbow } from '@/components/rainbow-text';
 import '@/components/agent-form.css';
+import { AgentTraining } from '@/components/training/agent-training';
 
 const WRITE = { headers: { 'X-Hablar-Intent': 'agent' }, credentials: 'same-origin' as const };
 const READ = { credentials: 'same-origin' as const };
 const LOGIN = '/portals/agent-login';
 const HOME = '/portals/agent';
+// The training email links to sign-in with ?next=training.
+const afterSignIn = () => new URLSearchParams(window.location.search).get('next') === 'training' ? `${HOME}#training` : HOME;
 
 const statusOf = (error: unknown) => (error as { status?: number } | null)?.status;
 
@@ -221,7 +224,7 @@ export function AgentLoginPage() {
 
   useEffect(() => {
     let current = true;
-    getAgentSession(READ).then(() => { if (current) navigate(HOME, { replace: true }); }).catch(() => {});
+    getAgentSession(READ).then(() => { if (current) navigate(afterSignIn(), { replace: true }); }).catch(() => {});
     return () => { current = false; };
   }, [navigate]);
 
@@ -269,7 +272,7 @@ export function AgentLoginPage() {
     try {
       await agentCodeLogin({ identifier: identifier.trim(), code, remember }, WRITE);
       playCodeResult('success');
-      navigate(HOME);
+      navigate(afterSignIn());
     } catch (err) {
       setCode('');
       if (statusOf(err) === 401) playCodeResult('error');
@@ -296,7 +299,7 @@ export function AgentLoginPage() {
     setSubmitting(true);
     try {
       await agentLogin({ email, password, remember }, WRITE);
-      navigate(HOME);
+      navigate(afterSignIn());
     } catch (err) {
       const input = form.elements.namedItem('password') as HTMLInputElement | null;
       if (input) input.value = '';
@@ -568,6 +571,7 @@ export function AgentHomePage() {
       ) : session ? (
         <>
           <p className="admin-lede" data-testid="text-agent-welcome">You are signed in to the HABLAR agent portal. Review your active sessions below.</p>
+          <AgentTraining onSignedOut={() => { if (!signedOut.current) navigate(`${LOGIN}?next=training`, { replace: true }); }} />
           <section className="agent-sessions" aria-labelledby="agent-sessions-heading" aria-busy={portalSessions === null}>
             <h2 id="agent-sessions-heading">Active sessions</h2>
             <p className="agent-sessions__intro">Review where your agent portal is signed in. Ending a session will not sign you out here.</p>

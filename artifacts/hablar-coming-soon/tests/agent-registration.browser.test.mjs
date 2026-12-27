@@ -899,7 +899,7 @@ test('the admin agent row menu runs each action, shows progress and keeps focus'
 
   await trigger.press('Enter');
   assert.deepEqual(await page.getByRole('menuitem').evaluateAll((items) => items.map((item) => item.getAttribute('aria-label'))),
-    ['Send invitation to Asha', 'Edit Asha', 'Deactivate Asha']);
+    ['Send invitation to Asha', 'Assign training to Asha', 'Edit Asha', 'Deactivate Asha']);
   await page.keyboard.press('Escape');
   await waitForFocus('button-actions-agent-a1');
 

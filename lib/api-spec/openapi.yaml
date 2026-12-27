@@ -1598,6 +1598,381 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /auth/training/materials:
+    get:
+      operationId: getTrainingMaterials
+      tags: [auth]
+      summary: "List training materials in display order"
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+        - {in: query, name: status, schema: {type: string, enum: [Active, Inactive]}}
+        - {in: query, name: search, schema: {type: string, maxLength: 200}}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TrainingMaterialPage"}
+        "401": {description: "No active session"}
+        "422": {description: "Invalid details"}
+    post:
+      operationId: createTrainingVideo
+      tags: [auth]
+      summary: "Add a video link"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TrainingVideoInput"}
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TrainingMaterial"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "422": {description: "Invalid details"}
+  /auth/training/materials/{id}:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: updateTrainingMaterial
+      tags: [auth]
+      summary: "Edit details; the link only while never assigned"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TrainingMaterialUpdateInput"}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TrainingMaterial"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "422": {description: "Invalid details"}
+        "409": {description: "Already assigned"}
+  /auth/training/documents:
+    post:
+      operationId: uploadTrainingDocument
+      tags: [auth]
+      summary: "Upload a PDF, Word or PowerPoint document of at most 10 MB"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TrainingDocumentInput"}
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TrainingMaterial"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "422": {description: "Invalid details"}
+        "413": {description: "Larger than 10 MB"}
+  /auth/training/documents/{id}:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: replaceTrainingDocument
+      tags: [auth]
+      summary: "Replace the file of a never-assigned document"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TrainingDocumentInput"}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TrainingMaterial"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "422": {description: "Invalid details"}
+        "409": {description: "Already assigned"}
+        "413": {description: "Larger than 10 MB"}
+  /auth/training/materials/{id}/status:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    patch:
+      operationId: setTrainingMaterialStatus
+      tags: [auth]
+      summary: "Activate or deactivate"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentStatusInput"}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TrainingMaterial"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "422": {description: "Invalid details"}
+  /auth/training/material-history:
+    get:
+      operationId: getTrainingMaterialHistory
+      tags: [auth]
+      summary: "Change history, newest first"
+      parameters:
+        - {in: query, name: materialId, required: true, schema: {type: string, format: uuid}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TrainingMaterialHistory"}
+        "401": {description: "No active session"}
+        "422": {description: "Invalid details"}
+  /auth/training/materials/{id}/file:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: previewTrainingDocument
+      tags: [auth]
+      summary: "Download a document; recorded in Download Logs"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+  /auth/training/assignments:
+    post:
+      operationId: assignTraining
+      tags: [auth]
+      summary: "Assign Active materials to Active agents and email each once"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TrainingAssignInput"}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TrainingAssignResults"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "422": {description: "Invalid details"}
+        "409": {description: "Inactive agent or material"}
+  /auth/training/assignments/{id}:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: removeTrainingAssignment
+      tags: [auth]
+      summary: "Remove an assignment; its history stays"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      responses:
+        "204":
+          description: Success
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+  /auth/training/agents:
+    get:
+      operationId: getTrainingProgress
+      tags: [auth]
+      summary: "One row for each agent ever assigned training"
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+        - {in: query, name: status, schema: {type: string, enum: [not_started, in_progress, completed]}}
+        - {in: query, name: search, schema: {type: string, maxLength: 200}}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TrainingProgressPage"}
+        "401": {description: "No active session"}
+        "422": {description: "Invalid details"}
+  /auth/training/agent-detail:
+    get:
+      operationId: getAgentTraining
+      tags: [auth]
+      summary: "One agent: current materials and a page of history"
+      parameters:
+        - {in: query, name: agentId, required: true, schema: {type: string, format: uuid}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentTrainingDetail"}
+        "401": {description: "No active session"}
+        "404": {description: "Not found"}
+        "422": {description: "Invalid details"}
+  /auth/training/agents/{id}/email:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: resendTrainingEmail
+      tags: [auth]
+      summary: "Email the training notice again"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentInvitationResult"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "409": {description: "Inactive agent or nothing assigned"}
+  /agent/training:
+    get:
+      operationId: getMyTraining
+      tags: [agents]
+      summary: "The signed-in agent’s assigned training"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MyTraining"}
+        "401": {description: "No active session"}
+  /agent/training/{assignmentId}/open:
+    parameters:
+      - {in: path, name: assignmentId, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: openMyTraining
+      tags: [agents]
+      summary: "Start a viewing of one material"
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MyTrainingView"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+  /agent/training/{assignmentId}/progress:
+    parameters:
+      - {in: path, name: assignmentId, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: reportMyTrainingProgress
+      tags: [agents]
+      summary: "Report time and watched video; capped to real time"
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MyTrainingProgressInput"}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MyTrainingItem"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "422": {description: "Invalid details"}
+  /agent/training/{assignmentId}/link:
+    parameters:
+      - {in: path, name: assignmentId, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: followMyTrainingLink
+      tags: [agents]
+      summary: "Record that an outside video link was opened"
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MyTrainingItem"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "409": {description: "Not an outside link"}
+  /agent/training/{assignmentId}/complete:
+    parameters:
+      - {in: path, name: assignmentId, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: completeMyTraining
+      tags: [agents]
+      summary: "Confirm a self-confirmed material"
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MyTrainingItem"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "409": {description: "Not opened, or completes by watching"}
+  /agent/training/{assignmentId}/file:
+    parameters:
+      - {in: path, name: assignmentId, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: getMyTrainingDocument
+      tags: [agents]
+      summary: "Fetch an assigned document; recorded in Download Logs"
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
 components:
   parameters:
     AuthIntent:
@@ -1631,7 +2006,7 @@ components:
   schemas:
     TemplateEvent:
       type: string
-      enum: [waitlist_confirmation, admin_signup_notice, agent_registration, agent_invitation, agent_sign_in_code, listener_verification, agent_verification, caller_sign_in_code]
+      enum: [waitlist_confirmation, admin_signup_notice, agent_registration, agent_invitation, agent_sign_in_code, listener_verification, agent_verification, caller_sign_in_code, training_assignment]
     TemplateChannel:
       type: string
       enum: [email, sms]
@@ -2715,4 +3090,232 @@ components:
           type: string
       required:
         - detail
-
+    TrainingMaterial:
+      type: object
+      additionalProperties: false
+      required: [id, kind, title, description, displayOrder, status, url, provider, videoId, durationSeconds, fileName, fileType, fileSize, selfConfirmed, assigned, createdAt, createdBy, updatedBy, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [video, document]}
+        title: {type: string}
+        description: {type: string}
+        displayOrder: {type: integer}
+        status: {type: string, enum: [Active, Inactive]}
+        url: {type: [string, "null"]}
+        provider: {type: [string, "null"], enum: [youtube, vimeo, other, null]}
+        videoId: {type: [string, "null"]}
+        durationSeconds: {type: [number, "null"]}
+        fileName: {type: [string, "null"]}
+        fileType: {type: [string, "null"]}
+        fileSize: {type: [integer, "null"]}
+        selfConfirmed: {type: boolean}
+        assigned: {type: boolean}
+        createdAt: {type: string, format: date-time}
+        createdBy: {type: [string, "null"]}
+        updatedBy: {type: [string, "null"]}
+        updatedAt: {type: [string, "null"], format: date-time}
+    TrainingMaterialPage:
+      type: object
+      additionalProperties: false
+      required: [items, total, page, pageSize, totalPages]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/TrainingMaterial"}}
+        total: {type: integer}
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalPages: {type: integer}
+    TrainingVideoInput:
+      type: object
+      additionalProperties: false
+      required: [title, url]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 150}
+        description: {type: string, maxLength: 1000}
+        displayOrder: {type: integer, minimum: 0, maximum: 1000000}
+        url: {type: string, minLength: 1, maxLength: 500}
+        durationSeconds: {type: [number, "null"], exclusiveMinimum: 0, maximum: 86400}
+    TrainingMaterialUpdateInput:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 150}
+        description: {type: string, maxLength: 1000}
+        displayOrder: {type: integer, minimum: 0, maximum: 1000000}
+        url: {type: [string, "null"], maxLength: 500}
+        durationSeconds: {type: [number, "null"], exclusiveMinimum: 0, maximum: 86400}
+    TrainingDocumentInput:
+      type: object
+      additionalProperties: false
+      required: [title, fileName, fileData]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 150}
+        description: {type: string, maxLength: 1000}
+        displayOrder: {type: integer, minimum: 0, maximum: 1000000}
+        fileName: {type: string, minLength: 1, maxLength: 200}
+        fileData: {type: string, minLength: 1, description: Base64 file contents}
+    TrainingMaterialChange:
+      type: object
+      additionalProperties: false
+      required: [id, field, previousValue, newValue, changedBy, changedAt]
+      properties:
+        id: {type: integer}
+        field: {type: string}
+        previousValue: {type: [string, "null"]}
+        newValue: {type: [string, "null"]}
+        changedBy: {type: [string, "null"]}
+        changedAt: {type: string, format: date-time}
+    TrainingMaterialHistory:
+      type: object
+      additionalProperties: false
+      required: [items, total, page, pageSize, totalPages]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/TrainingMaterialChange"}}
+        total: {type: integer}
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalPages: {type: integer}
+    TrainingAssignInput:
+      type: object
+      additionalProperties: false
+      required: [agentIds, materialIds]
+      properties:
+        agentIds: {type: array, minItems: 1, maxItems: 100, items: {type: string, format: uuid}}
+        materialIds: {type: array, minItems: 1, maxItems: 100, items: {type: string, format: uuid}}
+    TrainingAssignResult:
+      type: object
+      additionalProperties: false
+      required: [agentId, assigned, alreadyAssigned, sent, message]
+      properties:
+        agentId: {type: string, format: uuid}
+        assigned: {type: integer}
+        alreadyAssigned: {type: integer}
+        sent: {type: [boolean, "null"]}
+        message: {type: string}
+    TrainingAssignResults:
+      type: object
+      additionalProperties: false
+      required: [results]
+      properties:
+        results: {type: array, items: {$ref: "#/components/schemas/TrainingAssignResult"}}
+    TrainingAgentProgress:
+      type: object
+      additionalProperties: false
+      required: [agentId, name, email, agentStatus, completed, total, status, secondsSpent, lastActivityAt, emailStatus, emailMessage, emailAt]
+      properties:
+        agentId: {type: string, format: uuid}
+        name: {type: string}
+        email: {type: string}
+        agentStatus: {type: string, enum: [Active, Inactive]}
+        completed: {type: integer}
+        total: {type: integer}
+        status: {type: string, enum: [none, not_started, in_progress, completed]}
+        secondsSpent: {type: integer}
+        lastActivityAt: {type: [string, "null"], format: date-time}
+        emailStatus: {type: [string, "null"], enum: [pending, sent, failed, null]}
+        emailMessage: {type: [string, "null"]}
+        emailAt: {type: [string, "null"], format: date-time}
+    TrainingProgressPage:
+      type: object
+      additionalProperties: false
+      required: [items, total, page, pageSize, totalPages]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/TrainingAgentProgress"}}
+        total: {type: integer}
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalPages: {type: integer}
+    TrainingAgentMaterial:
+      type: object
+      additionalProperties: false
+      required: [assignmentId, materialId, title, kind, provider, materialStatus, selfConfirmed, status, assignedAt, firstOpenedAt, lastViewedAt, secondsSpent, percentWatched, completedAt]
+      properties:
+        assignmentId: {type: string, format: uuid}
+        materialId: {type: string, format: uuid}
+        title: {type: string}
+        kind: {type: string, enum: [video, document]}
+        provider: {type: [string, "null"], enum: [youtube, vimeo, other, null]}
+        materialStatus: {type: string, enum: [Active, Inactive]}
+        selfConfirmed: {type: boolean}
+        status: {type: string, enum: [not_started, in_progress, completed]}
+        assignedAt: {type: string, format: date-time}
+        firstOpenedAt: {type: [string, "null"], format: date-time}
+        lastViewedAt: {type: [string, "null"], format: date-time}
+        secondsSpent: {type: integer}
+        percentWatched: {type: [integer, "null"]}
+        completedAt: {type: [string, "null"], format: date-time}
+    TrainingHistoryEvent:
+      type: object
+      additionalProperties: false
+      required: [id, event, title, at, by, seconds]
+      properties:
+        id: {type: integer}
+        event: {type: string, enum: [assigned, removed, opened, completed, email_sent, email_failed]}
+        title: {type: [string, "null"]}
+        at: {type: string, format: date-time}
+        by: {type: [string, "null"]}
+        seconds: {type: [integer, "null"]}
+    TrainingHistoryPage:
+      type: object
+      additionalProperties: false
+      required: [items, total, page, pageSize, totalPages]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/TrainingHistoryEvent"}}
+        total: {type: integer}
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalPages: {type: integer}
+    AgentTrainingDetail:
+      type: object
+      additionalProperties: false
+      required: [agent, materials, history]
+      properties:
+        agent: {$ref: "#/components/schemas/TrainingAgentProgress"}
+        materials: {type: array, items: {$ref: "#/components/schemas/TrainingAgentMaterial"}}
+        history: {$ref: "#/components/schemas/TrainingHistoryPage"}
+    MyTrainingItem:
+      type: object
+      additionalProperties: false
+      required: [assignmentId, title, description, kind, provider, videoId, url, fileName, fileType, fileSize, selfConfirmed, status, percentWatched, positionSeconds, contentOpened, completedAt]
+      properties:
+        assignmentId: {type: string, format: uuid}
+        title: {type: string}
+        description: {type: string}
+        kind: {type: string, enum: [video, document]}
+        provider: {type: [string, "null"], enum: [youtube, vimeo, other, null]}
+        videoId: {type: [string, "null"]}
+        url: {type: [string, "null"]}
+        fileName: {type: [string, "null"]}
+        fileType: {type: [string, "null"]}
+        fileSize: {type: [integer, "null"]}
+        selfConfirmed: {type: boolean}
+        status: {type: string, enum: [not_started, in_progress, completed]}
+        percentWatched: {type: [integer, "null"]}
+        positionSeconds: {type: number}
+        contentOpened: {type: boolean}
+        completedAt: {type: [string, "null"], format: date-time}
+    MyTraining:
+      type: object
+      additionalProperties: false
+      required: [items, total, completed]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/MyTrainingItem"}}
+        total: {type: integer}
+        completed: {type: integer}
+    MyTrainingView:
+      type: object
+      additionalProperties: false
+      required: [viewId, item]
+      properties:
+        viewId: {type: string, format: uuid}
+        item: {$ref: "#/components/schemas/MyTrainingItem"}
+    MyTrainingProgressInput:
+      type: object
+      additionalProperties: false
+      required: [viewId]
+      properties:
+        viewId: {type: string, format: uuid}
+        seconds: {type: number, minimum: 0, maximum: 3600}
+        ranges: {type: array, maxItems: 20, items: {type: array, minItems: 2, maxItems: 2, items: {type: number}}}
+        position: {type: [number, "null"], minimum: 0, maximum: 86400}
+        duration: {type: [number, "null"], exclusiveMinimum: 0, maximum: 86400}

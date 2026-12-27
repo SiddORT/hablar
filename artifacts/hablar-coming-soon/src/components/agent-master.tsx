@@ -6,13 +6,14 @@ import {
   resendExpiredAgentInvitations, getAdminSession,
   type Agent, type AgentInput, type AgentPage, type BulkAgentInvitationItemResult,
 } from '@workspace/api-client-react';
-import { Headphones, Mail, Pencil, Plus, Power, RefreshCw, Search, X } from 'lucide-react';
+import { GraduationCap, Headphones, Mail, Pencil, Plus, Power, RefreshCw, Search, X } from 'lucide-react';
 import { AgentForm, formatMobile } from '@/components/agent-form';
 import { DialogHeading } from '@/components/admin-dialogs';
 import { RowActions } from '@/components/row-actions';
 import { TablePager } from '@/components/table-pager';
 import { AuditCell } from '@/components/audit-cell';
 import { Rainbow } from '@/components/rainbow-text';
+import { AssignDialog, WHY_ACTIVE, type AssignAgent } from '@/components/training/assign-dialog';
 
 type Filter = 'All' | 'Active' | 'Inactive';
 const WRITE = { headers: { 'X-Hablar-Intent': 'admin' }, credentials: 'same-origin' as const };
@@ -43,6 +44,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [confirmingBulk, setConfirmingBulk] = useState(false);
   const [bulkSending, setBulkSending] = useState(false);
+  const [assigning, setAssigning] = useState<AssignAgent[] | null>(null);
   const [bulkResults, setBulkResults] = useState<Array<BulkAgentInvitationItemResult & { name: string }> | null>(null);
   const bulkBusy = useRef(false);
   const pendingIds = useRef(new Set<string>());
@@ -241,6 +243,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
   const curPage = data?.page ?? page;
   const totalPages = Math.max(1, data?.totalPages ?? 1);
   const startRow = (curPage - 1) * (data?.pageSize ?? pageSize);
+  const chosenForTraining = items.filter((agent) => agent.status === 'Active' && selectedIds.has(agent.id));
   const eligibleItems = invitationExpired
     ? items.filter((agent) => agent.status === 'Active' && agent.invitationExpired)
     : [];
@@ -338,6 +341,15 @@ export function AgentMaster({ onAuthLost, when }: Props) {
         )}
       </div>
 
+      <div className="ag-bulk-controls ag-training-controls" role="group" aria-label="Training actions">
+        <span className="aw-muted" data-testid="text-selected-training-count">{chosenForTraining.length} selected</span>
+        <button type="button" className="aw-btn" disabled={!chosenForTraining.length || loading}
+          onClick={() => setAssigning(chosenForTraining.map(({ id, name }) => ({ id, name })))} data-testid="button-assign-selected-training">
+          <GraduationCap size={14} aria-hidden="true" /> Assign training
+        </button>
+        <span className="aw-muted">{WHY_ACTIVE}</span>
+      </div>
+
       {bulkResults && (
         <section className="ag-bulk-results" aria-label="Bulk invitation results"
           data-testid="bulk-invitation-results">
@@ -376,6 +388,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
           <div className={`aw-table-wrap${loading ? ' lm-stale' : ''}`} role="region" aria-label="Agents table" tabIndex={0}>
             <table className="aw-table lm-table mt-table ag-table">
               <colgroup>
+                <col className="ag-col-select" />
                 <col className="mt-sr" />
                 <col className="ag-col-name" />
                 <col className="ag-col-mobile" />
@@ -388,7 +401,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
               </colgroup>
               <thead>
                 <tr>
-                  {invitationExpired && <th scope="col">Select</th>}
+                  <th scope="col">Select</th>
                   <th scope="col">Sr. No.</th>
                   <th scope="col">Name</th>
                   <th scope="col">Mobile</th>
@@ -402,29 +415,27 @@ export function AgentMaster({ onAuthLost, when }: Props) {
               </thead>
               <tbody>
                 {showSkeleton
-                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: invitationExpired ? 10 : 9 }, (_, j) => <td key={j}><i /></td>)}</tr>)
+                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 10 }, (_, j) => <td key={j}><i /></td>)}</tr>)
                   : items.map((agent, i) => {
                     const rowBusy = busyIds.has(agent.id);
                     const sending = sendingIds.has(agent.id);
                     const saving = rowBusy && !sending;
                     return (
                       <tr key={agent.id} data-testid={`row-agent-${agent.id}`}>
-                        {invitationExpired && (
-                          <td className="ag-select-cell">
-                            {agent.status === 'Active' && agent.invitationExpired && (
-                              <input type="checkbox" checked={selectedIds.has(agent.id)}
-                                disabled={loading || bulkSending || rowBusy}
-                                aria-label={`Select ${agent.name} for invitation resend`}
-                                data-testid={`checkbox-resend-agent-${agent.id}`}
-                                onChange={(event) => setSelectedIds((current) => {
-                                  const next = new Set(current);
-                                  if (event.target.checked) next.add(agent.id);
-                                  else next.delete(agent.id);
-                                  return next;
-                                })} />
-                            )}
-                          </td>
-                        )}
+                        <td className="ag-select-cell">
+                          <input type="checkbox" checked={selectedIds.has(agent.id)}
+                            disabled={agent.status !== 'Active' || loading || bulkSending || rowBusy}
+                            title={agent.status !== 'Active' ? WHY_ACTIVE : undefined}
+                            aria-label={`Select ${agent.name}`}
+                            data-testid={invitationExpired && agent.invitationExpired && agent.status === 'Active'
+                              ? `checkbox-resend-agent-${agent.id}` : `checkbox-select-agent-${agent.id}`}
+                            onChange={(event) => setSelectedIds((current) => {
+                              const next = new Set(current);
+                              if (event.target.checked) next.add(agent.id);
+                              else next.delete(agent.id);
+                              return next;
+                            })} />
+                        </td>
                         <td className="lm-sr">{startRow + i + 1}</td>
                         <td className="lm-name ag-name">
                           <span className="ag-agent-name">{agent.name}</span>
@@ -472,6 +483,11 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                                 label: sending ? 'Sending…' : agent.lastInvitedAt ? 'Resend invitation' : 'Send invitation',
                                 ariaLabel: `${agent.lastInvitedAt ? 'Resend' : 'Send'} invitation to ${agent.name}`,
                                 onSelect: () => void invite(agent),
+                              }] : []),
+                              ...(agent.status === 'Active' ? [{
+                                id: 'training', tone: 'events' as const, icon: GraduationCap, label: 'Assign training',
+                                ariaLabel: `Assign training to ${agent.name}`, testId: `button-training-agent-${agent.id}`,
+                                onSelect: () => setAssigning([{ id: agent.id, name: agent.name }]),
                               }] : []),
                               {
                                 id: 'edit', tone: 'edit', icon: Pencil, label: 'Edit', ariaLabel: `Edit ${agent.name}`, testId: `button-edit-agent-${agent.id}`,
@@ -527,6 +543,9 @@ export function AgentMaster({ onAuthLost, when }: Props) {
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
+
+      <AssignDialog agents={assigning} onAuthLost={onAuthLost} onClose={() => setAssigning(null)}
+        onAssigned={() => setSelectedIds(new Set())} />
 
       <AlertPrimitive.Root open={confirmingBulk} onOpenChange={(open) => {
         if (!open && !bulkSending) setConfirmingBulk(false);

@@ -209,9 +209,24 @@ class RegistrationSignInTests(unittest.IsolatedAsyncioTestCase):
     async def test_caller_code_sign_in_without_a_password(self):
         await self.register_caller()
         await self.pool.execute("DELETE FROM caller_credentials")  # Registered before passwords.
-        unknown = await self.request_sign_in("nobody@example.com")
-        self.code_send.assert_not_awaited()
-        known = await self.request_sign_in()
+        with patch.object(caller_auth, "deliver_code", wraps=caller_auth.deliver_code) as delivery:
+            unknown = await self.request_sign_in("nobody@example.com")
+            unknown_row = await self.pool.fetchrow(
+                "SELECT * FROM caller_sign_in_codes WHERE email_lookup_hash=$1",
+                caller_auth.code_address("nobody@example.com"))
+            self.code_send.assert_not_awaited()
+            known = await self.request_sign_in()
+            known_row = await self.pool.fetchrow(
+                "SELECT * FROM caller_sign_in_codes WHERE email_lookup_hash=$1",
+                caller_auth.code_address(EMAIL))
+        self.assertEqual(delivery.await_count, 2)
+        self.assertIsNone(delivery.await_args_list[0].args[2])
+        self.assertEqual(delivery.await_args_list[1].args[2], EMAIL)
+        self.assertEqual((unknown_row["sends"], known_row["sends"]), (1, 1))
+        self.assertIsNone(unknown_row["code_digest"])
+        self.assertIsNone(unknown_row["expires_at"])
+        self.assertIsNotNone(known_row["code_digest"])
+        self.code_send.assert_awaited_once()
         self.assertEqual(unknown[:2], known[:2])
         code = self.code_from(self.code_send)
         self.assertEqual((await self.request_sign_in())[0], 429)

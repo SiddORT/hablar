@@ -79,10 +79,11 @@ async def reserve_send(pool, table: str, address: bytes) -> None:
             "WHERE email_lookup_hash=$1", address, at, started, sends + 1)
 
 
-async def store_code(conn, table: str, address: bytes, digest: bytes) -> None:
+async def store_code(conn, table: str, address: bytes, digest: bytes | None) -> None:
+    expires_at = now() + CODE_LIFETIME if digest is not None else None
     await conn.execute(
         f"UPDATE {table} SET code_digest=$2,expires_at=$3,attempts=0 WHERE email_lookup_hash=$1",
-        address, digest, now() + CODE_LIFETIME)
+        address, digest, expires_at)
 
 
 async def send_registration_code(pool, *, table, event, recipient, address, digest_of, send, who):

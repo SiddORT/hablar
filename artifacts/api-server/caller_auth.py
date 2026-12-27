@@ -148,6 +148,8 @@ async def login(request: Request, payload: CallerLoginInput):
 
 
 async def deliver_code(mail_config, template, recipient, code):
+    if recipient is None or code is None:
+        return
     try:
         await send_email(mail_config, code_message("caller_sign_in_code", recipient, template, code))
     except Exception:
@@ -173,10 +175,13 @@ async def request_sign_in_code(request: Request, payload: CallerSignInCodeReques
     async with pool.acquire() as conn, conn.transaction():
         exists = await conn.fetchval(
             "SELECT 1 FROM listeners WHERE email_lookup_hash=$1", account_hash(email))
-        if exists:
-            code = new_code()
-            await store_code(conn, CODES, address, code_digest(address, code))
-            background_tasks.add_task(deliver_code, config, template, email, code)
+        code = new_code()
+        digest = code_digest(address, code)
+        # Keep the code-state write and post-response task on both paths. Unknown
+        # addresses retain a cleared code row and never receive a message.
+        await store_code(conn, CODES, address, digest if exists else None)
+        background_tasks.add_task(
+            deliver_code, config, template, email if exists else None, code if exists else None)
     return JSONResponse(sent_response(CODE_REPLY), status_code=202, background=background_tasks)
 
 

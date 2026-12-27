@@ -213,8 +213,17 @@ UAT, as described below. It does not target LIVE.
 ## UAT deployment checks
 
 After validation and publication on `main`, the `deploy` job SSHs on port `3141`
-and runs `./deployscripts/deploy.sh '<full github.sha>'` in
-`/var/www/uat-landing.hablar.co.in`. It then fails unless:
+and streams the reviewed, version-controlled `scripts/deploy-uat.sh` to Bash in
+`/var/www/uat-landing.hablar.co.in`. The script validates the full commit SHA,
+locks against concurrent deployments, sets both image references to
+`ghcr.io/siddort/hablar-api:sha-<full-commit-sha>` and
+`ghcr.io/siddort/hablar-website:sha-<full-commit-sha>`, pulls both images,
+applies migrations, and recreates the `api` and `website` containers without
+building images. It uses the VPS's existing Compose file and `.env`; it does
+not replace the VPS script file, settings, certificate mount, or volumes. The
+legacy `deployscripts/deploy.sh` remains untouched and is no longer called by
+this workflow. The deploy step then checks website health, and the workflow
+fails unless:
 
 - `scripts/verify-deployment.sh`, piped to the VPS over SSH, finds exactly one
   `api` and one `website` container in Compose project `hablar`, both healthy and
@@ -226,25 +235,24 @@ The check prints only container state, restart count, exit code and revision,
 never logs or environment values. A newer push waits for a running deployment
 instead of cancelling it.
 
-Before relying on a deployment, an operator with VPS access must confirm:
+For a deployment, an operator with VPS access should confirm:
 
-1. `deployscripts/deploy.sh` (not in this repository) pulls the
-   `sha-<commit>` images for **both** services and recreates the containers,
-   for example by setting `API_IMAGE` and `WEBSITE_IMAGE` to those tags. A plain
-   restart, or an unverified `:main` tag, is not enough.
-2. The deploy user can run `docker` without `sudo`.
-3. The VPS `compose.yaml` matches this repository's copy, and its `.env` has the
-   required settings.
-4. Which migrations in `lib/db/drizzle/` (through
+1. The deploy user can run `docker` and `flock` without `sudo`.
+2. The VPS `compose.yaml` matches this repository's copy, and its `.env` has
+   the required settings. The script does not rewrite existing environment
+   values.
+3. Which migrations in `lib/db/drizzle/` (through
    `0025_coin_plans_and_expiry.sql`) are pending on the UAT database. Applied ones
    are listed in `public.hablar_schema_migrations`:
    `SELECT name FROM public.hablar_schema_migrations ORDER BY name;`
-5. Apply pending migrations **only after a verified database backup**, with the
-   existing tool from the new commit's API image:
-   `docker compose run --rm --no-deps api python migrate.py apply`
-   (with `API_IMAGE` set to that commit's tag). Never use a schema push, and keep
-   the existing `SESSION_SECRET`. A database that has tables but no migration
-   history needs `migrate.py setup`; see `docs/admin-auth.md`.
+4. The checked-in UAT script retains the existing behavior of applying
+   pending migrations automatically during deployment. It does not verify that
+   a database backup exists. Confirm a verified backup before a `main` push
+   that may apply migrations. The script runs
+   `docker compose run --rm --no-deps api python migrate.py apply` using the
+   commit-tagged API image. Never use a schema push, and keep the existing
+   `SESSION_SECRET`. A database that has tables but no migration history needs
+   `migrate.py setup`; see `docs/admin-auth.md`.
 
 The API reads database tables at startup, so missing migrations can make the
 health verification fail.

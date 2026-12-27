@@ -147,7 +147,7 @@ jobs:
             -o BatchMode=yes \
             -o StrictHostKeyChecking=yes \
             "$VPS_USER@$VPS_HOST" \
-            "cd /var/www/uat-landing.hablar.co.in && ./deployscripts/deploy.sh '$COMMIT_SHA'"
+            "bash -s -- '$COMMIT_SHA'" < scripts/deploy-uat.sh
 
       - name: Verify deployed containers
         env:

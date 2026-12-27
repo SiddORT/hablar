@@ -4,12 +4,13 @@ import {
   getListenerLanguages, registerListener, sendListenerCode, ListenerGender,
   type ListenerInput, type ListenerLanguageList,
 } from '@workspace/api-client-react';
-import { ArrowLeft, ArrowUpRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { ageFrom, dialCode, today } from '@/components/agent-form';
 import { BrandLogo } from '@/components/brand-logo';
 import { playCodeResult } from '@/components/code-result';
 import { NewPasswordFields } from '@/components/new-password-fields';
 import { CountryPicker } from '@/components/country-picker';
+import { FormStepHeading, useFormSteps } from '@/components/form-steps';
 import { PortalShell } from '@/components/portal-shell';
 import { Rainbow } from '@/components/rainbow-text';
 import { ThemedSelect } from '@/components/themed-select';
@@ -22,6 +23,7 @@ import '@/components/agent-form.css';
 const MINIMUM_AGE = 18;
 const AGE_RULE = `Callers must be at least ${MINIMUM_AGE} years old.`;
 const GENDERS = Object.values(ListenerGender).map((value) => ({ value, label: value }));
+const STEPS = ['About you', 'Language & password'];
 
 type Field = 'firstName' | 'lastName' | 'email' | 'mobile' | 'gender' | 'dateOfBirth' | 'languageId' | 'password' | 'confirmPassword' | 'consent' | 'code';
 type Problem = { field: Field | ''; message: string };
@@ -59,7 +61,6 @@ export default function ListenerRegisterPage() {
   const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState<'' | 'send' | 'verify'>('');
   const pending = useRef(false);
-  const form = useRef<HTMLFormElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
@@ -99,6 +100,23 @@ export default function ListenerRegisterPage() {
     heading.current?.scrollIntoView({ block: 'nearest' });
   }, [stage]);
 
+  // Declared after the stage effect, so a field to be fixed takes focus from the heading.
+  const { step, stepHeading, goTo, back, showField } = useFormSteps({
+    stateName: 'callerRegistrationKey',
+    focusField: (name) => document.getElementById(`listener-${name}`)?.focus(),
+  });
+
+  // The browser's Back button leaves the code screen for the form, which is kept as it was.
+  useEffect(() => {
+    const leaveCode = () => {
+      setStage((current) => (current === 'code' ? 'details' : current));
+      // A message about the code belongs to the screen being left.
+      setProblem((current) => (current?.field === 'code' ? null : current));
+    };
+    window.addEventListener('popstate', leaveCode);
+    return () => window.removeEventListener('popstate', leaveCode);
+  }, []);
+
   function go(next: typeof stage) {
     moved.current = true;
     setStage(next);
@@ -123,8 +141,10 @@ export default function ListenerRegisterPage() {
     languageId: values.languageId, consent: true,
   });
 
-  function detailsProblem(): Problem | null {
-    const found = (field: Field, message: string): Problem => ({ field, message });
+  const found = (field: Field, message: string): Problem => ({ field, message });
+
+  /** Step 1: about the caller. */
+  function aboutProblem(): Problem | null {
     if (!values.firstName.trim()) return found('firstName', 'Enter your first name.');
     if (!values.lastName.trim()) return found('lastName', 'Enter your last name.');
     const typed = values.mobile.trim();
@@ -141,6 +161,11 @@ export default function ListenerRegisterPage() {
     const age = ageFrom(values.dateOfBirth);
     if (age === null) return found('dateOfBirth', 'Enter a valid date of birth.');
     if (age < MINIMUM_AGE) return found('dateOfBirth', AGE_RULE);
+    return null;
+  }
+
+  /** Step 2: language, password and consent. */
+  function accountProblem(): Problem | null {
     if (!values.languageId) return found('languageId', 'Choose your language preference.');
     const weak = passwordProblem(passwords.password);
     if (weak) return found('password', weak);
@@ -149,9 +174,15 @@ export default function ListenerRegisterPage() {
     return null;
   }
 
-  function reject(found: Problem) {
-    setProblem(found);
-    if (found.field) document.getElementById(`listener-${found.field}`)?.focus();
+  function reject(problem: Problem, onStep: number) {
+    setProblem(problem);
+    if (problem.field) showField(problem.field, onStep);
+  }
+
+  /** The step 1 field a server refusal is about, if any. */
+  function refusedField(status: number | undefined, message: string): Field | '' {
+    if (status === 409) return /mobile number/i.test(message) ? 'mobile' : 'email';
+    return status === 422 && /years old/i.test(message) ? 'dateOfBirth' : '';
   }
 
   /** A language can be withdrawn while the form is open. */
@@ -179,24 +210,40 @@ export default function ListenerRegisterPage() {
       const retry = Number(headers?.get('Retry-After'));
       if (status === 429 && retry > 0) setResendAt(Date.now() + retry * 1000);
       if (status === 422 && await languageWithdrawn()) go('details');
-      setProblem({ field: '', message: explain(error, 'The code could not be sent. Please try again.') });
+      const message = explain(error, 'The code could not be sent. Please try again.');
+      const field = refusedField(status, message);
+      if (field) go('details');
+      reject({ field, message }, 1);
     } finally {
       pending.current = false; setBusy('');
     }
   }
 
   function submitDetails() {
-    const found = detailsProblem();
-    if (found) return reject(found);
+    const about = aboutProblem();
+    if (about) return reject(about, 1);
+    const account = accountProblem();
+    if (account) return reject(account, 2);
     setProblem(null);
     // A code just sent to this address still works, so there is nothing new to send.
     if (wait > 0 && input().email === sentTo) return go('code');
     void send(false);
   }
 
+  function next() {
+    const about = aboutProblem();
+    if (about) return reject(about, 1);
+    setProblem(null);
+    goTo(2);
+  }
+
   async function verify() {
     if (pending.current) return;
-    if (!/^\d{6}$/.test(code)) return reject({ field: 'code', message: 'Enter the six-digit code from the email.' });
+    if (!/^\d{6}$/.test(code)) {
+      setProblem({ field: 'code', message: 'Enter the six-digit code from the email.' });
+      document.getElementById('listener-code')?.focus();
+      return;
+    }
     pending.current = true; setBusy('verify'); setProblem(null); setNotice('');
     try {
       const result = await registerListener({ ...input(), code, password: passwords.password });
@@ -218,7 +265,10 @@ export default function ListenerRegisterPage() {
       }
       const wrongCode = status === 422 && /\bcode\b/i.test(message);
       if (wrongCode) playCodeResult('error');
-      setProblem({ field: wrongCode ? 'code' : '', message });
+      const field = refusedField(status, message);
+      if (field) go('details');
+      if (field) reject({ field, message }, 1);
+      else setProblem({ field: wrongCode ? 'code' : '', message });
     } finally {
       pending.current = false; setBusy('');
     }
@@ -227,6 +277,8 @@ export default function ListenerRegisterPage() {
   function submit(event: FormEvent) {
     event.preventDefault();
     if (stage === 'code') void verify();
+    // Enter and the Next button both land here on step 1.
+    else if (step === 1) next();
     else submitDetails();
   }
 
@@ -257,11 +309,11 @@ export default function ListenerRegisterPage() {
             <BrandLogo src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`} alt="HABLAR — Your safe space to express" />
           </Link>
         </div>
-        <div className="agent-card">
+        <div className="agent-card listener-card">
           <div className="register-intro">
             <span className="section-kicker">Callers</span>
             <h1 id="listener-register-heading" ref={heading} tabIndex={-1}><Rainbow>{title}</Rainbow></h1>
-            {stage === 'details' && !unavailable && <p>Tell us about yourself. Every field is needed unless marked optional.</p>}
+            {stage === 'details' && !unavailable && <p className="listener-intro">Tell us about yourself. Every field is needed unless marked optional.</p>}
             {stage === 'code' && <p data-testid="text-listener-sent">We emailed a six-digit code to <strong>{sentTo}</strong>. It works for {minutes} minutes. Check your spam folder if you cannot see it.</p>}
           </div>
 
@@ -282,9 +334,11 @@ export default function ListenerRegisterPage() {
           ) : unavailable && stage === 'details' ? (
             <p className="form-status form-status--error" role="status" data-testid="text-listener-unavailable">Caller registration is unavailable right now. Please check back later.</p>
           ) : (
-            <form ref={form} className="agent-form agent-form--stepped listener-form" onSubmit={submit} noValidate>
+            <form className="agent-form agent-form--stepped listener-form" onSubmit={submit} noValidate>
               {stage === 'details' ? (
                 <>
+                  <FormStepHeading step={step} names={STEPS} headingRef={stepHeading} testId="text-listener-step" />
+                  {step === 1 && <>
                   <div className="agent-field listener-field--half">
                     <label htmlFor="listener-firstName">First name</label>
                     <input {...typed('firstName')} maxLength={100} autoComplete="given-name" required />
@@ -300,11 +354,11 @@ export default function ListenerRegisterPage() {
                       <input {...typed('mobile')} type="tel" maxLength={16} autoComplete="tel-national" />
                     </div>
                   </div>
-                  <div className="agent-field agent-field--wide">
+                  <div className="agent-field listener-field--email">
                     <label htmlFor="listener-email">Email</label>
                     <input {...typed('email')} type="email" maxLength={254} autoComplete="email" required />
                   </div>
-                  <div className="agent-field agent-field--wide">
+                  <div className="agent-field listener-field--gender">
                     <label htmlFor="listener-gender">Gender</label>
                     <ThemedSelect {...attributes('gender')} value={values.gender} options={GENDERS} placeholder="Choose one" onChange={(value) => set('gender', value)} />
                   </div>
@@ -316,7 +370,9 @@ export default function ListenerRegisterPage() {
                     <label htmlFor="listener-age">Age</label>
                     <input id="listener-age" className="agent-input" value={age ?? ''} readOnly data-testid="input-listener-age" />
                   </div>
-                  <p className={`agent-hint agent-field--wide${age !== null && age < MINIMUM_AGE ? ' is-error' : ''}`} data-testid="text-listener-age-rule">{AGE_RULE}</p>
+                  <p className={`agent-hint listener-age-rule${age !== null && age < MINIMUM_AGE ? ' is-error' : ''}`} data-testid="text-listener-age-rule">{AGE_RULE}</p>
+                  </>}
+                  {step === 2 && <>
                   <div className="agent-field agent-field--wide">
                     <label htmlFor="listener-languageId">Language preference</label>
                     <ThemedSelect {...attributes('languageId')} value={values.languageId} placeholder="Choose a language"
@@ -330,11 +386,25 @@ export default function ListenerRegisterPage() {
                       onChange={(event) => { setConsent(event.target.checked); setProblem(null); }} />
                     <span>I have read the <a href={`${import.meta.env.BASE_URL}privacy#caller-registration`} target="_blank" rel="noreferrer">Privacy Policy</a> and consent to HABLAR processing my personal details to register me as a caller, under India&apos;s DPDP Act and the GDPR where applicable.</span>
                   </label>
+                  </>}
                   {error}
                   <div className="agent-actions agent-field--wide">
-                    <button type="submit" className="button-primary" disabled={!!busy} data-testid="button-listener-send">
-                      {busy ? 'Sending…' : 'Email me a code'} <ArrowUpRight size={17} aria-hidden="true" />
-                    </button>
+                    {step === 1 ? (
+                      <button key="next" type="submit" className="button-primary" data-testid="button-listener-next">
+                        Next <ArrowRight size={17} aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <>
+                        {/* A message from the server stays, so the caller can see what to fix. */}
+                        <button key="previous" type="button" className="agent-back" disabled={!!busy} data-testid="button-listener-previous"
+                          onClick={() => { setProblem((current) => (current?.field ? null : current)); back(); }}>
+                          <ArrowLeft size={16} aria-hidden="true" /> Back
+                        </button>
+                        <button key="send" type="submit" className="button-primary" disabled={!!busy} data-testid="button-listener-send">
+                          {busy ? 'Sending…' : 'Email me a code'} <ArrowUpRight size={17} aria-hidden="true" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </>
               ) : (

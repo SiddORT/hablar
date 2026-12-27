@@ -1,13 +1,13 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { getPincode, type Agent, type AgentInput } from '@workspace/api-client-react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { CountryPicker, phoneCountries } from '@/components/country-picker';
+import { FormStepHeading, useFormSteps } from '@/components/form-steps';
 import { LocationPicker } from '@/components/location-picker';
 import { NewPasswordFields } from '@/components/new-password-fields';
 import { passwordProblem } from '@/lib/password';
 import { listedName, useLocations } from '@/lib/locations';
 import './agent-form.css';
-import { Rainbow } from '@/components/rainbow-text';
 
 // Mirrors MINIMUM_AGE in the API, which enforces it.
 const MINIMUM_AGE = 18;
@@ -82,12 +82,7 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   const [saving, setSaving] = useState(false);
   const [consent, setConsent] = useState(false);
   const [passwords, setPasswords] = useState({ password: '', confirmPassword: '' });
-  const [step, setStep] = useState(1);
-  const stepRef = useRef(1);
-  const historyKey = useId();
-  /** Where focus goes once the next step is on screen: a field name, or the step heading. */
-  const pendingFocus = useRef<string | null>(null);
-  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const { step, stepHeading, goTo, back: previousStep } = useFormSteps({ stateName: 'agentRegistrationKey', enabled: !!twoStep, focusField });
   const busy = useRef(false);
   const request = useRef<AbortController | null>(null);
   /** The state and city as the last lookup returned them. */
@@ -101,46 +96,8 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
 
   useEffect(() => () => request.current?.abort(), []);
 
-  useEffect(() => {
-    if (!twoStep) return;
-    const onPopState = (event: PopStateEvent) => {
-      if (event.state?.agentRegistrationKey === historyKey) {
-        stepRef.current = 2;
-        pendingFocus.current = '';
-        setStep(2);
-      } else if (stepRef.current === 2) {
-        stepRef.current = 1;
-        pendingFocus.current = '';
-        setStep(1);
-      }
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, [historyKey, twoStep]);
-
-  useEffect(() => {
-    const target = pendingFocus.current;
-    if (target === null) return;
-    pendingFocus.current = null;
-    if (target) focusField(target);
-    else stepHeading.current?.focus();
-  }, [step]);
-
   function focusField(name: string) {
     (form.current?.elements.namedItem(name) as HTMLElement | null)?.focus();
-  }
-
-  function goTo(next: number, focus = '') {
-    if (twoStep && stepRef.current === 1 && next === 2) {
-      window.history.pushState(
-        { ...window.history.state, agentRegistrationKey: historyKey },
-        '',
-        window.location.href,
-      );
-    }
-    pendingFocus.current = focus;
-    stepRef.current = next;
-    setStep(next);
   }
 
   function set(field: keyof typeof values, value: string) {
@@ -335,11 +292,7 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   function back() {
     // A message from the server stays, so the applicant can see what to fix.
     setInvalid((current) => (current?.field ? null : current));
-    if (window.history.state?.agentRegistrationKey === historyKey) {
-      window.history.back();
-    } else {
-      goTo(1);
-    }
+    previousStep();
   }
 
   const age = ageFrom(values.dateOfBirth);
@@ -453,10 +406,7 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   return (
     <form ref={form} className={`agent-form${twoStep ? ' agent-form--stepped' : ''}`} onSubmit={submit} noValidate>
       {twoStep && (
-        <div className="agent-step agent-field--wide">
-          <h2 ref={stepHeading} tabIndex={-1} data-testid="text-agent-step"><Rainbow>Step {step} of {STEPS.length}<span className="agent-step__name"> · {STEPS[step - 1]}</span></Rainbow></h2>
-          <div className="agent-step__bar" aria-hidden="true">{STEPS.map((name, index) => <i key={name} className={index < step ? 'is-done' : ''} />)}</div>
-        </div>
+        <FormStepHeading step={step} names={STEPS} headingRef={stepHeading} testId="text-agent-step" />
       )}
       {!twoStep && <>{identityFields}{addressFields}{contactFields}</>}
       {twoStep && step === 1 && <>{identityFields}{contactFields}</>}

@@ -51,11 +51,13 @@ function problem(error: unknown, fallback: string) {
   return fallback;
 }
 
-export function AgentCard({ children, busy = false, split = false, kicker = 'Agent portal', phone = false }: { children: ReactNode; busy?: boolean; split?: boolean; kicker?: string; phone?: boolean }) {
+export function AgentCard({ children, busy = false, split = false, kicker = 'Agent portal', phone = false, phoneArtOnMobile = false }: {
+  children: ReactNode; busy?: boolean; split?: boolean; kicker?: string; phone?: boolean; phoneArtOnMobile?: boolean;
+}) {
   return (
     <PortalShell labelledBy="agent-heading" admin={!split} register={split}>
       {split ? (
-        <div className="register-split">
+        <div className={`register-split${phoneArtOnMobile ? ' register-split--phone-art-mobile' : ''}`}>
           <div className="register-art">
             <img className={`register-art__image${phone ? ' register-art__image--phone' : ''}`} src={phone ? phoneArt : listeningArt}
               alt={phone

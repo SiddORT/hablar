@@ -45,6 +45,42 @@ after(async () => {
 
 const json = (body, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
+test('caller sign-in artwork stays visible and within phone and tablet viewports', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+  t.after(() => page.close());
+  await page.route('**/api/caller/session', (route) => route.fulfill(json({ detail: 'Sign in to continue.' }, 401)));
+  await page.goto(`${appUrl}/portals/caller-login`);
+
+  const illustration = page.locator('.register-art__image--phone');
+  await illustration.evaluate((image) => image.decode());
+  for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 }]) {
+    await page.setViewportSize(viewport);
+    const framing = await illustration.evaluate((image) => {
+      const imageRect = image.getBoundingClientRect();
+      const artRect = image.parentElement.getBoundingClientRect();
+      return {
+        display: getComputedStyle(image).display,
+        naturalWidth: image.naturalWidth,
+        objectFit: getComputedStyle(image).objectFit,
+        objectPosition: getComputedStyle(image).objectPosition,
+        image: { left: imageRect.left, right: imageRect.right, width: imageRect.width, height: imageRect.height },
+        art: { left: artRect.left, right: artRect.right, width: artRect.width, height: artRect.height },
+        documentWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+      };
+    });
+
+    assert.notEqual(framing.display, 'none', `illustration is hidden at ${viewport.width}px`);
+    assert.ok(framing.naturalWidth > 0, `illustration did not load at ${viewport.width}px`);
+    assert.equal(framing.objectFit, 'cover');
+    assert.match(framing.objectPosition, /65%|72%/);
+    assert.ok(framing.image.width > 0 && framing.image.height > 0, `illustration has no visible area at ${viewport.width}px`);
+    assert.ok(framing.image.left >= 0 && framing.image.right <= viewport.width, `illustration is clipped horizontally at ${viewport.width}px`);
+    assert.ok(framing.art.left >= 0 && framing.art.right <= viewport.width, `artwork panel is clipped horizontally at ${viewport.width}px`);
+    assert.ok(framing.documentWidth <= framing.viewportWidth, `page overflows horizontally at ${viewport.width}px`);
+  }
+});
+
 test('a caller signs in with an emailed code, sees the balance and signs out', async (t) => {
   const page = await browser.newPage({ reducedMotion: 'reduce' });
   t.after(() => page.close());

@@ -377,12 +377,13 @@ test('visible header artwork aligns with unchanged hero text across responsive b
     assert.ok(Math.abs(layout.headingLeft - expectedHeroLeft) < 1, `Hero must not move at ${width}px`);
     assert.ok(Math.abs(layout.visibleLogoLeft - layout.headingLeft) < 1, `Visible logo aligns with heading at ${width}px`);
     assert.ok(Math.abs(layout.visibleLogoLeft - layout.ledeLeft) < 1, `Visible logo aligns with supporting text at ${width}px`);
-    assert.equal(layout.logoWidth, width <= 680 ? 66 : 84, `Logo size is preserved at ${width}px`);
+    const expectedLogoWidth = width <= 680 ? 160 : Math.max(160, Math.min(176, width * .15));
+    assert.equal(layout.logoWidth, expectedLogoWidth, `Tagline-sized logo is shown at ${width}px`);
     assert.ok(layout.scrollWidth <= layout.viewportWidth, `No horizontal scrolling at ${width}px`);
     for (const control of layout.controls) {
       assert.ok(control.left >= 0 && control.right <= layout.viewportWidth + 1
         && control.top >= layout.headerTop && control.bottom <= layout.headerBottom + 1
-        && control.fitsContent, `Header control fits at ${width}px`);
+        && control.fitsContent, `Header control fits at ${width}px: ${JSON.stringify(control)}`);
     }
     for (let index = 1; index < layout.controls.length; index++) {
       const first = layout.controls[index - 1];

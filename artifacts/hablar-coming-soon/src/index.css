@@ -181,7 +181,7 @@ a { color: inherit; }
   width: min(1240px, calc(100% - 64px));
   margin: 0 auto;
   padding-left: 5.2%;
-  height: 120px;
+  height: 176px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -207,7 +207,7 @@ a { color: inherit; }
 }
 .brand-mini > .brand-logo { width: 100%; }
 .topbar .brand-mini {
-  --header-logo-width: 84px;
+  --header-logo-width: clamp(160px, 15vw, 176px);
   width: var(--header-logo-width);
   /* The unchanged 960px-wide PNG's first visible column is at x=119. */
   margin-left: calc(var(--header-logo-width) * -119 / 960);
@@ -215,6 +215,7 @@ a { color: inherit; }
   flex-shrink: 0;
   overflow: visible;
 }
+.topbar .brand-logo { margin: -13% 0 -21%; }
 .topbar .brand-logo__trademark { --brand-trademark-size: 11px; }
 .nav-links { display: flex; gap: 34px; align-items: center; font-size: 14px; font-weight: 700; }
 .nav-links a { text-decoration: none; transition: color .2s ease; }
@@ -764,7 +765,7 @@ a { color: inherit; }
   .site-loader__content--ready { opacity: 1; transform: none; }
 }
 @media (max-width: 850px) {
-  .topbar { padding-left: 4%; }
+  .topbar { height: 168px; padding-left: 4%; }
   .hero-inner { grid-template-columns: 1fr .8fr; padding: 28px 4%; }
   .hero::before { width: 560px; height: 560px; left: -210px; top: -50px; }
   .hero h1 { font-size: clamp(44px, 7vw, 65px); }
@@ -795,11 +796,11 @@ a { color: inherit; }
     font-size: 12px;
   }
   .launch-sticky-cta svg { width: 15px; height: 15px; }
-  .topbar { width: calc(100% - 40px); height: 96px; padding-left: 0; }
+  .topbar { width: calc(100% - 40px); height: auto; min-height: 160px; padding: 10px 0; padding-left: 0; flex-wrap: wrap; gap: 8px 12px; }
   .brand-mini { width: 54px; height: 67px; }
-  .topbar .brand-mini { --header-logo-width: 66px; }
+  .topbar .brand-mini { --header-logo-width: 160px; }
   .topbar .brand-logo__trademark { --brand-trademark-size: 9px; }
-  .nav-links { gap: 14px; font-size: 12px; }
+  .nav-links { width: 100%; justify-content: space-between; gap: 14px; font-size: 12px; }
   .nav-links .nav-plain { display: none; }
   .nav-links { flex-wrap: wrap; }
   .nav-cta { padding: 10px 14px; }

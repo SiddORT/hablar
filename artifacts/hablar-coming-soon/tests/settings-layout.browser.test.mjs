@@ -836,6 +836,19 @@ test('the coin design picker marks the saved design, reports save results and ke
   assert.deepEqual((await page.getByRole('group', { name: 'Coin design' }).locator('.aw-coin-option-name').allInnerTexts()).map((text) => text.trim()),
     ['Current Gold', 'Rainbow Ring', 'Colour Petals', 'Glass Token']);
 
+  await page.getByRole('radio', { name: /Colour Petals/ }).check();
+  await page.getByTestId('button-preview-coin-design').click();
+  const preview = page.getByRole('dialog', { name: 'Caller welcome preview' });
+  await preview.waitFor();
+  await preview.locator('[data-testid="hablar-coin"][data-design="petals"] svg').waitFor();
+  assert.match(await preview.getByTestId('text-welcome-coins').textContent(), /\+5\s+HABLAR coins/);
+  assert.match(await preview.getByTestId('text-coin-preview-note').textContent(), /No settings are saved and no coins are added/);
+  assert.equal(saves, 0, 'opening the preview does not save the design');
+  await page.getByTestId('button-close-coin-preview').click();
+  await preview.waitFor({ state: 'detached' });
+  await inUse('gold');
+  assert.ok(await page.getByRole('radio', { name: /Colour Petals/ }).isChecked(), 'the unsaved choice remains selected after preview');
+
   // Arrow keys move through the radio group.
   await page.getByRole('radio', { name: /Current Gold/ }).focus();
   await page.keyboard.press('ArrowRight');

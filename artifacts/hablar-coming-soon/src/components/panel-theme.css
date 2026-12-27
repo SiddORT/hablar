@@ -317,6 +317,12 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 .aw-coin-option-name { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 700; line-height: 1.35; }
 .aw-coin-option-name input { flex: none; margin: 0; accent-color: var(--theme-accent); }
 .aw-coin-picker > .aw-btn { justify-self: start; min-height: 44px; padding-inline: 20px; }
+.aw-coin-preview-dialog { width: min(520px, calc(100vw - 24px)); }
+.aw-coin-preview-stage { display: grid; justify-items: center; margin-top: 18px; padding: 16px 12px; border: 1px solid var(--theme-border); border-radius: 18px; background: var(--theme-surface-soft); }
+.aw-coin-preview-stage .welcome { width: 100%; margin: 0; }
+.aw-coin-preview-stage .welcome__coins { margin-top: 4px; }
+.aw-coin-preview-note { margin: 12px 0 18px; text-align: center; }
+.aw-coin-preview-dialog .lm-dialog-actions { margin-top: 0; }
 @container (max-width: 520px) {
   .aw-coin-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

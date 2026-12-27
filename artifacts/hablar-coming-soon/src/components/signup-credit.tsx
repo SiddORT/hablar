@@ -176,7 +176,7 @@ export function SignupCreditSettings({ onAuthLost, when }: Props) {
             formatValue={inUnits} when={when} />
         </div>
       </div>
-      <CoinDesignPicker onAuthLost={onAuthLost} />
+      <CoinDesignPicker onAuthLost={onAuthLost} previewCoins={credit.data.coins} />
       <form className="aw-settings-card-form" onSubmit={save} noValidate>
         <p className="aw-settings-note" data-testid="text-signup-credit-note">New callers receive these coins on registration. Changes do not affect existing balances or the expiry of coins already granted.</p>
         <p className="aw-muted" data-testid="text-signup-validity-current">Current expiry: {inUnits(asDuration(history.value, history.unit))}</p>

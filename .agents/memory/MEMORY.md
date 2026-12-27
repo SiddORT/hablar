@@ -18,3 +18,4 @@
 - [Rainbow headings](heading-rainbow.md) — new headings and popup titles must use the shared Rainbow wrapper
 - [Caller vs agent naming](caller-vs-agent-naming.md) — "listener" means agent; stored "listeners" sign-ups are callers.
 - [Page scroll measurement](page-scroll-measurement.md) — measure the app scroll container, not the document, for no-scroll checks
+- [Generated API client declarations](generated-api-client-declarations.md) — if TypeScript misses current API exports, rebuild the client project reference before diagnosing callers.

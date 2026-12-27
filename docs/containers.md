@@ -214,16 +214,36 @@ UAT, as described below. It does not target LIVE.
 
 After validation and publication on `main`, the `deploy` job SSHs on port `3141`
 and streams the reviewed, version-controlled `scripts/deploy-uat.sh` to Bash in
-`/var/www/uat-landing.hablar.co.in`. The script validates the full commit SHA,
-locks against concurrent deployments, sets both image references to
-`ghcr.io/siddort/hablar-api:sha-<full-commit-sha>` and
-`ghcr.io/siddort/hablar-website:sha-<full-commit-sha>`, pulls both images,
-applies migrations, and recreates the `api` and `website` containers without
-building images. It uses the VPS's existing Compose file and `.env`; it does
-not replace the VPS script file, settings, certificate mount, or volumes. The
-legacy `deployscripts/deploy.sh` remains untouched and is no longer called by
-this workflow. The deploy step then checks website health, and the workflow
-fails unless:
+`/var/www/uat-landing.hablar.co.in`. In order, the script:
+
+1. validates the full commit SHA and locks against concurrent deployments;
+2. pulls `ghcr.io/siddort/hablar-api:sha-<full-commit-sha>` and
+   `ghcr.io/siddort/hablar-website:sha-<full-commit-sha>`;
+3. stops, before any migration or container change, unless both images carry
+   that SHA in `org.opencontainers.image.revision`;
+4. tags the images of the running `api` and `website` containers as
+   `hablar-rollback-api:previous` and `hablar-rollback-website:previous`;
+5. applies migrations, then recreates `api` and `website` without building;
+6. checks website health locally, then the public website and `/api/healthz`.
+
+If starting the services or any of those checks fails, the script recreates
+**both** services from the previous images and the run still fails.
+**Database migrations are not reversed**, so the previous release then runs
+against the migrated database. There is nothing to restore if either service had
+no container beforehand. A restore that fails prints `RESTORE FAILED` and needs
+an operator. The workflow's own verification steps, which run after the script
+succeeds, report failures but do not restore.
+
+It uses the VPS's existing Compose file and `.env`; it does not replace the VPS
+script file, settings, certificate mount, or volumes. The legacy
+`deployscripts/deploy.sh` remains untouched and is no longer called by this
+workflow.
+
+Because the script is streamed to Bash on standard input, keep all of it inside
+its outer braces, so that no command can consume the remaining steps.
+`bash scripts/test-deploy-uat.sh` checks this, the revision check and the
+restore behaviour with stand-in commands; CI runs it before publishing.
+The workflow fails unless:
 
 - `scripts/verify-deployment.sh`, piped to the VPS over SSH, finds exactly one
   `api` and one `website` container in Compose project `hablar`, both healthy and
@@ -242,20 +262,69 @@ For a deployment, an operator with VPS access should confirm:
    the required settings. The script does not rewrite existing environment
    values.
 3. Which migrations in `lib/db/drizzle/` (through
-   `0025_coin_plans_and_expiry.sql`) are pending on the UAT database. Applied ones
+   `0026_signup_coin_validity_unit.sql`) are pending on the UAT database. Applied ones
    are listed in `public.hablar_schema_migrations`:
    `SELECT name FROM public.hablar_schema_migrations ORDER BY name;`
 4. The checked-in UAT script retains the existing behavior of applying
    pending migrations automatically during deployment. It does not verify that
    a database backup exists. Confirm a verified backup before a `main` push
    that may apply migrations. The script runs
-   `docker compose run --rm --no-deps api python migrate.py apply` using the
+   `docker compose run --rm --no-deps -T api python migrate.py apply` using the
    commit-tagged API image. Never use a schema push, and keep the existing
    `SESSION_SECRET`. A database that has tables but no migration history needs
    `migrate.py setup`; see `docs/admin-auth.md`.
 
 The API reads database tables at startup, so missing migrations can make the
 health verification fail.
+
+## Recovering the UAT run that stopped after migrations (commit 48f6504)
+
+The deploy of `48f6504` reported success but stopped at the migration step,
+leaving revision `7fa0001` running. Re-running that CI run would use the old
+script and fail again. A new push to `main` deploys the new commit, not
+`48f6504`.
+
+First, check the database and current site. That run very likely applied pending
+migrations while the old API kept running.
+
+1. On the VPS, list applied migrations and compare them with `lib/db/drizzle/`:
+   `SELECT name FROM public.hablar_schema_migrations ORDER BY name;`
+2. Confirm a verified database backup.
+3. Check `https://uat-landing.hablar.co.in/` and its `/api/healthz`, and that
+   sign-in works.
+
+To deploy exactly `48f6504`, run this from a checkout that contains the fixed
+script, using the deploy user and host. Skip it if a newer commit has since been
+deployed, because it would move UAT back.
+
+```sh
+SHA=48f6504747790b680f1bf6dc94769c99c495aaff
+ssh -p 3141 "$VPS_USER@$VPS_HOST" "bash -s -- '$SHA'" < scripts/deploy-uat.sh
+ssh -p 3141 "$VPS_USER@$VPS_HOST" "bash -s -- '$SHA'" < scripts/verify-deployment.sh
+```
+
+The first command should include these lines, in order, and exit 0:
+
+```text
+==> Starting deployment for commit 48f6504747790b680f1bf6dc94769c99c495aaff
+==> Pulling published images
+==> Checking image revisions
+==> Recording the running images
+==> Applying database migrations
+==> Starting application services
+==> Checking website health
+==> Checking public HTTPS endpoint
+==> Checking public API health
+==> Deployment successful for 48f6504747790b680f1bf6dc94769c99c495aaff
+```
+
+The second should print the following (restart counts should be 0) and exit 0:
+
+```text
+api: state=running/healthy restarts=0 exit_code=0 revision=48f6504747790b680f1bf6dc94769c99c495aaff
+website: state=running/healthy restarts=0 exit_code=0 revision=48f6504747790b680f1bf6dc94769c99c495aaff
+Containers are healthy and built from commit 48f6504747790b680f1bf6dc94769c99c495aaff.
+```
 
 ## UAT API email-asset rollout (operator action only)
 

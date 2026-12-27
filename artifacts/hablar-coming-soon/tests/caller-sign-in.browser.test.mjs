@@ -179,3 +179,39 @@ test('a caller stays on sign-in after a wrong password and enters the portal wit
   assert.equal(new URL(page.url()).pathname, '/portals/caller');
   assert.match(await page.getByTestId('text-caller-balance').innerText(), /50\s+HABLAR coins/);
 });
+
+test('a caller can retry password sign-in after a temporary server failure', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  let loginAttempts = 0;
+  let signedIn = false;
+  const session = {
+    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50,
+    idleExpiresAt: '2030-01-01T00:00:00Z', absoluteExpiresAt: '2030-01-01T00:00:00Z',
+  };
+  await page.route('**/api/caller/session', (route) => route.fulfill(
+    signedIn ? json(session) : json({ detail: 'Sign in to continue.' }, 401)));
+  await page.route('**/api/caller/login', (route) => {
+    loginAttempts += 1;
+    if (loginAttempts === 1) return route.fulfill(json({ detail: 'Service temporarily unavailable.' }, 500));
+    signedIn = true;
+    return route.fulfill(json(session));
+  });
+
+  await page.goto(`${appUrl}/portals/caller-login`);
+  await page.getByRole('heading', { name: 'Caller sign in' }).waitFor();
+  await page.getByTestId('input-caller-email').fill('asha@example.com');
+  await page.getByTestId('input-caller-password').fill('correct-password');
+  await page.getByTestId('button-caller-login').click();
+  await page.getByRole('alert').getByText('We could not sign you in just now. Please try again.').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/portals/caller-login');
+  await page.getByRole('heading', { name: 'Caller sign in' }).waitFor();
+  await page.getByTestId('button-caller-login').waitFor({ state: 'visible' });
+  assert.equal(await page.getByTestId('button-caller-login').isEnabled(), true);
+
+  await page.getByTestId('input-caller-password').fill('correct-password');
+  await page.getByTestId('button-caller-login').click();
+  await page.getByRole('heading', { name: 'Welcome, Asha Rao' }).waitFor();
+  assert.equal(new URL(page.url()).pathname, '/portals/caller');
+  assert.equal(loginAttempts, 2);
+});

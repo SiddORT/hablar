@@ -18,6 +18,7 @@
     "test:legal-accessibility": "node --test tests/legal-accessibility.browser.test.mjs",
     "test:signup": "node --test tests/signup.browser.test.mjs",
     "test:spacing": "node --test tests/landing-spacing.browser.test.mjs",
+    "test:legal-header": "node --test tests/legal-header-layout.browser.test.mjs",
     "test:settings": "node --test tests/settings-layout.browser.test.mjs",
     "test:admin-master-table-layout": "node --test tests/admin-master-table-layout.browser.test.mjs",
     "test:rainbow-headings": "node --test tests/rainbow-headings.browser.test.mjs",

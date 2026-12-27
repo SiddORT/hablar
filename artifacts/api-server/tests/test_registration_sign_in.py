@@ -230,6 +230,28 @@ class RegistrationSignInTests(unittest.IsolatedAsyncioTestCase):
         status, body, _ = await self.code_login(self.code_from(self.code_send))
         self.assertEqual((status, body["detail"]), (401, caller_auth.BAD_CODE))
 
+    async def test_expired_caller_code_can_be_replaced(self):
+        await self.register_caller()
+        with patch.object(caller_auth, "new_code", side_effect=["123456", "654321"]):
+            self.assertEqual((await self.request_sign_in())[0], 202)
+            expired_code = self.code_from(self.code_send)
+            await self.pool.execute(
+                "UPDATE caller_sign_in_codes SET expires_at=now()-interval '1 second'")
+            status, body, _ = await self.code_login(expired_code)
+            self.assertEqual((status, body["detail"]), (401, caller_auth.BAD_CODE))
+
+            # Expiry does not bypass the normal resend limit; remove only its short wait.
+            await self.pool.execute("UPDATE caller_sign_in_codes SET sent_at=NULL")
+            self.assertEqual((await self.request_sign_in())[0], 202)
+            replacement_code = self.code_from(self.code_send)
+            self.assertNotEqual(replacement_code, expired_code)
+            self.assertEqual((await self.code_login(expired_code))[0], 401)
+
+            status, body, cookie = await self.code_login(replacement_code)
+            self.assertEqual((status, body["name"]), (200, "Asha Rao"))
+            self.assertTrue(self.token(cookie))
+            self.assertEqual((await self.code_login(expired_code))[0], 401)
+
     async def test_caller_password_sign_in_is_throttled(self):
         statuses = [(await self.caller("POST", "/api/caller/login",
                                        {"email": EMAIL, "password": "wrong password"}))[0]

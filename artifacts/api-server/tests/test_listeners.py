@@ -23,6 +23,28 @@ TEMPLATE = "/api/auth/templates/listener_verification/email"
 PASSWORD = "a long caller password"
 
 
+class ListenerValidationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_invalid_email_is_specific_and_does_not_echo_contact_details(self):
+        email = "private-marker@example..com"
+        details = {
+            "firstName": "PrivateFirstName", "lastName": "PrivateLastName", "email": email,
+            "mobileCountry": "in", "mobile": "+919876543210", "gender": "Female",
+            "dateOfBirth": "1990-05-20", "languageId": str(uuid.uuid4()), "consent": True,
+        }
+        requests = (
+            (SEND, details),
+            (REGISTER, {**details, "code": "123456", "password": PASSWORD}),
+        )
+
+        for path, body in requests:
+            with self.subTest(path=path):
+                status, response = await call("POST", path, body, token=None)
+                self.assertEqual(status, 422)
+                self.assertEqual(response, {"detail": listeners.INVALID_EMAIL})
+                for private_value in (email, "PrivateFirstName", "PrivateLastName", "+919876543210"):
+                    self.assertNotIn(private_value, str(response))
+
+
 def born(years, days=0):
     today = listeners.today()
     day = today.replace(year=today.year - years, day=min(today.day, 28) if today.month == 2 else today.day)

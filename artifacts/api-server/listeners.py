@@ -39,8 +39,14 @@ MISSING_CONSENT = "Please consent to the processing of your personal details to 
 UNKNOWN_LANGUAGE = "That language is not available. Choose another from the list."
 # Shown only to someone who has just proved they own the email address they entered.
 DUPLICATE_EMAIL = "This email address is already registered as a caller."
+INVALID_EMAIL = "Enter a valid email address."
 DUPLICATE_MOBILE = ("This mobile number is already registered. Use another number or leave it blank, "
                     "then request a new code.")
+
+
+def has_email_validation_error(errors) -> bool:
+    """Identify caller email validation failures without exposing submitted values."""
+    return any(tuple(error.get("loc", ()))[:2] == ("body", "email") for error in errors)
 
 
 class ListenerInput(BaseModel):

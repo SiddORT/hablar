@@ -33,7 +33,8 @@ from agent_auth import router as agent_auth_router
 from agents import public_router as agent_public_router, router as agents_router
 from caller_auth import router as caller_auth_router
 from languages import router as languages_router
-from listeners import public_router as listener_public_router, router as listeners_router
+from listeners import (INVALID_EMAIL, has_email_validation_error,
+                       public_router as listener_public_router, router as listeners_router)
 from issues import router as issues_router
 from system_settings import router as settings_router
 from signup_credit import router as signup_credit_router
@@ -435,9 +436,15 @@ async def validation_error_handler(
     _request: Request, exception: RequestValidationError
 ) -> JSONResponse:
     # Do not echo Pydantic's `input` field: it can contain contact information.
+    listener_email_error = (
+        _request.url.path in {"/api/listeners", "/api/listeners/verification"}
+        and has_email_validation_error(exception.errors())
+    )
     return JSONResponse(
         status_code=422,
-        content={"detail": "Enter a whole number of HABLAR coins from 0 to 1,000,000."
+        content={"detail": INVALID_EMAIL
+                 if listener_email_error
+                 else "Enter a whole number of HABLAR coins from 0 to 1,000,000."
                  if _request.url.path.startswith("/api/auth/settings/signup-credit")
                  else talk_time_rate_refusal(exception.body)
                  if _request.url.path.startswith("/api/auth/settings/talk-time-rate")

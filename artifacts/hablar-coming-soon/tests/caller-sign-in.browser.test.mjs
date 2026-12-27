@@ -173,4 +173,9 @@ test('a caller stays on sign-in after a wrong password and enters the portal wit
   await page.getByRole('heading', { name: 'Welcome, Asha Rao' }).waitFor();
   assert.equal(new URL(page.url()).pathname, '/portals/caller');
   assert.match(await page.getByTestId('text-caller-balance').innerText(), /50\s+HABLAR coins/);
+
+  await page.reload();
+  await page.getByRole('heading', { name: 'Welcome, Asha Rao' }).waitFor();
+  assert.equal(new URL(page.url()).pathname, '/portals/caller');
+  assert.match(await page.getByTestId('text-caller-balance').innerText(), /50\s+HABLAR coins/);
 });

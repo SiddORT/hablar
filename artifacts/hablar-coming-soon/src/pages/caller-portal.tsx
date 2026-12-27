@@ -93,7 +93,8 @@ export function CallerLoginPage() {
         setCode('');
         playCodeResult('error');
       }
-      setError(problem(err, 'We could not sign you in just now. Please try again.'));
+      setError(status === 401 ? 'That code is incorrect or has expired. Request a new code to continue.'
+        : problem(err, 'We could not sign you in just now. Please try again.'));
       setSubmitting(false);
     }
   }
@@ -179,7 +180,7 @@ export function CallerLoginPage() {
             <div className="agent-code-actions">
               <button type="button" className="admin-back" disabled={submitting || wait > 0} data-testid="button-caller-code-resend"
                 onClick={() => { void sendCode(true); }}>
-                {wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
+                {wait > 0 ? `Request a new code in ${wait}s` : 'Request a new code'}
               </button>
               <button type="button" className="admin-back" disabled={submitting} data-testid="button-caller-code-change"
                 onClick={() => { setError(null); setNotice(''); setCode(''); setSent(null); }}>

@@ -140,6 +140,57 @@ test('a caller signs in with an emailed code, sees the balance and signs out', a
   await page.getByTestId('input-caller-email').waitFor();
 });
 
+test('a caller can request a replacement after a sign-in code expires', async (t) => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  t.after(() => page.close());
+  let codeRequestAttempts = 0;
+  let signedIn = false;
+  const session = {
+    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50,
+    idleExpiresAt: '2030-01-01T00:00:00Z', absoluteExpiresAt: '2030-01-01T00:00:00Z',
+  };
+  await page.route('**/api/caller/session', (route) => route.fulfill(
+    signedIn ? json(session) : json({ detail: 'Sign in to continue.' }, 401)));
+  await page.route('**/api/caller/sign-in-code-requests', (route) => {
+    codeRequestAttempts += 1;
+    return route.fulfill(json({
+      message: 'Code sent.', resendAfterSeconds: codeRequestAttempts === 1 ? 1 : 60, expiresInMinutes: 10,
+    }, 202));
+  });
+  await page.route('**/api/caller/code-login', (route) => {
+    if (route.request().postDataJSON().code !== '654321') {
+      return route.fulfill(json({ detail: 'That code is not correct or has expired. Check your email or request a new code.' }, 401));
+    }
+    signedIn = true;
+    return route.fulfill(json(session));
+  });
+
+  await page.goto(`${appUrl}/portals/caller-login`);
+  await page.getByTestId('button-caller-method-otp').click();
+  await page.getByTestId('input-caller-email').fill('asha@example.com');
+  await page.getByTestId('button-caller-code-submit').click();
+  await page.getByTestId('input-caller-code').fill('123456');
+  await page.getByTestId('button-caller-code-submit').click();
+
+  const rejection = page.getByRole('alert').getByText('That code is incorrect or has expired. Request a new code to continue.');
+  await rejection.waitFor();
+  assert.equal(await page.getByTestId('input-caller-code').inputValue(), '');
+  const replacementButton = page.getByTestId('button-caller-code-resend');
+  await page.waitForFunction(() => {
+    const button = document.querySelector('[data-testid="button-caller-code-resend"]');
+    return button instanceof HTMLButtonElement && !button.disabled;
+  });
+  assert.equal(await replacementButton.innerText(), 'Request a new code');
+  await replacementButton.click();
+  await page.getByRole('status').getByText('New code requested. If one was emailed, earlier codes no longer work.').waitFor();
+  assert.equal(codeRequestAttempts, 2);
+
+  await page.getByTestId('input-caller-code').fill('654321');
+  await page.getByTestId('button-caller-code-submit').click();
+  await page.getByRole('heading', { name: 'Welcome, Asha Rao' }).waitFor();
+  assert.equal(new URL(page.url()).pathname, '/portals/caller');
+});
+
 test('a caller stays on sign-in after a wrong password and enters the portal with a valid password', async (t) => {
   const page = await browser.newPage();
   t.after(() => page.close());

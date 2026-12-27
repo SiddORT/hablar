@@ -307,6 +307,33 @@ class RegistrationSignInTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(self.token(cookie))
             self.assertEqual((await self.code_login(expired_code))[0], 401)
 
+    async def test_hourly_caller_code_replacement_invalidates_previous_code(self):
+        await self.register_caller()
+        with patch.object(caller_auth, "new_code", side_effect=["123456", "654321"]):
+            self.assertEqual((await self.request_sign_in())[0], 202)
+            earlier_code = self.code_from(self.code_send)
+            at = email_codes.now()
+            await self.pool.execute(
+                "UPDATE caller_sign_in_codes SET sends=$1, window_started_at=$2, sent_at=$3 "
+                "WHERE email_lookup_hash=$4",
+                email_codes.MAX_SENDS_PER_WINDOW,
+                at - email_codes.SEND_WINDOW,
+                at - email_codes.RESEND_AFTER,
+                caller_auth.code_address(EMAIL))
+
+            # The original code remains within its ten-minute lifetime. Accepting
+            # the replacement exactly at the hourly boundary must supersede it.
+            with patch.object(email_codes, "now", return_value=at):
+                self.assertEqual((await self.request_sign_in())[0], 202)
+                replacement_code = self.code_from(self.code_send)
+                self.assertNotEqual(replacement_code, earlier_code)
+
+                status, body, _ = await self.code_login(earlier_code)
+                self.assertEqual((status, body["detail"]), (401, caller_auth.BAD_CODE))
+                status, body, cookie = await self.code_login(replacement_code)
+                self.assertEqual((status, body["name"]), (200, "Asha Rao"))
+                self.assertTrue(self.token(cookie))
+
     async def test_caller_password_sign_in_is_throttled(self):
         statuses = [(await self.caller("POST", "/api/caller/login",
                                        {"email": EMAIL, "password": "wrong password"}))[0]

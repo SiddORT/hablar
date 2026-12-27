@@ -306,6 +306,7 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 .aw-settings-card-head h3 { min-width: 0; }
 .aw-settings-card-head .aw-btn { margin-left: auto; }
 .aw-settings-card-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.aw-settings-coin { display: grid; justify-items: center; gap: 10px; margin: 0; font-weight: 700; }
 .aw-settings-card-form { display: grid; gap: 16px; min-width: 0; }
 .aw-settings-card-form > .aw-muted { margin-top: -10px; }
 .aw-settings-general-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 14px; }

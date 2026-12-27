@@ -4,6 +4,7 @@ import {
   type SignupCredit, type SignupValidity, type SignupValidityUnit,
 } from '@workspace/api-client-react';
 import { ChangeHistoryDrawer } from '@/components/change-history-drawer';
+import { HablarCoin } from '@/components/hablar-coin';
 import { Rainbow } from '@/components/rainbow-text';
 import { ThemedSelect } from '@/components/themed-select';
 import { notify } from '@/hooks/use-toast';
@@ -175,6 +176,10 @@ export function SignupCreditSettings({ onAuthLost, when }: Props) {
             formatValue={inUnits} when={when} />
         </div>
       </div>
+      <figure className="aw-settings-coin">
+        <HablarCoin size={128} />
+        <figcaption>HABLAR coin</figcaption>
+      </figure>
       <form className="aw-settings-card-form" onSubmit={save} noValidate>
         <p className="aw-settings-note" data-testid="text-signup-credit-note">New callers receive these coins on registration. Changes do not affect existing balances or the expiry of coins already granted.</p>
         <p className="aw-muted" data-testid="text-signup-validity-current">Current expiry: {inUnits(asDuration(history.value, history.unit))}</p>

@@ -166,9 +166,9 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 }
 
 /* Frame: full-height collapsible sidebar with the logo, navigation and account menu. */
-/* Wide enough to read the tagline; negative margins trim the artwork's transparent edges. */
+/* Negative margins trim the artwork's transparent edges. */
 .aw-shell .aw-side-head { position: relative; justify-content: center; }
-.aw-shell .aw-logo { width: 220px; }
+.aw-shell .aw-logo { width: 132px; }
 .aw-shell .aw-logo .brand-logo { display: block; max-width: none; margin: -15% 0 -22.5%; }
 .aw-shell .aw-logo .brand-logo { pointer-events: none; }
 .aw-shell .aw-profile-trigger { width: 100%; background: var(--theme-surface-soft); box-shadow: none; }
@@ -204,7 +204,7 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
   .aw-shell .aw-side-collapse { display: none; }
   .aw-shell .aw-side-scroll { margin-top: 12px; }
 }
-.aw-shell .aw-logo .brand-logo__trademark { top: 22%; left: 86%; }
+.aw-shell .aw-logo .brand-logo__trademark { top: 22%; left: 86%; --brand-trademark-size: 7.2px; }
 /* Short screens: scroll the whole sidebar so the logo cannot squeeze out the navigation. */
 @media (max-height: 640px) {
   .aw-shell .aw-body:not(.aw-body--collapsed) .aw-side { overflow-y: auto; }
@@ -220,7 +220,7 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 }
 /* Narrowest phones: keep the trademark clear of the close button. */
 @media (max-width: 360px) {
-  .aw-shell .aw-logo { width: 200px; }
+  .aw-shell .aw-logo { width: 120px; }
 }
 
 /* One 12px grid: sidebar and content share the same edges and gaps. */
@@ -229,7 +229,7 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
   .aw-shell:has(.aw-body--collapsed) { --aw-rail: 76px; }
   .aw-shell .aw-body--collapsed .aw-logo { width: 50px; }
   .aw-shell .aw-body--collapsed .aw-logo .brand-logo { margin: 0 0 -12%; }
-  .aw-shell .aw-body--collapsed .aw-logo .brand-logo__trademark { top: 12%; left: 90%; transform: translate(-2px, 5px); }
+  .aw-shell .aw-body--collapsed .aw-logo .brand-logo__trademark { top: 12%; left: 90%; transform: translate(-2px, 5px); --brand-trademark-size: 12px; }
   .aw-shell .aw-body, .aw-shell .aw-body--collapsed { grid-template-columns: calc(var(--aw-rail) + var(--aw-gap)) minmax(0, 1fr); column-gap: var(--aw-gap); }
   .aw-shell .aw-side { top: var(--aw-gap); height: calc(100dvh - var(--aw-gap) * 2); width: var(--aw-rail); margin: var(--aw-gap) 0 var(--aw-gap) var(--aw-gap); }
   .aw-shell .aw-body .aw-main { margin: 0; padding: var(--aw-gap) 0 32px 16px; width: calc(100% - var(--aw-gap)); max-width: none; }

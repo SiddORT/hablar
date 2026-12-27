@@ -88,8 +88,11 @@ export function CallerLoginPage() {
       playCodeResult('success');
       navigate(HOME);
     } catch (err) {
-      setCode('');
-      if ((err as Failure).status === 401) playCodeResult('error');
+      const status = (err as Failure).status;
+      if (status === 401) {
+        setCode('');
+        playCodeResult('error');
+      }
       setError(problem(err, 'We could not sign you in just now. Please try again.'));
       setSubmitting(false);
     }

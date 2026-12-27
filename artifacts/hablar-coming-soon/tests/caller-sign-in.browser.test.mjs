@@ -215,3 +215,42 @@ test('a caller can retry password sign-in after a temporary server failure', asy
   assert.equal(new URL(page.url()).pathname, '/portals/caller');
   assert.equal(loginAttempts, 2);
 });
+
+test('a caller can retry code sign-in after a temporary server failure', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  let verificationAttempts = 0;
+  let signedIn = false;
+  const session = {
+    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50,
+    idleExpiresAt: '2030-01-01T00:00:00Z', absoluteExpiresAt: '2030-01-01T00:00:00Z',
+  };
+  await page.route('**/api/caller/session', (route) => route.fulfill(
+    signedIn ? json(session) : json({ detail: 'Sign in to continue.' }, 401)));
+  await page.route('**/api/caller/sign-in-code-requests', (route) => route.fulfill(
+    json({ message: 'Code sent.', resendAfterSeconds: 60, expiresInMinutes: 10 }, 202)));
+  await page.route('**/api/caller/code-login', (route) => {
+    verificationAttempts += 1;
+    if (verificationAttempts === 1) return route.fulfill(json({ detail: 'Internal server error.' }, 500));
+    signedIn = true;
+    return route.fulfill(json(session));
+  });
+
+  await page.goto(`${appUrl}/portals/caller-login`);
+  await page.getByRole('heading', { name: 'Caller sign in' }).waitFor();
+  await page.getByTestId('button-caller-method-otp').click();
+  await page.getByTestId('input-caller-email').fill('asha@example.com');
+  await page.getByTestId('button-caller-code-submit').click();
+  await page.getByTestId('input-caller-code').fill('123456');
+  await page.getByTestId('button-caller-code-submit').click();
+  await page.getByRole('alert').getByText('We could not sign you in just now. Please try again.').waitFor();
+
+  assert.equal(new URL(page.url()).pathname, '/portals/caller-login');
+  assert.equal(await page.getByTestId('input-caller-code').inputValue(), '123456');
+  assert.equal(await page.getByTestId('button-caller-code-submit').isEnabled(), true);
+
+  await page.getByTestId('button-caller-code-submit').click();
+  await page.getByRole('heading', { name: 'Welcome, Asha Rao' }).waitFor();
+  assert.equal(new URL(page.url()).pathname, '/portals/caller');
+  assert.equal(verificationAttempts, 2);
+});

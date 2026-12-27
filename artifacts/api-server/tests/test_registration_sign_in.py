@@ -295,6 +295,41 @@ class RegistrationSignInTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(consumed["code_digest"])
         self.assertIsNone(consumed["expires_at"])
 
+    async def test_simultaneous_caller_code_requests_only_send_one_valid_code(self):
+        await self.register_caller()
+        original_reserve_send = caller_auth.reserve_send
+        arrived = 0
+        both_arrived = asyncio.Event()
+
+        async def wait_for_both_before_reserving(pool, table, address):
+            nonlocal arrived
+            arrived += 1
+            if arrived == 2:
+                both_arrived.set()
+            await both_arrived.wait()
+            return await original_reserve_send(pool, table, address)
+
+        with (patch.object(caller_auth, "reserve_send", new=wait_for_both_before_reserving),
+              patch.object(caller_auth, "new_code", side_effect=["123456", "654321"]) as make_code):
+            results = await asyncio.gather(
+                self.request_sign_in(),
+                self.request_sign_in(),
+            )
+
+        self.assertEqual(sorted(result[0] for result in results), [202, 429])
+        self.code_send.assert_awaited_once()
+        make_code.assert_called_once_with()
+        delivered_code = self.code_from(self.code_send)
+
+        row = await self.pool.fetchrow(
+            "SELECT code_digest,sends FROM caller_sign_in_codes WHERE email_lookup_hash=$1",
+            caller_auth.code_address(EMAIL))
+        self.assertEqual(row["sends"], 1)
+        self.assertEqual(bytes(row["code_digest"]),
+                         caller_auth.code_digest(caller_auth.code_address(EMAIL), delivered_code))
+        self.assertEqual((await self.code_login(self.other(delivered_code)))[0], 401)
+        self.assertEqual((await self.code_login(delivered_code))[0], 200)
+
     async def test_caller_code_hourly_limit_expires_at_saved_window_deadline(self):
         await self.register_caller()
         self.assertEqual((await self.request_sign_in())[0], 202)

@@ -2,6 +2,11 @@
 FROM node:24-bookworm-slim AS build
 WORKDIR /workspace
 RUN npm install --global pnpm@10.26.1
+# The package's build script ends with a browser check of the built portal pages.
+# Chromium is only in this build stage, not in the shipped image.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends chromium \
+  && rm -rf /var/lib/apt/lists/*
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY tsconfig*.json ./
 COPY lib/ lib/

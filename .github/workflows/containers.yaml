@@ -12,7 +12,9 @@ permissions:
 
 concurrency:
   group: containers-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  # Only superseded pull request runs are cancelled. A newer push waits, so it
+  # never interrupts a deployment that is already in progress.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   validate:
@@ -20,6 +22,10 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+
+      # Fails in seconds, before any dependency install or image build.
+      - name: Check every API module is in the container build
+        run: python3 scripts/check-api-container-modules.py
 
       - uses: pnpm/action-setup@v4
         with:
@@ -112,6 +118,8 @@ jobs:
       contents: read
 
     steps:
+      - uses: actions/checkout@v4
+
       - name: Configure SSH
         uses: webfactory/ssh-agent@v0.9.0
         with:
@@ -140,3 +148,30 @@ jobs:
             -o StrictHostKeyChecking=yes \
             "$VPS_USER@$VPS_HOST" \
             "cd /var/www/uat-landing.hablar.co.in && ./deployscripts/deploy.sh '$COMMIT_SHA'"
+
+      - name: Verify deployed containers
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          ssh \
+            -p 3141 \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$VPS_USER@$VPS_HOST" \
+            "bash -s -- '$COMMIT_SHA'" < scripts/verify-deployment.sh
+
+      - name: Verify public site and API
+        run: |
+          site=https://uat-landing.hablar.co.in
+          check=(curl --silent --fail --max-time 10 --retry 5 --retry-delay 5 --retry-all-errors)
+          if ! "${check[@]}" --output /dev/null "$site/"; then
+            echo "::error::DEPLOY VERIFICATION FAILED: the website at $site/ is unhealthy."
+            exit 1
+          fi
+          if ! "${check[@]}" "$site/api/healthz" | grep -q '"status":"ok"'; then
+            echo "::error::DEPLOY VERIFICATION FAILED: the API at $site/api/healthz is unhealthy."
+            exit 1
+          fi
+          echo "Public website and API are healthy."

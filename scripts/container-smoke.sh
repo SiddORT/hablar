@@ -27,6 +27,9 @@ python3 scripts/check-api-container-modules.py
 # No credentials, network, database, mounts, or user override: check the image itself.
 docker run --rm --interactive --network none --read-only --cap-drop ALL \
   "$SMOKE_IMAGE_PREFIX-api:local" python - < docker/check-email-assets.py
+# Import the whole app and migration tool so a missing module fails here.
+docker run --rm --network none --read-only --cap-drop ALL \
+  "$SMOKE_IMAGE_PREFIX-api:local" python -c 'import fastapi_app, migrate'
 "${compose[@]}" up --no-build --detach --wait --wait-timeout 180 smoke-db
 "${compose[@]}" run --rm --no-deps -T api python migrate.py setup
 "${compose[@]}" up --no-build --detach --wait --wait-timeout 180 api

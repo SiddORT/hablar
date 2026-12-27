@@ -7,10 +7,11 @@ No host is deployed and no production database is created.
 
 ## Requirements and configuration
 
-- Docker Engine with Compose **2.30+** (raw environment-file support).
+- Docker Engine with Compose **2.30+**.
 - Linux **amd64** images only. The pnpm workspace deliberately excludes native
   build dependencies for other architectures. ARM hosts need amd64 emulation.
-- An externally managed PostgreSQL database reachable from the API container.
+- A PostgreSQL database. `compose.yaml` starts its own `db` service (data in the
+  `postgres_data` volume) and the API connects to whatever `DATABASE_URL` names.
   `localhost` in a database URL means the container, not the Docker host.
 - Apply the existing schema in `lib/db/src/schema/` through your normal,
   reviewed database migration process before accepting signups. Startup does
@@ -25,35 +26,28 @@ No host is deployed and no production database is created.
   migration. For a new installation, generate a random secret in your host's
   secret manager, not in source control.
 
-From the repository root:
+`compose.yaml` reads every setting from the shell environment or from the `.env`
+file beside it, and passes only the variables it lists into the containers. It
+does **not** read `.env.api` or `API_ENV_FILE`. `.env.api.example` is only a
+reference for the API setting names; put the values in `.env`, restrict it with
+`chmod 600 .env`, and never commit it. `.env` is ignored by Git and the Docker
+build context. Never run `docker compose config` without `--quiet` in shared logs
+because the expanded configuration includes credentials.
 
-```sh
-cp .env.example .env
-cp .env.api.example .env.api
-chmod 600 .env.api
-# Edit .env.api with the real DATABASE_URL and stable SESSION_SECRET.
-docker compose up --build -d --wait --wait-timeout 180
-```
+| Setting | Meaning |
+| --- | --- |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Required. Used by the `db` service. |
+| `DATABASE_URL` | Required. PostgreSQL URL; TLS required by default. `sslmode=disable` is only appropriate for a trusted local database, such as the `db` service. |
+| `SESSION_SECRET` | Required. Stable contact-encryption source secret, at least 32 bytes. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL` | Optional; empty when unset. All five are needed for email delivery. Port 465 uses implicit TLS; other ports require STARTTLS. |
+| `ADMIN_NOTIFICATION_EMAIL` | Optional. Recipient for one notification per newly saved signup and per new agent self-registration. |
+| `ADMIN_BOOTSTRAP_PASSWORD`, `PUBLIC_APP_URL`, `AUTH_*` | Optional; see `docs/admin-auth.md`. |
+| `WEBSITE_IMAGE`, `API_IMAGE` | Default to the `:main` images on GHCR; set both to a commit or release tag to pin them. |
+| `SITE_ORIGIN` | Website **build** argument / GitHub repository variable, not read by `compose.yaml`. Verified public HTTPS origin, without a path. Used for canonical URLs, social URLs and the sitemap. Blank produces a noindex build with crawling disabled and an empty sitemap. |
 
-The literal values in `.env.api.example` are placeholders, not working
-credentials. `.env` and `.env.api` are ignored by Git and the Docker build
-context. Use an external file by setting `API_ENV_FILE=/secure/path/hablar.env`
-in `.env` or your shell. The API environment file uses raw `KEY=value` entries:
-do not quote the values; `$` and `#` within values remain literal. Never run
-`docker compose config` without `--quiet` in shared logs because the expanded
-configuration includes credentials.
-
-| Setting | Where | Meaning |
-| --- | --- | --- |
-| `DATABASE_URL` | API env file | PostgreSQL URL; TLS required by default. `sslmode=disable` is only appropriate for a trusted local/test database. |
-| `SESSION_SECRET` | API env file | Stable contact-encryption source secret, at least 32 bytes. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL` | API env file | Required for email delivery. Port 465 uses implicit TLS; other ports require STARTTLS. Put credentials in the host's secret manager/Replit Secrets, not source control. |
-| `ADMIN_NOTIFICATION_EMAIL` | API env file | HABLAR administrator recipient for one notification per newly saved signup and per new agent self-registration. |
-| `API_ENV_FILE` | Compose `.env` / shell | External API settings file; defaults to `.env.api`. |
-| `HTTP_PORT` | Compose `.env` / shell | Host website port, default `8080`. |
-| `BIND_ADDRESS` | Compose `.env` / shell | Defaults to `127.0.0.1`. Set deliberately if exposing to a host proxy/network. |
-| `WEBSITE_IMAGE`, `API_IMAGE` | Compose `.env` / shell | Local image names by default; replace with GHCR references to pull published images. |
-| `SITE_ORIGIN` | Website build argument / Compose `.env` / GitHub repository variable | Verified public HTTPS origin, without a path or trailing route. Used for canonical URLs, social URLs and the sitemap. Blank produces a noindex build with crawling disabled and an empty sitemap; no preview hostname is substituted. |
+`compose.yaml` publishes ports `80` and `443`, plus `127.0.0.1:8080` for local
+health checks, and mounts TLS certificates from
+`/var/www/uat-landing.hablar.co.in/deploy/certs`.
 
 The superadmin can instead save SMTP configurations in the app (Settings →
 Communication → Email). Once one is saved, the default configuration replaces all
@@ -70,9 +64,8 @@ does not read runtime Vite variables; don't put secrets in Vite settings.
 ### Search and sharing configuration
 
 No production domain has been verified in this repository. Once the owner has
-verified the public origin, set `SITE_ORIGIN` in Compose's `.env` before building,
-or pass `--build-arg SITE_ORIGIN="$SITE_ORIGIN"` to `docker build`. GHCR builds use
-the GitHub repository variable `SITE_ORIGIN` (not a secret). For a direct Vite
+verified the public origin, pass `--build-arg SITE_ORIGIN="$SITE_ORIGIN"` to
+`docker build`. GHCR builds use the GitHub repository variable `SITE_ORIGIN` (not a secret). For a direct Vite
 build, supply `SITE_ORIGIN` in the build environment or the website artifact's
 `.env.production.local`. The value must be an HTTPS origin only; preview hosts,
 credentials, ports, paths, queries and fragments are rejected.
@@ -96,7 +89,8 @@ attach untrusted containers to its network with this trust setting.
 
 Both application containers run as non-root users, with dropped capabilities
 and read-only roots in Compose. Only temporary runtime files are writable.
-There is no persistent app volume; contact data stays in the external database.
+Contact data lives in the database, not in the application containers. Never
+remove the `postgres_data` volume.
 If SMTP settings are missing or invalid, API startup logs the setting names
 that need attention and signups remain saveable; email delivery is skipped.
 The owner must confirm the configured SMTP provider's identity before naming it
@@ -109,7 +103,7 @@ Build individually from the **repository root**, never an artifact subdirectory:
 ```sh
 docker build --platform linux/amd64 -f docker/website.Dockerfile -t hablar-website:local .
 docker build --platform linux/amd64 -f docker/api.Dockerfile -t hablar-api:local .
-docker compose up -d --no-build --wait
+docker compose up -d --no-build --wait   # set API_IMAGE/WEBSITE_IMAGE to use local tags
 curl --fail http://127.0.0.1:8080/healthz
 curl --fail http://127.0.0.1:8080/api/healthz
 docker compose ps
@@ -187,16 +181,12 @@ database credentials in GitHub build arguments.
 
 ## Pull and start on a chosen host
 
-Copy `compose.yaml` and the configuration examples to the operator host
-(or check out this repository), create the protected external API file, and
-set both image references in `.env`, for example:
+Copy `compose.yaml` to the operator host (or check out this repository), create
+the protected `.env` beside it, and set both image references, for example:
 
 ```dotenv
 WEBSITE_IMAGE=ghcr.io/example/hablar-website:v1.2.3
 API_IMAGE=ghcr.io/example/hablar-api:v1.2.3
-API_ENV_FILE=/secure/path/hablar.env
-HTTP_PORT=8080
-BIND_ADDRESS=127.0.0.1
 ```
 
 For private packages, authenticate interactively using an operator credential
@@ -215,25 +205,54 @@ context on the host. To update or revert, set **both** image references to the
 desired known-good version, pull, and repeat `up`. Preserve the encryption
 secret and database; verify database-schema compatibility before reverting.
 
-TLS termination, domain routing, database backups, secret delivery and
-host monitoring remain operator responsibilities. Keep the default loopback
-binding behind a trusted HTTPS reverse proxy. If terminating HTTPS upstream,
-review forwarded-protocol handling as part of that host's proxy configuration.
-The existing workflow also deploys successful `main` pushes to UAT, as described
-below. It does not target LIVE.
+nginx terminates TLS with the mounted certificates. Certificate renewal, domain
+routing, database backups, secret delivery and host monitoring remain operator
+responsibilities. The existing workflow also deploys successful `main` pushes to
+UAT, as described below. It does not target LIVE.
+
+## UAT deployment checks
+
+After validation and publication on `main`, the `deploy` job SSHs on port `3141`
+and runs `./deployscripts/deploy.sh '<full github.sha>'` in
+`/var/www/uat-landing.hablar.co.in`. It then fails unless:
+
+- `scripts/verify-deployment.sh`, piped to the VPS over SSH, finds exactly one
+  `api` and one `website` container in Compose project `hablar`, both healthy and
+  both labelled with the deployed commit
+  (`org.opencontainers.image.revision`); and
+- `https://uat-landing.hablar.co.in/` and `/api/healthz` respond successfully.
+
+The check prints only container state, restart count, exit code and revision,
+never logs or environment values. A newer push waits for a running deployment
+instead of cancelling it.
+
+Before relying on a deployment, an operator with VPS access must confirm:
+
+1. `deployscripts/deploy.sh` (not in this repository) pulls the
+   `sha-<commit>` images for **both** services and recreates the containers,
+   for example by setting `API_IMAGE` and `WEBSITE_IMAGE` to those tags. A plain
+   restart, or an unverified `:main` tag, is not enough.
+2. The deploy user can run `docker` without `sudo`.
+3. The VPS `compose.yaml` matches this repository's copy, and its `.env` has the
+   required settings.
+4. Which migrations in `lib/db/drizzle/` (through
+   `0025_coin_plans_and_expiry.sql`) are pending on the UAT database. Applied ones
+   are listed in `public.hablar_schema_migrations`:
+   `SELECT name FROM public.hablar_schema_migrations ORDER BY name;`
+5. Apply pending migrations **only after a verified database backup**, with the
+   existing tool from the new commit's API image:
+   `docker compose run --rm --no-deps api python migrate.py apply`
+   (with `API_IMAGE` set to that commit's tag). Never use a schema push, and keep
+   the existing `SESSION_SECRET`. A database that has tables but no migration
+   history needs `migrate.py setup`; see `docs/admin-auth.md`.
+
+The API reads database tables at startup, so missing migrations can make the
+health verification fail.
 
 ## UAT API email-asset rollout (operator action only)
 
-This packaging fix does not authorize a VPS or LIVE deployment. No rollout was
-performed as part of the fix. The workflow's existing `deploy` job is retained:
-after validation/publication on `main`, it SSHs on port `3141`, changes to
-`/var/www/uat-landing.hablar.co.in`, and invokes
-`./deployscripts/deploy.sh '<full github.sha>'`.
-**That VPS script is absent from this checkout and has not been verified.**
-Before authorizing a merge that triggers UAT deployment, review the host-side
-script to confirm it pulls the matching SHA-tagged images and recreates the API,
-rather than merely restarting the old container. Do not assume this from the
-workflow's invocation alone.
+The asset packaging fix did not authorize a VPS or LIVE deployment, and no
+rollout was performed as part of it.
 
 Use the **final merged `main` SHA**, not a task-branch SHA or pre-merge base SHA.
 The normal push workflow publishes
@@ -247,9 +266,8 @@ For an explicitly authorized **API-only** manual UAT update, use the existing
 UAT Compose project and its existing protected configuration. Do not copy
 example secrets, change `SESSION_SECRET`, apply schemas/migrations, change
 database settings, remove volumes, or run `down`. The checked-in `compose.yaml`
-currently reads API settings directly from its environment/Compose `.env`;
-`API_ENV_FILE` alone does **not** inject settings into that file. Preserve the
-host's actual existing configuration mechanism.
+reads API settings from its environment or Compose `.env`. Preserve the host's
+actual existing configuration mechanism.
 
 Example operator commands (replace both placeholders with verified values;
 `UAT_ENV_FILE` must be the current protected Compose environment file, not a new

@@ -11,4 +11,5 @@ export type ListenerWalletCreditKind = typeof ListenerWalletCreditKind[keyof typ
 
 export const ListenerWalletCreditKind = {
   signup: 'signup',
+  expiry: 'expiry',
 } as const;

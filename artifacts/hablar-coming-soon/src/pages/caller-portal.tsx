@@ -198,6 +198,49 @@ export function CallerLoginPage() {
   );
 }
 
+const coinsText = (coins: number) => `${coins.toLocaleString('en-IN')} ${coins === 1 ? 'coin' : 'coins'}`;
+
+/** The expiring-soon notice, when each group of coins expires, and past expiries. */
+function CoinDetails({ session }: { session: CallerSession }) {
+  const soon = session.batches.filter((batch) => batch.expiringSoon);
+  const soonCoins = soon.reduce((total, batch) => total + batch.coins, 0);
+  return (
+    <div className="caller-coins">
+      {soonCoins > 0 && (
+        <p className="caller-coins__notice" role="status" data-testid="text-caller-expiring-soon">
+          Expiring soon: {coinsText(soonCoins)}{soon.length > 1 ? ', the first' : ''} on {soon[0].expiresOn}.
+        </p>
+      )}
+      {session.batches.length > 0 && (
+        <section aria-labelledby="caller-expiry-heading">
+          <h2 id="caller-expiry-heading"><Rainbow>Your coins</Rainbow></h2>
+          <ul data-testid="list-caller-batches">
+            {session.batches.map((batch) => (
+              <li key={batch.expiresAt ?? 'none'}>
+                <strong>{coinsText(batch.coins)}</strong>
+                <span>{batch.expiresOn ? `Expires ${batch.expiresOn}` : 'No expiry'}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {session.expired.length > 0 && (
+        <section aria-labelledby="caller-expired-heading">
+          <h2 id="caller-expired-heading"><Rainbow>Expired coins</Rainbow></h2>
+          <ul data-testid="list-caller-expired">
+            {session.expired.map((entry, index) => (
+              <li key={`${entry.expiredAt}-${index}`}>
+                <strong>{coinsText(entry.coins)}</strong>
+                <span>Expired {entry.expiredOn}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
 export function CallerHomePage() {
   const [, navigate] = useLocation();
   const [session, setSession] = useState<CallerSession | null>(null);
@@ -255,6 +298,7 @@ export function CallerHomePage() {
               <strong>{session.coins.toLocaleString('en-IN')}</strong> HABLAR {session.coins === 1 ? 'coin' : 'coins'}
             </p>
           </div>
+          <CoinDetails session={session} />
           <button type="button" className="button-primary form-submit admin-logout" onClick={() => { void signOut(); }} disabled={leaving} data-testid="button-caller-logout">
             {leaving ? 'Signing out…' : 'Sign out'}
           </button>

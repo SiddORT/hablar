@@ -10,9 +10,11 @@ import type { ListenerWalletCreditKind } from './listenerWalletCreditKind';
 export interface ListenerWalletCredit {
   kind: ListenerWalletCreditKind;
   /**
-     * HABLAR coins credited to the wallet
+     * HABLAR coins credited
      * @minimum 0
      */
   coins: number;
   createdAt: Date;
+  /** @nullable */
+  expiresAt: Date | null;
 }

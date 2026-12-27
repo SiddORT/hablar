@@ -317,3 +317,18 @@
   .ag-table .ag-since,
   .ag-table .aw-audit .aw-sub { white-space: normal; overflow-wrap: anywhere; }
 }
+
+.aw-shell .aw-table.cp-table { min-width: 1160px; }
+.aw-shell .cp-table th { padding-inline: 8px; white-space: normal; }
+.aw-shell .cp-table td { padding-inline: 8px; }
+.cp-col-order { width: 80px; }
+.cp-col-number { width: 82px; }
+.cp-col-action { width: 208px; }
+.cp-settings { display: grid; gap: 16px; }
+.cp-actions { flex-wrap: wrap; }
+.cp-changes { margin: 4px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.cp-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.cp-field { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.cp-field .lm-input { width: 100%; min-width: 0; }
+.cp-field--wide { grid-column: 1 / -1; }
+@media (max-width: 460px) { .cp-form { grid-template-columns: minmax(0, 1fr); } }

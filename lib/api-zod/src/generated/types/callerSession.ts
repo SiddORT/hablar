@@ -5,6 +5,8 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CallerCoinBatch } from './callerCoinBatch';
+import type { CallerCoinExpiry } from './callerCoinExpiry';
 import type { CallerSessionRole } from './callerSessionRole';
 
 export interface CallerSession {
@@ -12,10 +14,14 @@ export interface CallerSession {
   role: CallerSessionRole;
   name: string;
   /**
-     * HABLAR coins in the caller's wallet
+     * Unexpired HABLAR coins in the caller's wallet
      * @minimum 0
      */
   coins: number;
+  /** Unexpired coins grouped by expiry, soonest first and no-expiry last */
+  batches: CallerCoinBatch[];
+  /** Recent expiries, newest first */
+  expired: CallerCoinExpiry[];
   idleExpiresAt: Date;
   absoluteExpiresAt: Date;
 }

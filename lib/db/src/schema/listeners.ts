@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, check, customType, index, integer, pgTable, smallint, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, bigint, check, customType, index, integer, pgTable, smallint, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
@@ -48,17 +48,33 @@ export const callerWalletsTable = pgTable("caller_wallets", {
   check("caller_wallets_balance_check", sql`${table.balance} >= 0`),
 ]);
 
-// Append-only; the triggers that enforce this are in the tracked SQL migration.
+// Wallet history: credits and expiries. Append-only; the triggers that enforce this are in the tracked SQL migration.
 export const callerWalletCreditsTable = pgTable("caller_wallet_credits", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
   listenerId: uuid("listener_id").notNull().references(() => callerWalletsTable.listenerId),
   kind: varchar("kind", { length: 16 }).notNull(),
   coins: integer("coins").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  // Set only on an expiry entry: the credit whose coins expired.
+  batchId: bigint("batch_id", { mode: "number" }).references((): AnyPgColumn => callerWalletCreditsTable.id),
 }, (table) => [
+  uniqueIndex("caller_wallet_credits_one_expiry_unique").on(table.batchId).where(sql`${table.kind} = 'expiry'`),
+  check("caller_wallet_credits_batch_check", sql`(${table.kind} = 'expiry') = (${table.batchId} IS NOT NULL)`),
   uniqueIndex("caller_wallet_credits_one_signup_unique").on(table.listenerId).where(sql`${table.kind} = 'signup'`),
-  check("caller_wallet_credits_kind_check", sql`${table.kind} IN ('signup')`),
+  check("caller_wallet_credits_kind_check", sql`${table.kind} IN ('signup', 'expiry')`),
   check("caller_wallet_credits_coins_check", sql`${table.coins} >= 0`),
+]);
+
+// What is left of each credit. Expiry is fixed when granted (trigger in the SQL migration).
+export const callerCoinBatchesTable = pgTable("caller_coin_batches", {
+  creditId: bigint("credit_id", { mode: "number" }).primaryKey().references(() => callerWalletCreditsTable.id),
+  listenerId: uuid("listener_id").notNull().references(() => callerWalletsTable.listenerId),
+  remaining: integer("remaining").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+}, (table) => [
+  index("caller_coin_batches_open_idx").on(table.listenerId, table.expiresAt).where(sql`${table.remaining} > 0`),
+  check("caller_coin_batches_remaining_check", sql`${table.remaining} >= 0`),
 ]);
 
 // Emailed codes for agent registration and caller sign-in, shaped like listener_verifications.

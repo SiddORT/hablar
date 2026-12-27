@@ -290,7 +290,7 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         status, history = await call("GET", history_path)
         self.assertEqual(status, 200)
         self.assertEqual(history["items"], [{
-            "kind": "signup", "coins": 35, "createdAt": expected["created_at"].isoformat()
+            "kind": "signup", "coins": 35, "createdAt": expected["created_at"].isoformat(), "expiresAt": None
         }])
 
         legacy_id = await self.pool.fetchval(
@@ -379,7 +379,7 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
                  asyncpg.UniqueViolationError),
                 ("UPDATE caller_wallet_credits SET coins=6", asyncpg.RaiseError),
                 ("DELETE FROM caller_wallet_credits", asyncpg.RaiseError),
-                ("TRUNCATE caller_wallet_credits", asyncpg.RaiseError)):
+                ("TRUNCATE caller_wallet_credits CASCADE", asyncpg.RaiseError)):
             with self.subTest(statement), self.assertRaises(error):
                 await self.pool.execute(statement)
         self.assertEqual(await self.wallets(), [(5, [5], ["signup"])])

@@ -6,6 +6,7 @@ import { ThemedSelect } from '@/components/themed-select';
 import { CommunicationSettings } from '@/components/communication-settings';
 import { TemplatesPage } from '@/components/templates-page';
 import { SignupCreditSettings } from '@/components/signup-credit';
+import { SignupValiditySettings } from '@/components/signup-validity';
 import { TalkTimeRateSettings } from '@/components/talk-time-rate';
 import { notify } from '@/hooks/use-toast';
 import { formatDateTime, type DisplaySettings } from '@/lib/display-settings';
@@ -162,7 +163,7 @@ export function SettingsPage({ onAuthLost, onSaved, when }: Props & { when: (val
   const content = templates
     ? { title: 'Message templates', description: '' }
     : signupCredit
-    ? { title: 'Signup credit', description: 'Set the HABLAR coins a caller receives on registration.' }
+    ? { title: 'Signup credit', description: 'Set the HABLAR coins a caller receives on registration, and how long they last.' }
     : talkTimeRate
     ? { title: 'Talk time rate', description: 'Set how much talk time 1 HABLAR coin is worth.' }
     : { title: 'General', description: 'Set how dates and times appear across the system.' };
@@ -217,7 +218,12 @@ export function SettingsPage({ onAuthLost, onSaved, when }: Props & { when: (val
               </header>
               <div className="aw-settings-content-body">
                 {templates ? <TemplatesPage onAuthLost={onAuthLost} />
-                  : signupCredit ? <SignupCreditSettings onAuthLost={onAuthLost} when={when} />
+                  : signupCredit ? (
+                    <div className="cp-settings">
+                      <SignupCreditSettings onAuthLost={onAuthLost} when={when} />
+                      <SignupValiditySettings onAuthLost={onAuthLost} when={when} />
+                    </div>
+                  )
                   : talkTimeRate ? <TalkTimeRateSettings onAuthLost={onAuthLost} when={when} />
                   : <GeneralSettings onAuthLost={onAuthLost} onSaved={onSaved} />}
               </div>

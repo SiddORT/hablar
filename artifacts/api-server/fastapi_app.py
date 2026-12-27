@@ -39,7 +39,8 @@ from listeners import (INVALID_BIRTH_DATE, INVALID_EMAIL, INVALID_MOBILE,
                        public_router as listener_public_router, router as listeners_router)
 from issues import router as issues_router
 from system_settings import router as settings_router
-from signup_credit import router as signup_credit_router
+from signup_credit import router as signup_credit_router, validity_router as signup_validity_router
+from coin_plans import router as coin_plans_router
 from talk_time_rate import refusal_message as talk_time_rate_refusal
 from talk_time_rate import router as talk_time_rate_router
 from communication_settings import load_email_configuration, router as communication_router
@@ -398,6 +399,8 @@ app.include_router(languages_router)
 app.include_router(issues_router)
 app.include_router(settings_router)
 app.include_router(signup_credit_router)
+app.include_router(signup_validity_router)
+app.include_router(coin_plans_router)
 app.include_router(talk_time_rate_router)
 app.include_router(communication_router)
 app.include_router(templates_router)
@@ -457,6 +460,10 @@ async def validation_error_handler(
                      and has_birth_date_validation_error(exception.errors()))
                  else "Enter a whole number of HABLAR coins from 0 to 1,000,000."
                  if _request.url.path.startswith("/api/auth/settings/signup-credit")
+                 else "Enter a whole number of days from 1 to 3,650."
+                 if _request.url.path.startswith("/api/auth/settings/signup-validity")
+                 else "Check the plan: a name of 1–100 characters, whole numbers for price (1 to 1,000,000), coins (1 to 1,000,000), bonus coins (0 to 1,000,000), validity (1 to 3,650 days) and display order (0 to 10,000)."
+                 if _request.url.path.startswith("/api/auth/coin-plans")
                  else talk_time_rate_refusal(exception.body)
                  if _request.url.path.startswith("/api/auth/settings/talk-time-rate")
                  else "Check your details and try again."

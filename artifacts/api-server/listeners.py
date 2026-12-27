@@ -20,12 +20,13 @@ from agent_auth import check_new_password
 from agents import INDIA, MOBILE_PATTERN, age_on
 from auth_crypto import decrypt, lookup
 from auth_store import insert_record
+from coin_wallet import grant_coins, settle_expired
 # The limits and refusals are re-exported for the tests that describe caller registration.
 from email_codes import (CANNOT_SEND, CODE_LIFETIME, EXPIRED_CODE, LOCKED_CODE, MAX_ATTEMPTS,
                          MAX_SENDS_PER_WINDOW, NOT_SENT, RESEND_AFTER, SEND_WINDOW, TOO_MANY_CODES,
                          WRONG_CODE, check_code, send_registration_code)
 from email_delivery import send_email
-from signup_credit import load_signup_credit
+from signup_credit import load_signup_credit, load_signup_validity
 
 router = APIRouter(prefix="/api/auth/listeners", tags=["auth"])
 public_router = APIRouter(prefix="/api/listeners", tags=["listeners"])
@@ -179,11 +180,8 @@ async def open_wallet(conn, listener_id: UUID) -> int:
     Call inside the transaction that saves the caller, so neither is kept without the other.
     """
     coins = await load_signup_credit(conn)
-    await conn.execute(
-        "INSERT INTO caller_wallets(listener_id,balance) VALUES($1,$2)", listener_id, coins)
-    await conn.execute(
-        "INSERT INTO caller_wallet_credits(listener_id,kind,coins) VALUES($1,'signup',$2)",
-        listener_id, coins)
+    await conn.execute("INSERT INTO caller_wallets(listener_id) VALUES($1)", listener_id)
+    await grant_coins(conn, listener_id, "signup", coins, await load_signup_validity(conn))
     return coins
 
 
@@ -263,6 +261,7 @@ async def list_listeners(
         current, _ = await locked_session(conn, request)
         if not current:
             return unauthorized()
+        await settle_expired(conn)
         rows = await conn.fetch(
             "SELECT l.*,COALESCE(w.balance,0) AS wallet_balance FROM listeners l "
             "LEFT JOIN caller_wallets w ON w.listener_id=l.id ORDER BY l.created_at DESC,l.id DESC")
@@ -294,11 +293,13 @@ async def list_listener_wallet_credits(request: Request, listener_id: UUID):
         if not exists:
             raise HTTPException(404, "Caller not found.")
 
+        await settle_expired(conn, listener_id)
         rows = await conn.fetch(
-            "SELECT kind,coins,created_at FROM caller_wallet_credits "
+            "SELECT kind,coins,created_at,expires_at FROM caller_wallet_credits "
             "WHERE listener_id=$1 ORDER BY created_at,id", listener_id)
 
     return {"items": [
-        {"kind": row["kind"], "coins": row["coins"], "createdAt": row["created_at"].isoformat()}
+        {"kind": row["kind"], "coins": row["coins"], "createdAt": row["created_at"].isoformat(),
+         "expiresAt": row["expires_at"].isoformat() if row["expires_at"] else None}
         for row in rows
     ]}

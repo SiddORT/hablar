@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, customType, integer, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, customType, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 import { usersTable } from "./auth";
 
 const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
@@ -115,4 +115,62 @@ export const talkTimeRateHistoryTable = pgTable("talk_time_rate_history", {
   changedAt: timestamp("changed_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
 }, (table) => [
   check("talk_time_rate_history_value_unit_check", sql`${table.newUnit} IN ('seconds', 'minutes') AND ${table.newValue} BETWEEN 1 AND CASE ${table.newUnit} WHEN 'seconds' THEN 86400 ELSE 1440 END AND (${table.previousValue} IS NULL OR (${table.previousUnit} IS NOT NULL AND ${table.previousUnit} IN ('seconds', 'minutes') AND ${table.previousValue} BETWEEN 1 AND CASE ${table.previousUnit} WHEN 'seconds' THEN 86400 ELSE 1440 END AND (${table.previousValue} <> ${table.newValue} OR ${table.previousUnit} <> ${table.newUnit})))`),
+]);
+
+// Days new signup coins last; no row or null means they do not expire.
+export const signupCoinValidityTable = pgTable("signup_coin_validity", {
+  id: smallint("id").primaryKey().default(1),
+  days: integer("days"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  check("signup_coin_validity_single_check", sql`${table.id} = 1`),
+  check("signup_coin_validity_days_check", sql`${table.days} BETWEEN 1 AND 3650`),
+]);
+
+// Append-only; the triggers that enforce this are in the tracked SQL migration.
+export const signupCoinValidityHistoryTable = pgTable("signup_coin_validity_history", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  previousValue: integer("previous_value"),
+  newValue: integer("new_value").notNull(),
+  changedBy: uuid("changed_by").notNull().references(() => usersTable.id),
+  changedAt: timestamp("changed_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+}, (table) => [
+  check("signup_coin_validity_history_values_check", sql`${table.newValue} BETWEEN 1 AND 3650 AND (${table.previousValue} IS NULL OR (${table.previousValue} BETWEEN 1 AND 3650 AND ${table.previousValue} <> ${table.newValue}))`),
+]);
+
+// Prepaid coin plans. Never deleted (trigger in the SQL migration).
+export const coinPlansTable = pgTable("coin_plans", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 100 }).notNull(),
+  priceRupees: integer("price_rupees").notNull(),
+  coins: integer("coins").notNull(),
+  bonusCoins: integer("bonus_coins").notNull().default(0),
+  validityDays: integer("validity_days").notNull(),
+  displayOrder: integer("display_order").notNull(),
+  status: varchar("status", { length: 8 }).notNull().default("Active"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
+  updatedBy: uuid("updated_by").references(() => usersTable.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }),
+}, (table) => [
+  uniqueIndex("coin_plans_name_unique").on(sql`lower(btrim(${table.name}))`),
+  check("coin_plans_name_check", sql`length(btrim(${table.name})) > 0 AND ${table.name} = btrim(${table.name})`),
+  check("coin_plans_price_check", sql`${table.priceRupees} BETWEEN 1 AND 1000000`),
+  check("coin_plans_coins_check", sql`${table.coins} BETWEEN 1 AND 1000000`),
+  check("coin_plans_bonus_check", sql`${table.bonusCoins} BETWEEN 0 AND 1000000`),
+  check("coin_plans_validity_check", sql`${table.validityDays} BETWEEN 1 AND 3650`),
+  check("coin_plans_order_check", sql`${table.displayOrder} BETWEEN 0 AND 10000`),
+  check("coin_plans_status_check", sql`${table.status} IN ('Active', 'Inactive')`),
+]);
+
+export const coinPlanHistoryTable = pgTable("coin_plan_history", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  planId: uuid("plan_id").notNull().references(() => coinPlansTable.id),
+  action: varchar("action", { length: 16 }).notNull(),
+  changes: jsonb("changes").notNull(),
+  changedBy: uuid("changed_by").notNull().references(() => usersTable.id),
+  changedAt: timestamp("changed_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+}, (table) => [
+  index("coin_plan_history_plan_idx").on(table.planId, table.id),
+  check("coin_plan_history_action_check", sql`${table.action} IN ('created', 'updated', 'activated', 'deactivated')`),
 ]);

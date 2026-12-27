@@ -54,7 +54,7 @@ export function WalletCreditsDrawer({ callerId, callerName, onAuthLost, when }: 
       <SheetContent side="right" className="aw-drawer aw-history-drawer" data-testid={`drawer-wallet-history-${callerId}`}>
         <SheetHeader className="aw-drawer-head">
           <SheetTitle className="aw-drawer-title"><Rainbow>Wallet history</Rainbow></SheetTitle>
-          <SheetDescription className="aw-muted">Coin credits for {callerName}.</SheetDescription>
+          <SheetDescription className="aw-muted">Coin credits and expiries for {callerName}.</SheetDescription>
         </SheetHeader>
         <div className="aw-drawer-body" aria-busy={loading}>
           {loading ? (
@@ -70,23 +70,27 @@ export function WalletCreditsDrawer({ callerId, callerName, onAuthLost, when }: 
               No wallet credits recorded.
             </p>
           ) : (
-            <div className="aw-table-wrap" role="region" aria-label={`Wallet credits for ${callerName}`} tabIndex={0}>
+            <div className="aw-table-wrap" role="region" aria-label={`Wallet history for ${callerName}`} tabIndex={0}>
               <table className="aw-table aw-contacts" data-testid={`table-wallet-history-${callerId}`}>
                 <thead>
                   <tr>
                     <th scope="col">Amount</th>
                     <th scope="col">Type</th>
                     <th scope="col">Date</th>
+                    <th scope="col">Expires</th>
                   </tr>
                 </thead>
                 <tbody>
                   {credits.map((credit, index) => (
                     <tr key={`${credit.createdAt}-${index}`} data-testid={`row-wallet-credit-${callerId}-${index}`}>
                       <td data-testid={`text-wallet-credit-amount-${callerId}-${index}`}>
-                        {credit.coins.toLocaleString('en-US')} coins
+                        {credit.kind === 'expiry' ? '−' : ''}{credit.coins.toLocaleString('en-US')} coins
                       </td>
-                      <td>{credit.kind === 'signup' ? 'Signup' : credit.kind}</td>
+                      <td>{credit.kind === 'signup' ? 'Signup' : 'Expired'}</td>
                       <td>{when(credit.createdAt)}</td>
+                      <td data-testid={`text-wallet-credit-expiry-${callerId}-${index}`}>
+                        {credit.kind === 'expiry' ? '—' : credit.expiresAt ? when(credit.expiresAt) : credit.coins ? 'No expiry' : '—'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

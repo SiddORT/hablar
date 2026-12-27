@@ -595,15 +595,41 @@ export const CallerSessionRole = {
   caller: 'caller',
 } as const;
 
+export interface CallerCoinBatch {
+  /** @minimum 1 */
+  coins: number;
+  /** @nullable */
+  expiresAt: string | null;
+  /**
+     * Expiry in the system timezone and formats
+     * @nullable
+     */
+  expiresOn: string | null;
+  /** Expires within 7 days */
+  expiringSoon: boolean;
+}
+
+export interface CallerCoinExpiry {
+  /** @minimum 1 */
+  coins: number;
+  expiredAt: string;
+  /** Expiry in the system timezone and formats */
+  expiredOn: string;
+}
+
 export interface CallerSession {
   authenticated: boolean;
   role: CallerSessionRole;
   name: string;
   /**
-     * HABLAR coins in the caller's wallet
+     * Unexpired HABLAR coins in the caller's wallet
      * @minimum 0
      */
   coins: number;
+  /** Unexpired coins grouped by expiry, soonest first and no-expiry last */
+  batches: CallerCoinBatch[];
+  /** Recent expiries, newest first */
+  expired: CallerCoinExpiry[];
   idleExpiresAt: string;
   absoluteExpiresAt: string;
 }
@@ -657,16 +683,19 @@ export type ListenerWalletCreditKind = typeof ListenerWalletCreditKind[keyof typ
 
 export const ListenerWalletCreditKind = {
   signup: 'signup',
+  expiry: 'expiry',
 } as const;
 
 export interface ListenerWalletCredit {
   kind: ListenerWalletCreditKind;
   /**
-     * HABLAR coins credited to the wallet
+     * HABLAR coins credited
      * @minimum 0
      */
   coins: number;
   createdAt: string;
+  /** @nullable */
+  expiresAt: string | null;
 }
 
 export interface ListenerWalletCreditList {
@@ -1024,6 +1053,165 @@ export interface SignupCreditChange {
 export interface SignupCredit {
   coins: number;
   items: SignupCreditChange[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface SignupValidityInput {
+  /**
+     * @minimum 1
+     * @maximum 3650
+     */
+  days: number;
+}
+
+export interface SignupValiditySaved {
+  days: number;
+  changed: boolean;
+}
+
+export interface SignupValidityChange {
+  id: number;
+  /** @nullable */
+  previousValue: number | null;
+  newValue: number;
+  /** @nullable */
+  changedBy: string | null;
+  changedAt: string;
+}
+
+export interface SignupValidity {
+  /** @nullable */
+  days: number | null;
+  items: SignupValidityChange[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface CoinPlanInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 1000000
+     */
+  priceRupees: number;
+  /**
+     * @minimum 1
+     * @maximum 1000000
+     */
+  coins: number;
+  /**
+     * @minimum 0
+     * @maximum 1000000
+     */
+  bonusCoins: number;
+  /**
+     * @minimum 1
+     * @maximum 3650
+     */
+  validityDays: number;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  displayOrder: number;
+}
+
+export type CoinPlanStatusInputStatus = typeof CoinPlanStatusInputStatus[keyof typeof CoinPlanStatusInputStatus];
+
+
+export const CoinPlanStatusInputStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
+} as const;
+
+export interface CoinPlanStatusInput {
+  status: CoinPlanStatusInputStatus;
+}
+
+export type CoinPlanStatus = typeof CoinPlanStatus[keyof typeof CoinPlanStatus];
+
+
+export const CoinPlanStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
+} as const;
+
+export interface CoinPlan {
+  id: string;
+  name: string;
+  priceRupees: number;
+  coins: number;
+  bonusCoins: number;
+  validityDays: number;
+  displayOrder: number;
+  status: CoinPlanStatus;
+  createdAt: string;
+  /** @nullable */
+  createdBy: string | null;
+  /** @nullable */
+  updatedBy: string | null;
+  /** @nullable */
+  updatedAt: string | null;
+}
+
+export interface CoinPlanPage {
+  items: CoinPlan[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export type CoinPlanFieldChangeField = typeof CoinPlanFieldChangeField[keyof typeof CoinPlanFieldChangeField];
+
+
+export const CoinPlanFieldChangeField = {
+  name: 'name',
+  priceRupees: 'priceRupees',
+  coins: 'coins',
+  bonusCoins: 'bonusCoins',
+  validityDays: 'validityDays',
+  displayOrder: 'displayOrder',
+  status: 'status',
+} as const;
+
+export interface CoinPlanFieldChange {
+  field: CoinPlanFieldChangeField;
+  /** @nullable */
+  from: string | null;
+  to: string;
+}
+
+export type CoinPlanChangeAction = typeof CoinPlanChangeAction[keyof typeof CoinPlanChangeAction];
+
+
+export const CoinPlanChangeAction = {
+  created: 'created',
+  updated: 'updated',
+  activated: 'activated',
+  deactivated: 'deactivated',
+} as const;
+
+export interface CoinPlanChange {
+  id: number;
+  action: CoinPlanChangeAction;
+  changes: CoinPlanFieldChange[];
+  /** @nullable */
+  changedBy: string | null;
+  changedAt: string;
+}
+
+export interface CoinPlanHistory {
+  items: CoinPlanChange[];
   total: number;
   page: number;
   pageSize: number;
@@ -1416,6 +1604,59 @@ export const GetLanguagesStatus = {
 } as const;
 
 export type GetSignupCreditParams = {
+/**
+ * @minimum 1
+ * @maximum 1000000
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+};
+
+export type GetSignupValidityParams = {
+/**
+ * @minimum 1
+ * @maximum 1000000
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+};
+
+export type GetCoinPlansParams = {
+/**
+ * @minimum 1
+ * @maximum 1000000
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+status?: GetCoinPlansStatus;
+/**
+ * @maxLength 200
+ */
+search?: string;
+};
+
+export type GetCoinPlansStatus = typeof GetCoinPlansStatus[keyof typeof GetCoinPlansStatus];
+
+
+export const GetCoinPlansStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
+} as const;
+
+export type GetCoinPlanHistoryParams = {
+planId: string;
 /**
  * @minimum 1
  * @maximum 1000000

@@ -49,6 +49,11 @@ import type {
   CallerLoginInput,
   CallerSession,
   CallerSignInCodeRequestInput,
+  CoinPlan,
+  CoinPlanHistory,
+  CoinPlanInput,
+  CoinPlanPage,
+  CoinPlanStatusInput,
   DownloadLogExportCount,
   DownloadLogExportCountInput,
   DownloadLogExportInput,
@@ -58,10 +63,13 @@ import type {
   EmailSettingsInput,
   GetAdminLogsParams,
   GetAgentsParams,
+  GetCoinPlanHistoryParams,
+  GetCoinPlansParams,
   GetIssuesParams,
   GetLanguagesParams,
   GetListenersParams,
   GetSignupCreditParams,
+  GetSignupValidityParams,
   GetTalkTimeRateParams,
   HealthStatus,
   Issue,
@@ -90,6 +98,9 @@ import type {
   SignupCredit,
   SignupCreditInput,
   SignupCreditSaved,
+  SignupValidity,
+  SignupValidityInput,
+  SignupValiditySaved,
   SmsSettings,
   SmsSettingsInput,
   SystemSettings,
@@ -4272,6 +4283,594 @@ export const useUpdateSignupCredit = <TError = ErrorType<void>,
       > => {
       return useMutation(getUpdateSignupCreditMutationOptions(options));
     }
+
+export const getGetSignupValidityUrl = (params?: GetSignupValidityParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/settings/signup-validity?${stringifiedParams}` : `/api/auth/settings/signup-validity`
+}
+
+/**
+ * @summary Days that new signup coins last and its change history, newest first
+ */
+export const getSignupValidity = async (params?: GetSignupValidityParams, options?: Parameters<typeof customFetch>[1]): Promise<SignupValidity> => {
+
+  return customFetch<SignupValidity>(getGetSignupValidityUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSignupValidityQueryKey = (params?: GetSignupValidityParams,) => {
+    return [
+    `/api/auth/settings/signup-validity`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetSignupValidityQueryOptions = <TData = Awaited<ReturnType<typeof getSignupValidity>>, TError = ErrorType<void>>(params?: GetSignupValidityParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSignupValidity>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSignupValidityQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSignupValidity>>> = ({ signal }) => getSignupValidity(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSignupValidity>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSignupValidityQueryResult = NonNullable<Awaited<ReturnType<typeof getSignupValidity>>>
+export type GetSignupValidityQueryError = ErrorType<void>
+
+
+/**
+ * @summary Days that new signup coins last and its change history, newest first
+ */
+
+export function useGetSignupValidity<TData = Awaited<ReturnType<typeof getSignupValidity>>, TError = ErrorType<void>>(
+ params?: GetSignupValidityParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSignupValidity>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSignupValidityQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateSignupValidityUrl = () => {
+
+
+
+
+  return `/api/auth/settings/signup-validity`
+}
+
+/**
+ * @summary Set how long new signup coins last; coins already granted keep their expiry
+ */
+export const updateSignupValidity = async (signupValidityInput: SignupValidityInput, options?: Parameters<typeof customFetch>[1]): Promise<SignupValiditySaved> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SignupValiditySaved>(getUpdateSignupValidityUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(signupValidityInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateSignupValidityMutationKey = () => ['updateSignupValidity'] as const;
+
+export const getUpdateSignupValidityMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSignupValidity>>, TError,UpdateSignupValidityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSignupValidity>>, TError,UpdateSignupValidityMutationVariables, TContext> => {
+
+const mutationKey = getUpdateSignupValidityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSignupValidity>>, UpdateSignupValidityMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateSignupValidity(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSignupValidityMutationResult = NonNullable<Awaited<ReturnType<typeof updateSignupValidity>>>
+    export type UpdateSignupValidityMutationBody = BodyType<SignupValidityInput>
+    export type UpdateSignupValidityMutationError = ErrorType<void>
+    export type UpdateSignupValidityMutationVariables = {data: BodyType<SignupValidityInput>}
+
+    /**
+ * @summary Set how long new signup coins last; coins already granted keep their expiry
+ */
+export const useUpdateSignupValidity = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSignupValidity>>, TError,UpdateSignupValidityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateSignupValidity>>,
+        TError,
+        UpdateSignupValidityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateSignupValidityMutationOptions(options));
+    }
+
+export const getGetCoinPlansUrl = (params?: GetCoinPlansParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/coin-plans?${stringifiedParams}` : `/api/auth/coin-plans`
+}
+
+/**
+ * @summary List coin plans for a superadmin, by display order
+ */
+export const getCoinPlans = async (params?: GetCoinPlansParams, options?: Parameters<typeof customFetch>[1]): Promise<CoinPlanPage> => {
+
+  return customFetch<CoinPlanPage>(getGetCoinPlansUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCoinPlansQueryKey = (params?: GetCoinPlansParams,) => {
+    return [
+    `/api/auth/coin-plans`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetCoinPlansQueryOptions = <TData = Awaited<ReturnType<typeof getCoinPlans>>, TError = ErrorType<void>>(params?: GetCoinPlansParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCoinPlans>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCoinPlansQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCoinPlans>>> = ({ signal }) => getCoinPlans(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCoinPlans>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCoinPlansQueryResult = NonNullable<Awaited<ReturnType<typeof getCoinPlans>>>
+export type GetCoinPlansQueryError = ErrorType<void>
+
+
+/**
+ * @summary List coin plans for a superadmin, by display order
+ */
+
+export function useGetCoinPlans<TData = Awaited<ReturnType<typeof getCoinPlans>>, TError = ErrorType<void>>(
+ params?: GetCoinPlansParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCoinPlans>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCoinPlansQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateCoinPlanUrl = () => {
+
+
+
+
+  return `/api/auth/coin-plans`
+}
+
+export const createCoinPlan = async (coinPlanInput: CoinPlanInput, options?: Parameters<typeof customFetch>[1]): Promise<CoinPlan> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CoinPlan>(getCreateCoinPlanUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(coinPlanInput)
+  }
+);}
+
+
+
+
+
+export const getCreateCoinPlanMutationKey = () => ['createCoinPlan'] as const;
+
+export const getCreateCoinPlanMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCoinPlan>>, TError,CreateCoinPlanMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCoinPlan>>, TError,CreateCoinPlanMutationVariables, TContext> => {
+
+const mutationKey = getCreateCoinPlanMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCoinPlan>>, CreateCoinPlanMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCoinPlan(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCoinPlanMutationResult = NonNullable<Awaited<ReturnType<typeof createCoinPlan>>>
+    export type CreateCoinPlanMutationBody = BodyType<CoinPlanInput>
+    export type CreateCoinPlanMutationError = ErrorType<void>
+    export type CreateCoinPlanMutationVariables = {data: BodyType<CoinPlanInput>}
+
+    export const useCreateCoinPlan = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCoinPlan>>, TError,CreateCoinPlanMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCoinPlan>>,
+        TError,
+        CreateCoinPlanMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateCoinPlanMutationOptions(options));
+    }
+
+export const getUpdateCoinPlanUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/coin-plans/${id}`
+}
+
+export const updateCoinPlan = async (id: string,
+    coinPlanInput: CoinPlanInput, options?: Parameters<typeof customFetch>[1]): Promise<CoinPlan> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CoinPlan>(getUpdateCoinPlanUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(coinPlanInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateCoinPlanMutationKey = () => ['updateCoinPlan'] as const;
+
+export const getUpdateCoinPlanMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCoinPlan>>, TError,UpdateCoinPlanMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCoinPlan>>, TError,UpdateCoinPlanMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCoinPlanMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCoinPlan>>, UpdateCoinPlanMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateCoinPlan(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCoinPlanMutationResult = NonNullable<Awaited<ReturnType<typeof updateCoinPlan>>>
+    export type UpdateCoinPlanMutationBody = BodyType<CoinPlanInput>
+    export type UpdateCoinPlanMutationError = ErrorType<void>
+    export type UpdateCoinPlanMutationVariables = {id: string;data: BodyType<CoinPlanInput>}
+
+    export const useUpdateCoinPlan = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCoinPlan>>, TError,UpdateCoinPlanMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCoinPlan>>,
+        TError,
+        UpdateCoinPlanMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCoinPlanMutationOptions(options));
+    }
+
+export const getSetCoinPlanStatusUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/coin-plans/${id}/status`
+}
+
+export const setCoinPlanStatus = async (id: string,
+    coinPlanStatusInput: CoinPlanStatusInput, options?: Parameters<typeof customFetch>[1]): Promise<CoinPlan> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CoinPlan>(getSetCoinPlanStatusUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(coinPlanStatusInput)
+  }
+);}
+
+
+
+
+
+export const getSetCoinPlanStatusMutationKey = () => ['setCoinPlanStatus'] as const;
+
+export const getSetCoinPlanStatusMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setCoinPlanStatus>>, TError,SetCoinPlanStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setCoinPlanStatus>>, TError,SetCoinPlanStatusMutationVariables, TContext> => {
+
+const mutationKey = getSetCoinPlanStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setCoinPlanStatus>>, SetCoinPlanStatusMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setCoinPlanStatus(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetCoinPlanStatusMutationResult = NonNullable<Awaited<ReturnType<typeof setCoinPlanStatus>>>
+    export type SetCoinPlanStatusMutationBody = BodyType<CoinPlanStatusInput>
+    export type SetCoinPlanStatusMutationError = ErrorType<void>
+    export type SetCoinPlanStatusMutationVariables = {id: string;data: BodyType<CoinPlanStatusInput>}
+
+    export const useSetCoinPlanStatus = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setCoinPlanStatus>>, TError,SetCoinPlanStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setCoinPlanStatus>>,
+        TError,
+        SetCoinPlanStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetCoinPlanStatusMutationOptions(options));
+    }
+
+export const getGetCoinPlanHistoryUrl = (params: GetCoinPlanHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/coin-plans/history?${stringifiedParams}` : `/api/auth/coin-plans/history`
+}
+
+/**
+ * @summary Who changed a plan and what changed, newest first
+ */
+export const getCoinPlanHistory = async (params: GetCoinPlanHistoryParams, options?: Parameters<typeof customFetch>[1]): Promise<CoinPlanHistory> => {
+
+  return customFetch<CoinPlanHistory>(getGetCoinPlanHistoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCoinPlanHistoryQueryKey = (params?: GetCoinPlanHistoryParams,) => {
+    return [
+    `/api/auth/coin-plans/history`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetCoinPlanHistoryQueryOptions = <TData = Awaited<ReturnType<typeof getCoinPlanHistory>>, TError = ErrorType<void>>(params: GetCoinPlanHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCoinPlanHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCoinPlanHistoryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCoinPlanHistory>>> = ({ signal }) => getCoinPlanHistory(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCoinPlanHistory>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCoinPlanHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getCoinPlanHistory>>>
+export type GetCoinPlanHistoryQueryError = ErrorType<void>
+
+
+/**
+ * @summary Who changed a plan and what changed, newest first
+ */
+
+export function useGetCoinPlanHistory<TData = Awaited<ReturnType<typeof getCoinPlanHistory>>, TError = ErrorType<void>>(
+ params: GetCoinPlanHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCoinPlanHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCoinPlanHistoryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetTalkTimeRateUrl = (params?: GetTalkTimeRateParams,) => {
   const normalizedParams = new URLSearchParams();

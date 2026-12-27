@@ -941,6 +941,145 @@ paths:
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
         "422": {description: Not a whole number from 0 to 1000000}
+  /auth/settings/signup-validity:
+    get:
+      operationId: getSignupValidity
+      tags: [auth]
+      summary: Days that new signup coins last and its change history, newest first
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+      responses:
+        "200":
+          description: Current value (null means no expiry) and one page of history
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SignupValidity"}
+        "401": {description: No active superadmin session}
+        "422": {description: Invalid query}
+    put:
+      operationId: updateSignupValidity
+      tags: [auth]
+      summary: Set how long new signup coins last; coins already granted keep their expiry
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SignupValidityInput"}
+      responses:
+        "200":
+          description: Value saved, or left as it was
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SignupValiditySaved"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "422": {description: Not a whole number of days from 1 to 3650}
+  /auth/coin-plans:
+    get:
+      operationId: getCoinPlans
+      tags: [auth]
+      summary: List coin plans for a superadmin, by display order
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+        - {in: query, name: status, schema: {type: string, enum: [Active, Inactive]}}
+        - {in: query, name: search, schema: {type: string, maxLength: 200}}
+      responses:
+        "200":
+          description: Filtered and paginated plans, with page clamped to available pages
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CoinPlanPage"}
+        "401": {description: No active superadmin session}
+        "422": {description: Invalid query}
+    post:
+      operationId: createCoinPlan
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CoinPlanInput"}
+      responses:
+        "201":
+          description: Active plan created
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CoinPlan"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "409": {description: Duplicate plan name}
+        "422": {description: Invalid plan}
+  /auth/coin-plans/{id}:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: updateCoinPlan
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CoinPlanInput"}
+      responses:
+        "200":
+          description: Plan saved
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CoinPlan"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: Plan not found}
+        "409": {description: Duplicate plan name}
+        "422": {description: Invalid plan}
+  /auth/coin-plans/{id}/status:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    patch:
+      operationId: setCoinPlanStatus
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CoinPlanStatusInput"}
+      responses:
+        "200":
+          description: Plan status updated
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CoinPlan"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "404": {description: Plan not found}
+        "422": {description: Invalid status}
+  /auth/coin-plans/history:
+    get:
+      operationId: getCoinPlanHistory
+      tags: [auth]
+      summary: Who changed a plan and what changed, newest first
+      parameters:
+        - {in: query, name: planId, required: true, schema: {type: string, format: uuid}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+      responses:
+        "200":
+          description: One page of changes
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CoinPlanHistory"}
+        "401": {description: No active superadmin session}
+        "404": {description: Plan not found}
+        "422": {description: Invalid query}
   /auth/settings/talk-time-rate:
     get:
       operationId: getTalkTimeRate
@@ -1820,14 +1959,37 @@ components:
         code: {type: string, pattern: "^[0-9]{6}$"}
     CallerSession:
       type: object
-      required: [authenticated, role, name, coins, idleExpiresAt, absoluteExpiresAt]
+      required: [authenticated, role, name, coins, batches, expired, idleExpiresAt, absoluteExpiresAt]
       properties:
         authenticated: {type: boolean}
         role: {type: string, enum: [caller]}
         name: {type: string}
-        coins: {type: integer, minimum: 0, description: HABLAR coins in the caller's wallet}
+        coins: {type: integer, minimum: 0, description: Unexpired HABLAR coins in the caller's wallet}
+        batches:
+          type: array
+          description: Unexpired coins grouped by expiry, soonest first and no-expiry last
+          items: {$ref: "#/components/schemas/CallerCoinBatch"}
+        expired:
+          type: array
+          description: Recent expiries, newest first
+          items: {$ref: "#/components/schemas/CallerCoinExpiry"}
         idleExpiresAt: {type: string, format: date-time}
         absoluteExpiresAt: {type: string, format: date-time}
+    CallerCoinBatch:
+      type: object
+      required: [coins, expiresAt, expiresOn, expiringSoon]
+      properties:
+        coins: {type: integer, minimum: 1}
+        expiresAt: {type: [string, "null"], format: date-time}
+        expiresOn: {type: [string, "null"], description: Expiry in the system timezone and formats}
+        expiringSoon: {type: boolean, description: Expires within 7 days}
+    CallerCoinExpiry:
+      type: object
+      required: [coins, expiredAt, expiredOn]
+      properties:
+        coins: {type: integer, minimum: 1}
+        expiredAt: {type: string, format: date-time}
+        expiredOn: {type: string, description: Expiry in the system timezone and formats}
     ListenerCodeSent:
       type: object
       required: [message, resendAfterSeconds, expiresInMinutes]
@@ -1870,11 +2032,12 @@ components:
         totalPages: {type: integer}
     ListenerWalletCredit:
       type: object
-      required: [kind, coins, createdAt]
+      required: [kind, coins, createdAt, expiresAt]
       properties:
-        kind: {type: string, enum: [signup]}
-        coins: {type: integer, minimum: 0, description: HABLAR coins credited to the wallet}
+        kind: {type: string, enum: [signup, expiry]}
+        coins: {type: integer, minimum: 0, description: HABLAR coins credited, or removed by an expiry}
         createdAt: {type: string, format: date-time}
+        expiresAt: {type: [string, "null"], format: date-time}
     ListenerWalletCreditList:
       type: object
       required: [items]
@@ -2153,6 +2316,112 @@ components:
         items:
           type: array
           items: {$ref: "#/components/schemas/SignupCreditChange"}
+        total: {type: integer}
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalPages: {type: integer}
+    SignupValidityInput:
+      type: object
+      additionalProperties: false
+      required: [days]
+      properties:
+        days: {type: integer, minimum: 1, maximum: 3650}
+    SignupValiditySaved:
+      type: object
+      required: [days, changed]
+      properties:
+        days: {type: integer}
+        changed: {type: boolean}
+    SignupValidityChange:
+      type: object
+      required: [id, previousValue, newValue, changedBy, changedAt]
+      properties:
+        id: {type: integer}
+        previousValue: {type: [integer, "null"]}
+        newValue: {type: integer}
+        changedBy: {type: ["string", "null"]}
+        changedAt: {type: string, format: date-time}
+    SignupValidity:
+      type: object
+      required: [days, items, total, page, pageSize, totalPages]
+      properties:
+        days: {type: [integer, "null"]}
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/SignupValidityChange"}
+        total: {type: integer}
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalPages: {type: integer}
+    CoinPlanInput:
+      type: object
+      additionalProperties: false
+      required: [name, priceRupees, coins, bonusCoins, validityDays, displayOrder]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        priceRupees: {type: integer, minimum: 1, maximum: 1000000}
+        coins: {type: integer, minimum: 1, maximum: 1000000}
+        bonusCoins: {type: integer, minimum: 0, maximum: 1000000}
+        validityDays: {type: integer, minimum: 1, maximum: 3650}
+        displayOrder: {type: integer, minimum: 0, maximum: 10000}
+    CoinPlanStatusInput:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {type: string, enum: [Active, Inactive]}
+    CoinPlan:
+      type: object
+      required: [id, name, priceRupees, coins, bonusCoins, validityDays, displayOrder, status, createdAt, createdBy, updatedBy, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        priceRupees: {type: integer}
+        coins: {type: integer}
+        bonusCoins: {type: integer}
+        validityDays: {type: integer}
+        displayOrder: {type: integer}
+        status: {type: string, enum: [Active, Inactive]}
+        createdAt: {type: string, format: date-time}
+        createdBy: {type: [string, "null"]}
+        updatedBy: {type: [string, "null"]}
+        updatedAt: {type: [string, "null"], format: date-time}
+    CoinPlanPage:
+      type: object
+      required: [items, total, page, pageSize, totalPages]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/CoinPlan"}
+        total: {type: integer}
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalPages: {type: integer}
+    CoinPlanFieldChange:
+      type: object
+      required: [field, from, to]
+      properties:
+        field: {type: string, enum: [name, priceRupees, coins, bonusCoins, validityDays, displayOrder, status]}
+        from: {type: [string, "null"]}
+        to: {type: string}
+    CoinPlanChange:
+      type: object
+      required: [id, action, changes, changedBy, changedAt]
+      properties:
+        id: {type: integer}
+        action: {type: string, enum: [created, updated, activated, deactivated]}
+        changes:
+          type: array
+          items: {$ref: "#/components/schemas/CoinPlanFieldChange"}
+        changedBy: {type: ["string", "null"]}
+        changedAt: {type: string, format: date-time}
+    CoinPlanHistory:
+      type: object
+      required: [items, total, page, pageSize, totalPages]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/CoinPlanChange"}
         total: {type: integer}
         page: {type: integer}
         pageSize: {type: integer}

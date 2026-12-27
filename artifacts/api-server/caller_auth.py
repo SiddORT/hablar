@@ -15,7 +15,9 @@ from admin_auth import (check_password, client_details, require_intent, secure_c
                         throttle)
 from auth_crypto import decrypt, lookup
 from auth_store import duration, now, stamp
+from coin_wallet import wallet_summary
 from communication_settings import load_email_configuration
+from display_settings import load_display_settings
 from email_codes import check_code, code_message, new_code, reserve_send, sent_response, store_code
 from email_delivery import send_email
 from message_templates import load_delivery
@@ -83,18 +85,17 @@ async def current_caller_session(conn, request):
     return row
 
 
-async def profile(conn, session):
+async def profile(conn, session, display):
     caller = await conn.fetchrow("SELECT * FROM listeners WHERE id=$1", session["listener_id"])
     data = decrypt("listeners", caller)
-    coins = await conn.fetchval(
-        "SELECT balance FROM caller_wallets WHERE listener_id=$1", session["listener_id"])
+    wallet = await wallet_summary(conn, session["listener_id"], display)
     return {"authenticated": True, "role": "caller",
-            "name": f"{data['firstName']} {data['lastName']}", "coins": coins or 0,
+            "name": f"{data['firstName']} {data['lastName']}", **wallet,
             "idleExpiresAt": stamp(session["idle_expires_at"]),
             "absoluteExpiresAt": stamp(session["expires_at"])}
 
 
-async def start_session(conn, request, listener_id):
+async def start_session(conn, request, listener_id, display):
     """Replace this browser's session. Returns the new token and the caller's profile."""
     previous = await current_caller_session(conn, request)
     at = now()
@@ -107,7 +108,7 @@ async def start_session(conn, request, listener_id):
     session = await conn.fetchrow(
         "INSERT INTO caller_sessions(token_hash,listener_id,idle_expires_at,expires_at) "
         "VALUES($1,$2,$3,$4) RETURNING *", token_hash(token), listener_id, idle, expires)
-    return token, await profile(conn, session)
+    return token, await profile(conn, session, display)
 
 
 def signed_in_response(token, content):
@@ -142,8 +143,9 @@ async def login(request: Request, payload: CallerLoginInput):
     verifier = decrypt("caller_credentials", found)["verifier"] if found else None
     if not await check_password(payload.password, verifier):
         raise HTTPException(401, BAD_LOGIN)
+    display = await load_display_settings(pool)
     async with pool.acquire() as conn, conn.transaction():
-        token, content = await start_session(conn, request, found["id"])
+        token, content = await start_session(conn, request, found["id"], display)
     return signed_in_response(token, content)
 
 
@@ -193,6 +195,7 @@ async def code_login(request: Request, payload: CallerCodeLoginInput):
     await throttle(pool, email, client_details(request)["ip"], scope="caller-code-")
     address = code_address(email)
     session = None
+    display = await load_display_settings(pool)
     async with pool.acquire() as conn, conn.transaction():
         if not await check_code(conn, CODES, address, code_digest(address, payload.code)):
             # The row stays, so using a code does not reset the resend limits.
@@ -202,7 +205,7 @@ async def code_login(request: Request, payload: CallerCodeLoginInput):
             listener_id = await conn.fetchval(
                 "SELECT id FROM listeners WHERE email_lookup_hash=$1", account_hash(email))
             if listener_id:
-                session = await start_session(conn, request, listener_id)
+                session = await start_session(conn, request, listener_id, display)
     # Raised after the transaction, so a wrong attempt stays counted.
     if not session:
         raise HTTPException(401, BAD_CODE)
@@ -211,9 +214,10 @@ async def code_login(request: Request, payload: CallerCodeLoginInput):
 
 @router.get("/session")
 async def current_session(request: Request):
+    display = await load_display_settings(request.app.state.db_pool)
     async with request.app.state.db_pool.acquire() as conn, conn.transaction():
         session = await current_caller_session(conn, request)
-        content = await profile(conn, session) if session else None
+        content = await profile(conn, session, display) if session else None
     return content or unauthorized()
 
 

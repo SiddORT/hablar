@@ -698,11 +698,24 @@ export const callerLoginResponseCoinsMin = 0;
 
 
 
+
+
 export const CallerLoginResponse = zod.object({
   "authenticated": zod.boolean(),
   "role": zod.enum(['caller']),
   "name": zod.string(),
-  "coins": zod.number().int().min(callerLoginResponseCoinsMin).describe('HABLAR coins in the caller\'s wallet'),
+  "coins": zod.number().int().min(callerLoginResponseCoinsMin).describe('Unexpired HABLAR coins in the caller\'s wallet'),
+  "batches": zod.array(zod.object({
+  "coins": zod.number().int().min(1),
+  "expiresAt": zod.coerce.date().nullable(),
+  "expiresOn": zod.string().nullable().describe('Expiry in the system timezone and formats'),
+  "expiringSoon": zod.boolean().describe('Expires within 7 days')
+})).describe('Unexpired coins grouped by expiry, soonest first and no-expiry last'),
+  "expired": zod.array(zod.object({
+  "coins": zod.number().int().min(1),
+  "expiredAt": zod.coerce.date(),
+  "expiredOn": zod.string().describe('Expiry in the system timezone and formats')
+})).describe('Recent expiries, newest first'),
   "idleExpiresAt": zod.coerce.date(),
   "absoluteExpiresAt": zod.coerce.date()
 })
@@ -748,11 +761,24 @@ export const callerCodeLoginResponseCoinsMin = 0;
 
 
 
+
+
 export const CallerCodeLoginResponse = zod.object({
   "authenticated": zod.boolean(),
   "role": zod.enum(['caller']),
   "name": zod.string(),
-  "coins": zod.number().int().min(callerCodeLoginResponseCoinsMin).describe('HABLAR coins in the caller\'s wallet'),
+  "coins": zod.number().int().min(callerCodeLoginResponseCoinsMin).describe('Unexpired HABLAR coins in the caller\'s wallet'),
+  "batches": zod.array(zod.object({
+  "coins": zod.number().int().min(1),
+  "expiresAt": zod.coerce.date().nullable(),
+  "expiresOn": zod.string().nullable().describe('Expiry in the system timezone and formats'),
+  "expiringSoon": zod.boolean().describe('Expires within 7 days')
+})).describe('Unexpired coins grouped by expiry, soonest first and no-expiry last'),
+  "expired": zod.array(zod.object({
+  "coins": zod.number().int().min(1),
+  "expiredAt": zod.coerce.date(),
+  "expiredOn": zod.string().describe('Expiry in the system timezone and formats')
+})).describe('Recent expiries, newest first'),
   "idleExpiresAt": zod.coerce.date(),
   "absoluteExpiresAt": zod.coerce.date()
 })
@@ -762,11 +788,24 @@ export const getCallerSessionResponseCoinsMin = 0;
 
 
 
+
+
 export const GetCallerSessionResponse = zod.object({
   "authenticated": zod.boolean(),
   "role": zod.enum(['caller']),
   "name": zod.string(),
-  "coins": zod.number().int().min(getCallerSessionResponseCoinsMin).describe('HABLAR coins in the caller\'s wallet'),
+  "coins": zod.number().int().min(getCallerSessionResponseCoinsMin).describe('Unexpired HABLAR coins in the caller\'s wallet'),
+  "batches": zod.array(zod.object({
+  "coins": zod.number().int().min(1),
+  "expiresAt": zod.coerce.date().nullable(),
+  "expiresOn": zod.string().nullable().describe('Expiry in the system timezone and formats'),
+  "expiringSoon": zod.boolean().describe('Expires within 7 days')
+})).describe('Unexpired coins grouped by expiry, soonest first and no-expiry last'),
+  "expired": zod.array(zod.object({
+  "coins": zod.number().int().min(1),
+  "expiredAt": zod.coerce.date(),
+  "expiredOn": zod.string().describe('Expiry in the system timezone and formats')
+})).describe('Recent expiries, newest first'),
   "idleExpiresAt": zod.coerce.date(),
   "absoluteExpiresAt": zod.coerce.date()
 })
@@ -837,9 +876,10 @@ export const getListenerWalletCreditsResponseItemsItemCoinsMin = 0;
 
 export const GetListenerWalletCreditsResponse = zod.object({
   "items": zod.array(zod.object({
-  "kind": zod.enum(['signup']),
-  "coins": zod.number().int().min(getListenerWalletCreditsResponseItemsItemCoinsMin).describe('HABLAR coins credited to the wallet'),
-  "createdAt": zod.coerce.date()
+  "kind": zod.enum(['signup', 'expiry']),
+  "coins": zod.number().int().min(getListenerWalletCreditsResponseItemsItemCoinsMin).describe('HABLAR coins credited'),
+  "createdAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date().nullable()
 }))
 })
 
@@ -1416,6 +1456,259 @@ export const UpdateSignupCreditBody = zod.object({
 export const UpdateSignupCreditResponse = zod.object({
   "coins": zod.number().int(),
   "changed": zod.boolean()
+})
+
+
+/**
+ * @summary Days that new signup coins last and its change history, newest first
+ */
+export const getSignupValidityQueryPageDefault = 1;
+export const getSignupValidityQueryPageMax = 1000000;
+
+export const getSignupValidityQueryPageSizeDefault = 10;
+export const getSignupValidityQueryPageSizeMax = 100;
+
+
+
+export const GetSignupValidityQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(getSignupValidityQueryPageMax).default(getSignupValidityQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(getSignupValidityQueryPageSizeMax).default(getSignupValidityQueryPageSizeDefault)
+})
+
+export const GetSignupValidityResponse = zod.object({
+  "days": zod.number().int().nullable(),
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "previousValue": zod.number().int().nullable(),
+  "newValue": zod.number().int(),
+  "changedBy": zod.string().nullable(),
+  "changedAt": zod.coerce.date()
+})),
+  "total": zod.number().int(),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+/**
+ * @summary Set how long new signup coins last; coins already granted keep their expiry
+ */
+export const UpdateSignupValidityHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const updateSignupValidityBodyDaysMax = 3650;
+
+
+
+export const UpdateSignupValidityBody = zod.object({
+  "days": zod.number().int().min(1).max(updateSignupValidityBodyDaysMax)
+})
+
+export const UpdateSignupValidityResponse = zod.object({
+  "days": zod.number().int(),
+  "changed": zod.boolean()
+})
+
+
+/**
+ * @summary List coin plans for a superadmin, by display order
+ */
+export const getCoinPlansQueryPageDefault = 1;
+export const getCoinPlansQueryPageMax = 1000000;
+
+export const getCoinPlansQueryPageSizeDefault = 10;
+export const getCoinPlansQueryPageSizeMax = 100;
+
+export const getCoinPlansQuerySearchMax = 200;
+
+
+
+export const GetCoinPlansQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(getCoinPlansQueryPageMax).default(getCoinPlansQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(getCoinPlansQueryPageSizeMax).default(getCoinPlansQueryPageSizeDefault),
+  "status": zod.enum(['Active', 'Inactive']).optional(),
+  "search": zod.coerce.string().max(getCoinPlansQuerySearchMax).optional()
+})
+
+export const GetCoinPlansResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "priceRupees": zod.number().int(),
+  "coins": zod.number().int(),
+  "bonusCoins": zod.number().int(),
+  "validityDays": zod.number().int(),
+  "displayOrder": zod.number().int(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})),
+  "total": zod.number().int(),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+export const CreateCoinPlanHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const createCoinPlanBodyNameMax = 100;
+
+export const createCoinPlanBodyPriceRupeesMax = 1000000;
+
+export const createCoinPlanBodyCoinsMax = 1000000;
+
+export const createCoinPlanBodyBonusCoinsMin = 0;
+export const createCoinPlanBodyBonusCoinsMax = 1000000;
+
+export const createCoinPlanBodyValidityDaysMax = 3650;
+
+export const createCoinPlanBodyDisplayOrderMin = 0;
+export const createCoinPlanBodyDisplayOrderMax = 10000;
+
+
+
+export const CreateCoinPlanBody = zod.object({
+  "name": zod.string().min(1).max(createCoinPlanBodyNameMax),
+  "priceRupees": zod.number().int().min(1).max(createCoinPlanBodyPriceRupeesMax),
+  "coins": zod.number().int().min(1).max(createCoinPlanBodyCoinsMax),
+  "bonusCoins": zod.number().int().min(createCoinPlanBodyBonusCoinsMin).max(createCoinPlanBodyBonusCoinsMax),
+  "validityDays": zod.number().int().min(1).max(createCoinPlanBodyValidityDaysMax),
+  "displayOrder": zod.number().int().min(createCoinPlanBodyDisplayOrderMin).max(createCoinPlanBodyDisplayOrderMax)
+})
+
+export const CreateCoinPlanResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "priceRupees": zod.number().int(),
+  "coins": zod.number().int(),
+  "bonusCoins": zod.number().int(),
+  "validityDays": zod.number().int(),
+  "displayOrder": zod.number().int(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})
+
+
+export const UpdateCoinPlanParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const UpdateCoinPlanHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const updateCoinPlanBodyNameMax = 100;
+
+export const updateCoinPlanBodyPriceRupeesMax = 1000000;
+
+export const updateCoinPlanBodyCoinsMax = 1000000;
+
+export const updateCoinPlanBodyBonusCoinsMin = 0;
+export const updateCoinPlanBodyBonusCoinsMax = 1000000;
+
+export const updateCoinPlanBodyValidityDaysMax = 3650;
+
+export const updateCoinPlanBodyDisplayOrderMin = 0;
+export const updateCoinPlanBodyDisplayOrderMax = 10000;
+
+
+
+export const UpdateCoinPlanBody = zod.object({
+  "name": zod.string().min(1).max(updateCoinPlanBodyNameMax),
+  "priceRupees": zod.number().int().min(1).max(updateCoinPlanBodyPriceRupeesMax),
+  "coins": zod.number().int().min(1).max(updateCoinPlanBodyCoinsMax),
+  "bonusCoins": zod.number().int().min(updateCoinPlanBodyBonusCoinsMin).max(updateCoinPlanBodyBonusCoinsMax),
+  "validityDays": zod.number().int().min(1).max(updateCoinPlanBodyValidityDaysMax),
+  "displayOrder": zod.number().int().min(updateCoinPlanBodyDisplayOrderMin).max(updateCoinPlanBodyDisplayOrderMax)
+})
+
+export const UpdateCoinPlanResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "priceRupees": zod.number().int(),
+  "coins": zod.number().int(),
+  "bonusCoins": zod.number().int(),
+  "validityDays": zod.number().int(),
+  "displayOrder": zod.number().int(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})
+
+
+export const SetCoinPlanStatusParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const SetCoinPlanStatusHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const SetCoinPlanStatusBody = zod.object({
+  "status": zod.enum(['Active', 'Inactive'])
+})
+
+export const SetCoinPlanStatusResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "priceRupees": zod.number().int(),
+  "coins": zod.number().int(),
+  "bonusCoins": zod.number().int(),
+  "validityDays": zod.number().int(),
+  "displayOrder": zod.number().int(),
+  "status": zod.enum(['Active', 'Inactive']),
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Who changed a plan and what changed, newest first
+ */
+export const getCoinPlanHistoryQueryPageDefault = 1;
+export const getCoinPlanHistoryQueryPageMax = 1000000;
+
+export const getCoinPlanHistoryQueryPageSizeDefault = 10;
+export const getCoinPlanHistoryQueryPageSizeMax = 100;
+
+
+
+export const GetCoinPlanHistoryQueryParams = zod.object({
+  "planId": zod.coerce.string().uuid(),
+  "page": zod.coerce.number().int().min(1).max(getCoinPlanHistoryQueryPageMax).default(getCoinPlanHistoryQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(getCoinPlanHistoryQueryPageSizeMax).default(getCoinPlanHistoryQueryPageSizeDefault)
+})
+
+export const GetCoinPlanHistoryResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number().int(),
+  "action": zod.enum(['created', 'updated', 'activated', 'deactivated']),
+  "changes": zod.array(zod.object({
+  "field": zod.enum(['name', 'priceRupees', 'coins', 'bonusCoins', 'validityDays', 'displayOrder', 'status']),
+  "from": zod.string().nullable(),
+  "to": zod.string()
+})),
+  "changedBy": zod.string().nullable(),
+  "changedAt": zod.coerce.date()
+})),
+  "total": zod.number().int(),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "totalPages": zod.number().int()
 })
 
 

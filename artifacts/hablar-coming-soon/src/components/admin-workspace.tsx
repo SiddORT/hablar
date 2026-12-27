@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { getAdminLogs, getSystemSettings, type AdminLog } from '@workspace/api-client-react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardList, Contact, Database, Download, Ear, Filter, Headphones, History, Languages, ListTree, LogOut, Menu, RefreshCw, Search, Settings, UserRound, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardList, Contact, Database, Download, Ear, Filter, Headphones, History, IndianRupee, Languages, ListTree, LogOut, Menu, RefreshCw, Search, Settings, UserRound, X } from 'lucide-react';
 import { LanguageMaster } from '@/components/language-master';
 import { IssueMaster } from '@/components/issue-master';
+import { PlanMaster } from '@/components/plan-master';
 import { AgentMaster } from '@/components/agent-master';
 import { ListenerList } from '@/components/listener-list';
 import { WaitlistContacts } from '@/components/waitlist-contacts';
@@ -473,6 +474,13 @@ function Sidebar({ open, onClose, path, collapsed, onCollapse, onLogout, logging
                     <ClipboardList size={15} aria-hidden="true" /> <span className="aw-side-text">Issue Master</span>
                   </Link>
                 </li>
+                <li>
+                  <Link href="/admin/masters/coin-plans" onClick={onClose}
+                    className={`aw-side-link${path === '/admin/masters/coin-plans' ? ' is-active' : ''}`}
+                    aria-current={path === '/admin/masters/coin-plans' ? 'page' : undefined} title="Coin Plan Master" data-testid="link-nav-coin-plans">
+                    <IndianRupee size={15} aria-hidden="true" /> <span className="aw-side-text">Coin Plan Master</span>
+                  </Link>
+                </li>
               </ul>
             </li>
             <li>
@@ -517,6 +525,7 @@ export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
   const isLogs = path === '/admin/activity-logs';
   const isLanguages = path === '/admin/masters/languages';
   const isIssues = path === '/admin/masters/issues';
+  const isPlans = path === '/admin/masters/coin-plans';
   const isSettings = path === '/admin/settings' || path.startsWith('/admin/settings/');
   const isAgents = path === '/admin/agents';
   const isWaitlist = path === '/admin/waitlist';
@@ -556,11 +565,12 @@ export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
         <Sidebar open={sideOpen} onClose={() => setSideOpen(false)} path={path}
           collapsed={collapsed} onCollapse={() => setCollapsed((v) => !v)}
           onLogout={onLogout} loggingOut={loggingOut} />
-        <main className={`aw-main${isLogs || isLanguages || isIssues || isSettings || isAgents || isListeners || isWaitlist || isDownloads ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
+        <main className={`aw-main${isLogs || isLanguages || isIssues || isPlans || isSettings || isAgents || isListeners || isWaitlist || isDownloads ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
           {isLogs ? <ActivityLogs onAuthLost={onAuthLost} when={when} />
             : isSettings ? <SettingsPage onAuthLost={onAuthLost} onSaved={setDisplay} when={when} />
             : isLanguages ? <LanguageMaster onAuthLost={onAuthLost} when={when} />
             : isIssues ? <IssueMaster onAuthLost={onAuthLost} when={when} />
+            : isPlans ? <PlanMaster onAuthLost={onAuthLost} when={when} />
             : isAgents ? <AgentMaster onAuthLost={onAuthLost} when={when} />
             : isListeners ? <ListenerList onAuthLost={onAuthLost} when={when} day={day} />
             : isWaitlist ? <WaitlistContacts onAuthLost={onAuthLost} when={when} />

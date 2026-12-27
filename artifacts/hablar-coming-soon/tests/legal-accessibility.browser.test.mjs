@@ -76,3 +76,32 @@ test('keyboard users can skip directly to the legal content', async (t) => {
   assert.equal(await page.locator('#legal-main').evaluate((element) => element === document.activeElement), true,
     'focus must land on the legal main content');
 });
+
+test('privacy contents links navigate to and focus their matching sections', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.route('https://fonts.googleapis.com/**', (route) => route.abort());
+  await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
+  await page.goto(`${appUrl}/privacy`, { waitUntil: 'domcontentloaded' });
+
+  const contents = page.getByRole('navigation', { name: 'Privacy Notice contents' });
+  const links = await contents.locator('a').evaluateAll((anchors) =>
+    anchors.map((anchor) => anchor.getAttribute('href')),
+  );
+  assert.ok(links.length > 0, 'the privacy contents list should include section links');
+
+  for (const href of links) {
+    assert.ok(href?.startsWith('#'), `contents link should target a section: ${href}`);
+    const id = href.slice(1);
+    const link = contents.locator(`a[href="${href}"]`);
+    await link.focus();
+    await link.press('Enter');
+    await page.waitForFunction(
+      ({ expectedHash, expectedId }) =>
+        window.location.hash === expectedHash && document.activeElement?.id === expectedId,
+      { expectedHash: href, expectedId: id },
+    );
+    assert.equal(await page.evaluate(() => window.location.hash), href, `${href} should be the navigation target`);
+    assert.equal(await page.evaluate(() => document.activeElement?.id), id, `${id} should receive focus`);
+  }
+});

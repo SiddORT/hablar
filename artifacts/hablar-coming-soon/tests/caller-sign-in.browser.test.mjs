@@ -212,9 +212,15 @@ test('a caller cannot retry a replacement code until the hourly limit expires', 
   t.after(() => page.close());
   let codeRequestAttempts = 0;
   await page.route('**/api/caller/session', (route) => route.fulfill(json({ detail: 'Sign in to continue.' }, 401)));
-  await page.route('**/api/caller/sign-in-code-requests', (route) => {
+  await page.route('**/api/caller/sign-in-code-requests', async (route) => {
     codeRequestAttempts += 1;
     if (codeRequestAttempts === 2) {
+      await page.evaluate(() => {
+        const start = Date.now();
+        let offset = 0;
+        Date.now = () => start + offset;
+        window.setCallerRetryClockOffset = (nextOffset) => { offset = nextOffset; };
+      });
       return route.fulfill({
         ...json({
           detail: 'Too many codes were requested for this email. Please try again in an hour.',
@@ -245,10 +251,13 @@ test('a caller cannot retry a replacement code until the hourly limit expires', 
   assert.match(await replacementButton.innerText(), /Request a new code in \d{4}s/);
   assert.equal(codeRequestAttempts, 2);
 
-  await page.evaluate(() => {
-    const realNow = Date.now.bind(Date);
-    Date.now = () => realNow() + 3600_000;
+  await page.evaluate(() => window.setCallerRetryClockOffset(3_599_000));
+  await page.waitForFunction(() => {
+    const button = document.querySelector('[data-testid="button-caller-code-resend"]');
+    return button instanceof HTMLButtonElement && button.disabled
+      && button.innerText === 'Request a new code in 1s';
   });
+  await page.evaluate(() => window.setCallerRetryClockOffset(3_600_000));
   await page.waitForFunction(() => {
     const button = document.querySelector('[data-testid="button-caller-code-resend"]');
     return button instanceof HTMLButtonElement && !button.disabled;

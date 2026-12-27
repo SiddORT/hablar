@@ -5,6 +5,7 @@ import os
 import re
 import smtplib
 import unittest
+from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 os.environ.setdefault("SESSION_SECRET", "test-only-session-secret-32-bytes-long")
@@ -249,6 +250,27 @@ class RegistrationSignInTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((status, body["detail"]), (429, email_codes.TOO_MANY_CODES))
         self.assertGreaterEqual(int(headers["retry-after"]), 3500)
         self.assertLessEqual(int(headers["retry-after"]), 3600)
+
+    async def test_caller_code_hourly_limit_expires_at_saved_window_deadline(self):
+        await self.register_caller()
+        self.assertEqual((await self.request_sign_in())[0], 202)
+
+        at = email_codes.now()
+        window_started_at = at - email_codes.SEND_WINDOW + timedelta(seconds=1)
+        await self.pool.execute(
+            "UPDATE caller_sign_in_codes SET sends=$1, window_started_at=$2, sent_at=NULL",
+            email_codes.MAX_SENDS_PER_WINDOW, window_started_at)
+
+        deadline = at + timedelta(seconds=1)
+        with patch.object(email_codes, "now", side_effect=(at, deadline, deadline)):
+            status, body, _, headers = await self.caller(
+                "POST", "/api/caller/sign-in-code-requests", {"email": EMAIL}, include_headers=True)
+            self.assertEqual(
+                (status, body["detail"], headers["retry-after"]),
+                (429, email_codes.TOO_MANY_CODES, "1"))
+
+            status, body, _ = await self.request_sign_in()
+            self.assertEqual(status, 202, body)
 
     async def test_caller_code_locks_and_expires(self):
         await self.register_caller()

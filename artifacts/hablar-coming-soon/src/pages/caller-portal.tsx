@@ -128,7 +128,7 @@ export function CallerLoginPage() {
   );
 
   return (
-    <AgentCard split kicker={KICKER}>
+    <AgentCard split phone kicker={KICKER}>
       <h1 id="agent-heading"><Rainbow>Caller sign in</Rainbow></h1>
       <div className="agent-method" role="group" aria-label="Sign in with">
         {(['password', 'otp'] as const).map((value) => (

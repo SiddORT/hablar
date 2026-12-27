@@ -65,6 +65,12 @@ test('a caller signs in with an emailed code, sees the balance and signs out', a
 
   await page.goto(`${appUrl}/portals`);
   await page.getByTestId('link-portal-caller-login').click();
+  const illustration = page.locator('.register-art__image');
+  assert.match(await illustration.getAttribute('src'), /caller-phone-call\.webp$/);
+  assert.equal(
+    await illustration.getAttribute('alt'),
+    'Illustration of a person seen from behind, talking on a phone in a yellow armchair by an arched sunset window, with speech bubbles, plants and a steaming cup on a small table',
+  );
   await page.getByTestId('button-caller-method-otp').click();
   await page.getByTestId('input-caller-email').fill('asha@example.com');
   await page.getByTestId('button-caller-code-submit').click();

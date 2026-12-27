@@ -100,6 +100,12 @@ test('public agent registration retains entries when moving back and forward', a
   }));
 
   await page.goto(`${appUrl}/portals/agent-registration`, { waitUntil: 'networkidle' });
+  const illustration = page.locator('.register-art__image');
+  assert.match(await illustration.getAttribute('src'), /agent-register-armchairs\.webp$/);
+  assert.equal(
+    await illustration.getAttribute('alt'),
+    'Illustration of two empty armchairs and two steaming cups on a small table by an arched sunset window, with speech bubbles and plants',
+  );
   const step = page.getByTestId('text-agent-step');
   assert.equal((await step.innerText()).trim(), 'Step 1 of 2 · About you');
 

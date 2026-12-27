@@ -167,6 +167,85 @@ async function openSettings({
   return { page, requests };
 }
 
+async function assertSidebarTrademarkClear(page, context) {
+  await page.waitForTimeout(250);
+  const result = await page.evaluate(() => {
+    const trademark = document.querySelector('.aw-logo .brand-logo__trademark');
+    if (!trademark) return null;
+    const rect = trademark.getBoundingClientRect();
+    const controls = [...document.querySelectorAll('.aw-side-collapse, .aw-side-close')]
+      .filter((control) => {
+        const style = getComputedStyle(control);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      })
+      .map((control) => {
+        const box = control.getBoundingClientRect();
+        return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+      });
+    return {
+      visible: getComputedStyle(trademark).visibility !== 'hidden' && rect.width > 0 && rect.height > 0,
+      trademark: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom },
+      overlaps: controls.filter((box) =>
+        rect.left < box.right && rect.right > box.left && rect.top < box.bottom && rect.bottom > box.top),
+    };
+  });
+  assert.ok(result?.visible, `${context}: the trademark is visible`);
+  assert.deepEqual(result.overlaps, [], `${context}: the trademark does not overlap a sidebar control`);
+}
+
+test('admin sidebar logo leaves controls clear on desktop, phone, and short screens', async (t) => {
+  const { page } = await openSettings();
+  t.after(() => page.close());
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const collapse = page.getByTestId('button-collapse-sidebar');
+  assert.equal(await collapse.getAttribute('aria-label'), 'Collapse sidebar');
+  await assertSidebarTrademarkClear(page, 'expanded desktop sidebar');
+  await collapse.click();
+  await page.locator('.aw-body--collapsed').waitFor();
+  await assertSidebarTrademarkClear(page, 'collapsed desktop sidebar');
+  await page.getByTestId('button-collapse-sidebar').click();
+  await page.locator('.aw-body--collapsed').waitFor({ state: 'detached' });
+
+  await page.getByTestId('link-nav-agents').click();
+  await page.waitForURL('**/admin/agents');
+  await page.getByTestId('button-admin-profile').click();
+  const accountMenu = page.getByRole('menu', { name: 'Account' });
+  await accountMenu.waitFor();
+  await page.getByTestId('menu-settings').click();
+  await page.waitForURL('**/admin/settings');
+  await accountMenu.waitFor({ state: 'detached' });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const sidebar = page.locator('.aw-side');
+  await sidebar.waitFor({ state: 'hidden' });
+  await page.getByTestId('button-toggle-sidebar').click();
+  await sidebar.waitFor({ state: 'visible' });
+  await assertSidebarTrademarkClear(page, 'phone sidebar');
+  await page.getByTestId('button-close-sidebar').click();
+  await sidebar.waitFor({ state: 'hidden' });
+  await page.getByTestId('button-toggle-sidebar').click();
+  await sidebar.waitFor({ state: 'visible' });
+  await page.getByTestId('link-nav-agents').click();
+  await page.waitForURL('**/admin/agents');
+  await sidebar.waitFor({ state: 'hidden' });
+
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await assertSidebarTrademarkClear(page, 'short desktop sidebar');
+  const accountTrigger = page.getByTestId('button-admin-profile');
+  const triggerBounds = await accountTrigger.boundingBox();
+  assert.ok(triggerBounds && triggerBounds.y >= 0 && triggerBounds.y + triggerBounds.height <= 520,
+    `short screen keeps the account menu trigger in view: ${JSON.stringify(triggerBounds)}`);
+  await accountTrigger.click();
+  const shortMenu = page.getByRole('menu', { name: 'Account' });
+  await shortMenu.waitFor();
+  const menuBounds = await shortMenu.boundingBox();
+  assert.ok(menuBounds && menuBounds.y >= 0 && menuBounds.y + menuBounds.height <= 520,
+    `short screen keeps the account menu in view: ${JSON.stringify(menuBounds)}`);
+  await page.getByTestId('menu-settings').click();
+  await page.waitForURL('**/admin/settings');
+});
+
 test('settings navigation, General save errors, and narrow-screen layout work', async (t) => {
   const { page, requests } = await openSettings({ failGeneralSave: true });
   t.after(() => page.close());
@@ -195,9 +274,9 @@ test('settings navigation, General save errors, and narrow-screen layout work', 
   await page.getByTestId('select-date-format').click();
   await page.getByRole('option', { name: 'MM/DD/YYYY' }).click();
   await page.getByTestId('button-save-settings').click();
-  await page.getByText('Settings could not be saved. Please try again.').waitFor();
+  await page.getByTestId('toast-error').getByText('Settings could not be saved. Please try again.').waitFor();
   await page.getByTestId('button-save-settings').click();
-  await page.getByText('Settings saved.').waitFor();
+  await page.getByTestId('toast-success').getByText('Settings saved.').waitFor();
   assert.deepEqual(requests.find((request) => request.pathname === '/api/auth/settings')?.body, {
     timezone: 'UTC', dateFormat: 'MM/DD/YYYY', timeFormat: '12h',
   });
@@ -254,9 +333,9 @@ test('Email, SMS, and template settings retain save and error feedback', async (
   assert.equal(await page.getByTestId('input-smtp-password').getAttribute('required'), '');
   await page.getByTestId('input-smtp-password').fill('example-password-for-test');
   await page.getByTestId('button-save-configuration').click();
-  await page.getByText('Settings could not be saved. Please try again.').waitFor();
+  await page.getByTestId('toast-error').getByText('Settings could not be saved. Please try again.').waitFor();
   await page.getByTestId('button-save-configuration').click();
-  await page.getByText('Email configuration saved.').waitFor();
+  await page.getByTestId('toast-success').getByText('Email configuration saved.').waitFor();
   await page.getByTestId('dialog-configuration').waitFor({ state: 'detached' });
   const emailSave = requests.find((request) => request.pathname.endsWith('/email/1'));
   assert.equal(emailSave?.method, 'PUT');
@@ -264,7 +343,7 @@ test('Email, SMS, and template settings retain save and error feedback', async (
   assert.equal(emailSave?.body.security, 'starttls');
 
   await page.getByTestId('button-default-email-2').click();
-  await page.getByText('Default email configuration changed.').waitFor();
+  await page.getByTestId('toast-success').getByText('Default email configuration changed.').waitFor();
   assert.ok(requests.some((request) => request.method === 'POST' && request.pathname.endsWith('/email/2/default')));
 
   await page.goto(`${appUrl}/admin/settings/communication/sms`, { waitUntil: 'networkidle' });
@@ -272,9 +351,9 @@ test('Email, SMS, and template settings retain save and error feedback', async (
   for (const [id, value] of [['name', 'Second SMS'], ['provider', 'Updated SMS'], ['url', 'https://sms.example.com/v2'],
     ['sender', 'HABLAR'], ['key', 'example-key-for-test']]) await page.getByTestId(`input-sms-${id}`).fill(value);
   await page.getByTestId('button-save-configuration').click();
-  await page.getByText('Settings could not be saved. Please try again.').waitFor();
+  await page.getByTestId('toast-error').getByText('Settings could not be saved. Please try again.').waitFor();
   await page.getByTestId('button-save-configuration').click();
-  await page.getByText('SMS configuration saved.').waitFor();
+  await page.getByTestId('toast-success').getByText('SMS configuration saved.').waitFor();
   const smsSave = requests.find((request) => request.pathname.endsWith('/sms'));
   assert.equal(smsSave?.method, 'POST');
   assert.equal(smsSave?.body.providerName, 'Updated SMS');
@@ -285,9 +364,9 @@ test('Email, SMS, and template settings retain save and error feedback', async (
   await page.getByTestId('panel-template-editor').waitFor();
   await page.getByTestId('input-template-text').fill('Saved from the new Settings panel.');
   await page.getByTestId('button-save-template').click();
-  await page.getByText('The template could not be saved. Please try again.').waitFor();
+  await page.getByTestId('toast-error').getByText('The template could not be saved. Please try again.').waitFor();
   await page.getByTestId('button-save-template').click();
-  await page.getByText('Template saved.').waitFor();
+  await page.getByTestId('toast-success').getByText('Template saved.').waitFor();
   const savedTemplate = requests.find((request) => request.pathname.endsWith('/waitlist_confirmation/email'));
   assert.equal(savedTemplate?.body.text, 'Saved from the new Settings panel.');
 });
@@ -520,7 +599,7 @@ test('signup credit validates, saves, lists history, and fits a phone', async (t
 
   await input.fill('250');
   await page.getByTestId('button-save-signup-credit').click();
-  await page.getByText('Signup credit saved.').waitFor();
+  await page.getByTestId('toast-success').getByText('Signup credit saved.').waitFor();
   await openHistory(page, 'signup-credit');
   await page.getByTestId('row-signup-credit-1').waitFor();
   assert.deepEqual(saves, [{ coins: 250 }]);

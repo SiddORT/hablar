@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --config vite.config.ts --host 0.0.0.0",
-    "build": "vite build --config vite.config.ts",
+    "build": "vite build --config vite.config.ts && pnpm run test:built-portal-illustrations",
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:seo": "node --test tests/seo.test.mjs",
@@ -13,6 +13,7 @@
     "test:agent-sessions": "node --test tests/agent-sessions.browser.test.mjs",
     "test:listener-registration": "node --test tests/listener-registration.browser.test.mjs",
     "test:caller-sign-in": "node --test tests/caller-sign-in.browser.test.mjs",
+    "test:built-portal-illustrations": "node --test tests/portal-illustrations.production.browser.test.mjs",
     "test:loader": "node --test tests/site-loader.browser.test.mjs",
     "test:signup": "node --test tests/signup.browser.test.mjs",
     "test:spacing": "node --test tests/landing-spacing.browser.test.mjs",

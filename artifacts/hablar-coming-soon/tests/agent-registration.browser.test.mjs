@@ -594,6 +594,15 @@ test('registration card fits desktop, laptop, tablet, and phone layouts in every
       await page.getByTestId('input-agent-addressLine1').fill('1 Example Street');
       await choosePassword(page);
       await assertCardLayout('step 2 with a generated password');
+      const [first, second] = await Promise.all(['password', 'confirmPassword'].map(async (name) => ({
+        input: await page.getByTestId(`input-agent-${name}`).boundingBox(),
+        toggle: await page.getByTestId(`button-agent-${name}-toggle`).boundingBox(),
+      })));
+      assert.ok(Math.abs(first.input.y - second.input.y) <= 1, 'the two password fields share a row');
+      assert.ok(first.input.x + first.input.width <= second.input.x, 'the two password fields do not overlap');
+      for (const { input, toggle } of [first, second]) {
+        assert.ok(toggle.x >= input.x && toggle.x + toggle.width <= input.x + input.width + 1, 'each field has its own show/hide button');
+      }
       await page.getByTestId('input-agent-consent').check();
       await page.getByTestId('button-register-agent').click();
       await assertCardLayout('code step');
@@ -1081,4 +1090,24 @@ test('admins confirm selected expired invitations and see every individual resul
   assert.match(await page.getByTestId('text-agent-notice').innerText(), /1 of 2 invitation emails were accepted/);
   assert.match(await page.getByTestId('bulk-invitation-result-a1').innerText(), /Asha: Sent/);
   assert.match(await page.getByTestId('bulk-invitation-result-a2').innerText(), /Dev: Failed/);
+});
+
+test('the password step fits without scrolling with a validation message and the copy button', async (t) => {
+  const sizes = [[1680, 920], [1440, 780], [1366, 650], [1280, 720], [1280, 640], [1024, 640], [768, 1024], [430, 932], [390, 844], [390, 664], [375, 667], [320, 740]];
+  for (const [width, height] of sizes) {
+    await t.test(`${width}x${height}`, async (t) => {
+      const { page } = await openAddressStep(t, { viewport: { width, height } });
+      await page.getByTestId('input-agent-pincode').fill('560001');
+      await waitForCity(page, 'Bengaluru');
+      await page.getByTestId('input-agent-addressLine1').fill('1 Example Street');
+      // Both the generator's message and a validation message are showing.
+      await choosePassword(page);
+      await page.getByTestId('button-register-agent').click();
+      await page.getByTestId('text-agent-form-error').waitFor();
+      await page.getByTestId('button-agent-copy-password').waitFor();
+      // The app scrolls inside its own container, not the document.
+      const overflow = await page.locator('.app-scrollport').evaluate((element) => element.scrollHeight - element.clientHeight);
+      assert.ok(overflow <= 0, `the step scrolls by ${overflow}px`);
+    });
+  }
 });

@@ -127,9 +127,10 @@ export default function LegalPage({ footer }: { footer: ReactNode }) {
   useEffect(() => {
     // Wouter preserves scroll between routes; open each policy at its heading or named section.
     const target = document.getElementById(window.location.hash.slice(1) || 'legal-main');
-    target?.focus({ preventScroll: true });
-    if (window.location.hash) target?.scrollIntoView({ behavior: 'instant' });
-    else {
+    if (window.location.hash) {
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ behavior: 'instant' });
+    } else {
       const scrollport = document.querySelector<HTMLElement>('.app-scrollport');
       if (scrollport) scrollport.scrollTo({ top: 0, behavior: 'instant' });
       else window.scrollTo({ top: 0, behavior: 'instant' });

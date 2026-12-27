@@ -57,3 +57,22 @@ test('legal home link announces its full name without repeating the logo', async
   assert.equal(await homeLink.count(), 1, 'the legal home link must expose the brand and tagline');
   assert.equal(await homeLink.getByRole('img').count(), 0, 'the decorative logo must not be announced separately');
 });
+
+test('keyboard users can skip directly to the legal content', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.route('https://fonts.googleapis.com/**', (route) => route.abort());
+  await page.route('https://fonts.gstatic.com/**', (route) => route.abort());
+  await page.goto(`${appUrl}/privacy`, { waitUntil: 'domcontentloaded' });
+
+  await page.locator('#legal-main').waitFor();
+  await page.keyboard.press('Tab');
+  const skipLink = page.getByRole('link', { name: 'Skip to legal content', exact: true });
+  assert.equal(await skipLink.evaluate((element) => element === document.activeElement), true,
+    'the skip link must be the first keyboard stop on the legal page');
+
+  await page.keyboard.press('Enter');
+  assert.equal(new URL(page.url()).hash, '#legal-main', 'activating the skip link must navigate to the main content');
+  assert.equal(await page.locator('#legal-main').evaluate((element) => element === document.activeElement), true,
+    'focus must land on the legal main content');
+});

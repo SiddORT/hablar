@@ -122,3 +122,38 @@ test('a caller signs in with an emailed code, sees the balance and signs out', a
   await page.getByTestId('button-caller-logout').click();
   await page.getByTestId('input-caller-email').waitFor();
 });
+
+test('a caller stays on sign-in after a wrong password and enters the portal with a valid password', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  let signedIn = false;
+  const session = {
+    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50,
+    idleExpiresAt: '2030-01-01T00:00:00Z', absoluteExpiresAt: '2030-01-01T00:00:00Z',
+  };
+  await page.route('**/api/caller/session', (route) => route.fulfill(
+    signedIn ? json(session) : json({ detail: 'Sign in to continue.' }, 401)));
+  await page.route('**/api/caller/login', (route) => {
+    const credentials = route.request().postDataJSON();
+    if (credentials.email !== 'asha@example.com' || credentials.password !== 'correct-password') {
+      return route.fulfill(json({ detail: 'That email and password did not match. Please try again.' }, 401));
+    }
+    signedIn = true;
+    return route.fulfill(json(session));
+  });
+
+  await page.goto(`${appUrl}/portals/caller-login`);
+  await page.getByRole('heading', { name: 'Caller sign in' }).waitFor();
+  await page.getByTestId('input-caller-email').fill('asha@example.com');
+  await page.getByTestId('input-caller-password').fill('wrong-password');
+  await page.getByTestId('button-caller-login').click();
+  await page.getByRole('alert').getByText('That email and password did not match. Please try again.').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/portals/caller-login');
+  await page.getByRole('heading', { name: 'Caller sign in' }).waitFor();
+
+  await page.getByTestId('input-caller-password').fill('correct-password');
+  await page.getByTestId('button-caller-login').click();
+  await page.getByRole('heading', { name: 'Welcome, Asha Rao' }).waitFor();
+  assert.equal(new URL(page.url()).pathname, '/portals/caller');
+  assert.match(await page.getByTestId('text-caller-balance').innerText(), /50\s+HABLAR coins/);
+});

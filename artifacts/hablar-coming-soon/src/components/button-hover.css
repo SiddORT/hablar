@@ -20,7 +20,7 @@ button.admin-back { padding-inline: 12px; margin-inline: -12px; border-radius: 9
 
 /* Soft: secondary, outline and icon buttons. */
 :where(
-  .aw-btn, .lm-seg-btn, .aw-profile-trigger, .aw-side-toggle, .aw-side-collapse, .aw-side-item, .aw-side-link,
+  .aw-btn, .lm-seg-btn, .aw-profile-trigger, .aw-side-toggle, .aw-side-collapse, .aw-side-close, .aw-side-item, .aw-side-link,
   .aw-settings-nav-link, .aw-template-tab, .cm-tab, .cm-card-actions button, .aw-switch,
   .lm-x, .lm-close, .im-search-clear, .hb-toast-close, .aw-drawer > button,
   .themed-select, .phone-country-select, .admin-password-toggle, button.admin-back, .agent-back,

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'wouter';
 import { getAdminLogs, getSystemSettings, type AdminLog } from '@workspace/api-client-react';
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Contact, Database, Download, Ear, Filter, Headphones, History, Languages, ListTree, LogOut, Menu, RefreshCw, Search, Settings, UserRound, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardList, Contact, Database, Download, Ear, Filter, Headphones, History, Languages, ListTree, LogOut, Menu, RefreshCw, Search, Settings, UserRound, X } from 'lucide-react';
 import { LanguageMaster } from '@/components/language-master';
 import { IssueMaster } from '@/components/issue-master';
 import { AgentMaster } from '@/components/agent-master';
@@ -83,7 +83,7 @@ type Props = {
   onAuthLost: (message: string) => void;
 };
 
-function ProfileMenu({ onLogout, loggingOut }: Pick<Props, 'onLogout' | 'loggingOut'>) {
+function ProfileMenu({ onLogout, loggingOut, onSelect }: Pick<Props, 'onLogout' | 'loggingOut'> & { onSelect: () => void }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -101,7 +101,8 @@ function ProfileMenu({ onLogout, loggingOut }: Pick<Props, 'onLogout' | 'logging
   function onKey(e: React.KeyboardEvent) {
     const list = items.current.filter(Boolean) as HTMLElement[];
     const i = list.indexOf(document.activeElement as HTMLElement);
-    if (e.key === 'Escape') { setOpen(false); trigger.current?.focus(); }
+    // Escape closes only the menu, not the navigation drawer around it.
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); trigger.current?.focus(); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); list[(i + 1) % list.length]?.focus(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); list[(i - 1 + list.length) % list.length]?.focus(); }
     else if (e.key === 'Home') { e.preventDefault(); list[0]?.focus(); }
@@ -120,18 +121,19 @@ function ProfileMenu({ onLogout, loggingOut }: Pick<Props, 'onLogout' | 'logging
         aria-controls="aw-profile-menu"
         onClick={() => setOpen((v) => !v)}
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); } }}
+        title="Superadmin"
         data-testid="button-admin-profile"
       >
         <span className="aw-avatar" aria-hidden="true"><UserRound size={18} /></span>
         <span className="aw-role">Superadmin</span>
-        <ChevronDown size={16} aria-hidden="true" className="aw-chev" />
+        <ChevronUp size={16} aria-hidden="true" className="aw-chev" />
       </button>
       {open && (
         <div id="aw-profile-menu" role="menu" aria-label="Account" className="aw-menu" onKeyDown={onKey}>
           <button
             ref={(el) => { items.current[0] = el; }}
             role="menuitem" type="button" className="aw-menu-item"
-            onClick={() => { setOpen(false); navigate('/admin/activity-logs'); }}
+            onClick={() => { setOpen(false); onSelect(); navigate('/admin/activity-logs'); }}
             data-testid="menu-activity-logs"
           >
             <History size={17} aria-hidden="true" /> Activity Logs
@@ -139,7 +141,7 @@ function ProfileMenu({ onLogout, loggingOut }: Pick<Props, 'onLogout' | 'logging
           <button
             ref={(el) => { items.current[1] = el; }}
             role="menuitem" type="button" className="aw-menu-item"
-            onClick={() => { setOpen(false); navigate('/admin/settings'); }}
+            onClick={() => { setOpen(false); onSelect(); navigate('/admin/settings'); }}
             data-testid="menu-settings"
           >
             <Settings size={17} aria-hidden="true" /> Settings
@@ -147,7 +149,7 @@ function ProfileMenu({ onLogout, loggingOut }: Pick<Props, 'onLogout' | 'logging
           <button
             ref={(el) => { items.current[2] = el; }}
             role="menuitem" type="button" className="aw-menu-item"
-            onClick={() => { setOpen(false); navigate('/admin/download-logs'); }}
+            onClick={() => { setOpen(false); onSelect(); navigate('/admin/download-logs'); }}
             data-testid="menu-download-logs"
           >
             <Download size={17} aria-hidden="true" /> Download Logs
@@ -422,73 +424,89 @@ function ActivityLogs({ onAuthLost, when }: Pick<Props, 'onAuthLost'> & { when: 
   );
 }
 
-function Sidebar({ open, onClose, path, collapsed, onCollapse }: { open: boolean; onClose: () => void; path: string; collapsed: boolean; onCollapse: () => void }) {
+type SidebarProps = Pick<Props, 'onLogout' | 'loggingOut'> & { open: boolean; onClose: () => void; path: string; collapsed: boolean; onCollapse: () => void };
+
+function Sidebar({ open, onClose, path, collapsed, onCollapse, onLogout, loggingOut }: SidebarProps) {
   const inMasters = path.startsWith('/admin/masters');
   const [mastersOpen, setMastersOpen] = useState(inMasters);
   useEffect(() => { if (inMasters) setMastersOpen(true); }, [inMasters]);
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (open) close.current?.focus(); }, [open]);
+  const dismiss = () => { onClose(); document.getElementById('aw-side-toggle')?.focus(); };
   return (
     <>
       <div className={`aw-side-scrim${open ? ' is-open' : ''}`} onClick={onClose} aria-hidden="true" />
-      <nav id="aw-sidebar" className={`aw-side${open ? ' is-open' : ''}`} aria-label="Admin navigation"
-        onKeyDown={(e) => { if (e.key === 'Escape' && open) { onClose(); document.getElementById('aw-side-toggle')?.focus(); } }}>
+      <div id="aw-sidebar" className={`aw-side${open ? ' is-open' : ''}`}
+        onKeyDown={(e) => { if (e.key === 'Escape' && open) dismiss(); }}>
+        <div className="aw-side-head">
+          <Link href="/admin" className="aw-logo" aria-label="HABLAR admin home" data-testid="link-admin-home" onClick={onClose}>
+            <BrandLogo src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`} alt="HABLAR" />
+          </Link>
+          <button ref={close} type="button" className="aw-side-close" onClick={dismiss} aria-label="Close navigation" data-testid="button-close-sidebar">
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
         <button type="button" className="aw-side-collapse" onClick={onCollapse} aria-expanded={!collapsed}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} data-testid="button-collapse-sidebar">
           {collapsed ? <ChevronRight size={17} aria-hidden="true" /> : <ChevronLeft size={17} aria-hidden="true" />}
         </button>
-        <ul className="aw-side-list">
-          <li>
-            <button type="button" className={`aw-side-item${inMasters ? ' is-within' : ''}`} aria-expanded={mastersOpen} aria-controls="aw-masters-sub"
-              onClick={() => setMastersOpen((v) => !v)} title="Masters" data-testid="button-nav-masters">
-              <Database size={17} aria-hidden="true" /> <span className="aw-side-text">Masters</span>
-              <ChevronDown size={15} aria-hidden="true" className="aw-side-chev" />
-            </button>
-            <ul id="aw-masters-sub" className="aw-side-sub" hidden={!mastersOpen}>
-              <li>
-                <Link href="/admin/masters/languages" onClick={onClose}
-                  className={`aw-side-link${path === '/admin/masters/languages' ? ' is-active' : ''}`}
-                  aria-current={path === '/admin/masters/languages' ? 'page' : undefined} title="Language Master" data-testid="link-nav-languages">
-                  <Languages size={15} aria-hidden="true" /> <span className="aw-side-text">Language Master</span>
-                </Link>
-              </li>
-              <li>
-                <Link href="/admin/masters/issues" onClick={onClose}
-                  className={`aw-side-link${path === '/admin/masters/issues' ? ' is-active' : ''}`}
-                  aria-current={path === '/admin/masters/issues' ? 'page' : undefined} title="Issue Master" data-testid="link-nav-issues">
-                  <ClipboardList size={15} aria-hidden="true" /> <span className="aw-side-text">Issue Master</span>
-                </Link>
-              </li>
-            </ul>
-          </li>
-          <li>
-            <Link href="/admin/agents" onClick={onClose}
-              className={`aw-side-item${path === '/admin/agents' ? ' is-active' : ''}`}
-              aria-current={path === '/admin/agents' ? 'page' : undefined} title="Agents" data-testid="link-nav-agents">
-              <Headphones size={17} aria-hidden="true" /> <span className="aw-side-text">Agents</span>
-            </Link>
-          </li>
-          <li>
-            <Link href="/admin/listeners" onClick={onClose}
-              className={`aw-side-item${path === '/admin/listeners' ? ' is-active' : ''}`}
-              aria-current={path === '/admin/listeners' ? 'page' : undefined} title="Callers" data-testid="link-nav-listeners">
-              <Ear size={17} aria-hidden="true" /> <span className="aw-side-text">Callers</span>
-            </Link>
-          </li>
-          <li>
-            <Link href="/admin/waitlist" onClick={onClose}
-              className={`aw-side-item${path === '/admin/waitlist' ? ' is-active' : ''}`}
-              aria-current={path === '/admin/waitlist' ? 'page' : undefined} title="Waitlist" data-testid="link-nav-waitlist">
-              <Contact size={17} aria-hidden="true" /> <span className="aw-side-text">Waitlist</span>
-            </Link>
-          </li>
-          <li>
-            <Link href="/admin/activity-logs" onClick={onClose}
-              className={`aw-side-item${path === '/admin/activity-logs' ? ' is-active' : ''}`}
-              aria-current={path === '/admin/activity-logs' ? 'page' : undefined} title="Activity Logs" data-testid="link-nav-activity-logs">
-              <History size={17} aria-hidden="true" /> <span className="aw-side-text">Activity Logs</span>
-            </Link>
-          </li>
-        </ul>
-      </nav>
+        <nav className="aw-side-scroll" aria-label="Admin navigation">
+          <ul className="aw-side-list">
+            <li>
+              <button type="button" className={`aw-side-item${inMasters ? ' is-within' : ''}`} aria-expanded={mastersOpen} aria-controls="aw-masters-sub"
+                onClick={() => setMastersOpen((v) => !v)} title="Masters" data-testid="button-nav-masters">
+                <Database size={17} aria-hidden="true" /> <span className="aw-side-text">Masters</span>
+                <ChevronDown size={15} aria-hidden="true" className="aw-side-chev" />
+              </button>
+              <ul id="aw-masters-sub" className="aw-side-sub" hidden={!mastersOpen}>
+                <li>
+                  <Link href="/admin/masters/languages" onClick={onClose}
+                    className={`aw-side-link${path === '/admin/masters/languages' ? ' is-active' : ''}`}
+                    aria-current={path === '/admin/masters/languages' ? 'page' : undefined} title="Language Master" data-testid="link-nav-languages">
+                    <Languages size={15} aria-hidden="true" /> <span className="aw-side-text">Language Master</span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/admin/masters/issues" onClick={onClose}
+                    className={`aw-side-link${path === '/admin/masters/issues' ? ' is-active' : ''}`}
+                    aria-current={path === '/admin/masters/issues' ? 'page' : undefined} title="Issue Master" data-testid="link-nav-issues">
+                    <ClipboardList size={15} aria-hidden="true" /> <span className="aw-side-text">Issue Master</span>
+                  </Link>
+                </li>
+              </ul>
+            </li>
+            <li>
+              <Link href="/admin/agents" onClick={onClose}
+                className={`aw-side-item${path === '/admin/agents' ? ' is-active' : ''}`}
+                aria-current={path === '/admin/agents' ? 'page' : undefined} title="Agents" data-testid="link-nav-agents">
+                <Headphones size={17} aria-hidden="true" /> <span className="aw-side-text">Agents</span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/admin/listeners" onClick={onClose}
+                className={`aw-side-item${path === '/admin/listeners' ? ' is-active' : ''}`}
+                aria-current={path === '/admin/listeners' ? 'page' : undefined} title="Callers" data-testid="link-nav-listeners">
+                <Ear size={17} aria-hidden="true" /> <span className="aw-side-text">Callers</span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/admin/waitlist" onClick={onClose}
+                className={`aw-side-item${path === '/admin/waitlist' ? ' is-active' : ''}`}
+                aria-current={path === '/admin/waitlist' ? 'page' : undefined} title="Waitlist" data-testid="link-nav-waitlist">
+                <Contact size={17} aria-hidden="true" /> <span className="aw-side-text">Waitlist</span>
+              </Link>
+            </li>
+            <li>
+              <Link href="/admin/activity-logs" onClick={onClose}
+                className={`aw-side-item${path === '/admin/activity-logs' ? ' is-active' : ''}`}
+                aria-current={path === '/admin/activity-logs' ? 'page' : undefined} title="Activity Logs" data-testid="link-nav-activity-logs">
+                <History size={17} aria-hidden="true" /> <span className="aw-side-text">Activity Logs</span>
+              </Link>
+            </li>
+          </ul>
+        </nav>
+        <ProfileMenu onLogout={onLogout} loggingOut={loggingOut} onSelect={onClose} />
+      </div>
     </>
   );
 }
@@ -530,21 +548,14 @@ export function AdminWorkspace({ onLogout, loggingOut, onAuthLost }: Props) {
         document.getElementById('aw-side-toggle')?.focus();
       }
     }}>
-      <header className="aw-nav">
-        <div className="aw-nav-left">
-          <button id="aw-side-toggle" type="button" className="aw-side-toggle" aria-controls="aw-sidebar" aria-expanded={sideOpen}
-            aria-label={sideOpen ? 'Close navigation' : 'Open navigation'} onClick={() => setSideOpen((v) => !v)} data-testid="button-toggle-sidebar">
-            {sideOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
-          </button>
-          <Link href="/admin" className="aw-logo" aria-label="HABLAR admin home" data-testid="link-admin-home">
-            <BrandLogo src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`} alt="HABLAR" />
-          </Link>
-        </div>
-        <ProfileMenu onLogout={onLogout} loggingOut={loggingOut} />
-      </header>
+      <button id="aw-side-toggle" type="button" className="aw-side-toggle" aria-controls="aw-sidebar" aria-expanded={sideOpen}
+        aria-label="Open navigation" onClick={() => setSideOpen(true)} data-testid="button-toggle-sidebar">
+        <Menu size={20} aria-hidden="true" />
+      </button>
       <div className={`aw-body${collapsed ? ' aw-body--collapsed' : ''}`}>
         <Sidebar open={sideOpen} onClose={() => setSideOpen(false)} path={path}
-          collapsed={collapsed} onCollapse={() => setCollapsed((v) => !v)} />
+          collapsed={collapsed} onCollapse={() => setCollapsed((v) => !v)}
+          onLogout={onLogout} loggingOut={loggingOut} />
         <main className={`aw-main${isLogs || isLanguages || isIssues || isSettings || isAgents || isListeners || isWaitlist || isDownloads ? ' aw-main--wide' : ''}`} id="admin-main" tabIndex={-1}>
           {isLogs ? <ActivityLogs onAuthLost={onAuthLost} when={when} />
             : isSettings ? <SettingsPage onAuthLost={onAuthLost} onSaved={setDisplay} when={when} />

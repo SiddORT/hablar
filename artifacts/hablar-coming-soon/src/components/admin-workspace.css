@@ -1,12 +1,4 @@
 .aw-shell { min-height: 100dvh; background: var(--theme-page); color: var(--theme-text); font-size: 13px; }
-.aw-nav {
-  position: sticky; top: 0; z-index: 20;
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 6px clamp(12px, 2vw, 24px);
-  background: color-mix(in srgb, var(--theme-page) 88%, transparent);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--theme-border);
-}
 .aw-logo { display: block; width: 52px; flex-shrink: 0; }
 .aw-logo:focus-visible, .aw-profile-trigger:focus-visible, .aw-menu-item:focus-visible, .aw-btn:focus-visible, .aw-events summary:focus-visible {
   outline: 3px solid var(--theme-focus); outline-offset: 3px;
@@ -23,7 +15,7 @@
 .aw-chev { transition: transform .2s ease; }
 .aw-profile-trigger[aria-expanded="true"] .aw-chev { transform: rotate(180deg); }
 .aw-menu {
-  position: absolute; right: 0; top: calc(100% + 8px); min-width: 200px; padding: 6px;
+  position: absolute; left: 0; bottom: calc(100% + 8px); min-width: 200px; max-height: calc(100dvh - 90px); overflow-y: auto; padding: 6px;
   background: var(--theme-surface); border: 1px solid var(--theme-border); border-radius: var(--popup-radius);
   box-shadow: 0 16px 36px color-mix(in srgb, var(--theme-text) 14%, transparent);
   animation: aw-pop .16s ease-out;
@@ -147,11 +139,15 @@
 @media (prefers-reduced-motion: reduce) { .aw-skel-row i { animation: none; } }
 
 /* Sidebar layout */
-.aw-nav-left { display: flex; align-items: center; gap: 10px; }
 .aw-side-toggle { display: none; place-items: center; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--theme-border); background: var(--theme-surface); color: var(--theme-text); cursor: pointer; }
-.aw-side-toggle:focus-visible, .aw-side-item:focus-visible, .aw-side-link:focus-visible, .lm-seg-btn:focus-visible, .lm-x:focus-visible, .lm-close:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
+.aw-side-toggle:focus-visible, .aw-side-close:focus-visible, .aw-side-item:focus-visible, .aw-side-link:focus-visible, .lm-seg-btn:focus-visible, .lm-x:focus-visible, .lm-close:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
 .aw-body { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; }
-.aw-side { position: sticky; top: 65px; height: calc(100dvh - 65px); overflow-y: auto; padding: 12px 8px; border-right: 1px solid var(--theme-border); background: color-mix(in srgb, var(--theme-surface-warm) 55%, var(--theme-page)); }
+/* Only the navigation scrolls, so the account menu is never clipped by the sidebar. */
+.aw-side { position: sticky; top: 0; z-index: 20; display: flex; flex-direction: column; height: 100dvh; padding: 12px 8px; border-right: 1px solid var(--theme-border); background: color-mix(in srgb, var(--theme-surface-warm) 55%, var(--theme-page)); }
+.aw-side-head, .aw-side-collapse, .aw-side > .aw-profile { flex-shrink: 0; }
+.aw-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.aw-side-close { display: none; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 50%; background: var(--theme-surface-soft); color: var(--theme-text); cursor: pointer; }
+.aw-side-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px 8px; padding: 4px 6px; }
 .aw-side-list, .aw-side-sub { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .aw-side-sub { margin: 4px 0 6px 18px; padding-left: 10px; border-left: 2px solid var(--theme-accent-soft); }
 .aw-side-sub[hidden] { display: none; }
@@ -166,13 +162,14 @@
 .aw-body .aw-main--wide { width: auto; margin: 0 clamp(12px, 1.5vw, 20px); }
 .aw-body .aw-main:not(.aw-main--wide) { width: min(1040px, calc(100% - 32px)); }
 @media (max-width: 900px) {
-  .aw-side-toggle { display: grid; }
+  .aw-side-toggle { display: grid; margin: 8px 0 0 12px; }
+  .aw-side-close { display: grid; }
+  .aw-main { padding-top: 10px; }
   .aw-body { grid-template-columns: minmax(0, 1fr); }
-  .aw-side { position: fixed; z-index: 40; top: 0; left: 0; height: 100dvh; width: min(84vw, 280px); padding-top: 80px; background: var(--theme-page); box-shadow: 8px 0 30px color-mix(in srgb, var(--theme-text) 14%, transparent); transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility 0s .22s; }
+  .aw-side { position: fixed; z-index: 40; top: 0; left: 0; height: 100dvh; width: min(84vw, 280px); background: var(--theme-page); box-shadow: 8px 0 30px color-mix(in srgb, var(--theme-text) 14%, transparent); transform: translateX(-105%); visibility: hidden; transition: transform .22s ease, visibility 0s .22s; }
   .aw-side.is-open { transform: none; visibility: visible; transition: transform .22s ease; }
   .aw-side-scrim { display: block; position: fixed; inset: 0; z-index: 35; background: color-mix(in srgb, var(--theme-text) 30%, transparent); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
   .aw-side-scrim.is-open { opacity: 1; pointer-events: auto; }
-  .aw-nav { z-index: 45; }
 }
 
 /* Language Master */
@@ -237,12 +234,6 @@
 .lm-dialog :is(.lm-dialog-actions, .agent-actions) { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 0; padding-top: 16px; border-top: 1px solid var(--theme-border); }
 .lm-dialog :is(.lm-dialog-actions, .agent-actions) .aw-btn { justify-content: center; min-height: 44px; min-width: 104px; padding-inline: 20px; font-size: 13px; }
 @media (max-width: 560px) {
-  .aw-nav { gap: 8px; padding-inline: 12px; }
-  .aw-nav-left { gap: 6px; }
-  .aw-logo { width: 52px; }
-  .aw-profile-trigger { gap: 6px; padding-right: 8px; }
-  .aw-avatar { width: 28px; height: 28px; }
-  .aw-role { font-size: 12px; }
   .lm-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .lm-table { min-width: 560px; }
   .lm-sr { width: 52px; }

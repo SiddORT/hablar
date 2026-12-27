@@ -5,6 +5,7 @@ digests only. The limits are the same everywhere.
 """
 import hmac
 import logging
+import math
 import secrets
 from datetime import timedelta
 
@@ -71,7 +72,8 @@ async def reserve_send(pool, table: str, address: bytes) -> None:
         if at - started >= SEND_WINDOW:
             started, sends = at, 0
         if sends >= MAX_SENDS_PER_WINDOW:
-            raise HTTPException(429, TOO_MANY_CODES)
+            wait = max(1, math.ceil((started + SEND_WINDOW - at).total_seconds()))
+            raise HTTPException(429, TOO_MANY_CODES, headers={"Retry-After": str(wait)})
         await conn.execute(
             f"UPDATE {table} SET sent_at=$2,window_started_at=$3,sends=$4 "
             "WHERE email_lookup_hash=$1", address, at, started, sends + 1)

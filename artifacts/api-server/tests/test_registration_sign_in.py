@@ -132,7 +132,8 @@ class RegistrationSignInTests(unittest.IsolatedAsyncioTestCase):
             **details, "password": PASSWORD, "code": self.code_from(self.caller_send)})
         self.assertEqual(status, 201, body)
 
-    async def caller(self, method, path, body=None, *, token=None, intent="caller", **options):
+    async def caller(self, method, path, body=None, *, token=None, intent="caller",
+                     include_headers=False, **options):
         """Like call(), for the caller cookie."""
         raw = json.dumps(body).encode() if body is not None else b""
         headers = [(b"host", b"testserver"), (b"content-type", b"application/json"),
@@ -156,7 +157,11 @@ class RegistrationSignInTests(unittest.IsolatedAsyncioTestCase):
         start = next(m for m in messages if m["type"] == "http.response.start")
         content = b"".join(m.get("body", b"") for m in messages if m["type"] == "http.response.body")
         cookie = next((value.decode() for name, value in start["headers"] if name == b"set-cookie"), "")
-        return start["status"], json.loads(content) if content else None, cookie
+        result = (start["status"], json.loads(content) if content else None, cookie)
+        if include_headers:
+            headers = {name.decode().lower(): value.decode() for name, value in start["headers"]}
+            return (*result, headers)
+        return result
 
     def token(self, cookie):
         return cookie.split(";")[0].split("=", 1)[1].strip('"')
@@ -216,6 +221,19 @@ class RegistrationSignInTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((status, body["name"]), (200, "Asha Rao"))
         self.assertTrue(self.token(cookie))
         self.assertEqual((await self.code_login(code))[0], 401)  # Works once.
+
+    async def test_hourly_caller_code_limit_includes_retry_after(self):
+        await self.register_caller()
+        self.assertEqual((await self.request_sign_in())[0], 202)
+        await self.pool.execute(
+            "UPDATE caller_sign_in_codes SET sends=$1, window_started_at=now()-interval '30 seconds', "
+            "sent_at=NULL", email_codes.MAX_SENDS_PER_WINDOW)
+
+        status, body, _, headers = await self.caller(
+            "POST", "/api/caller/sign-in-code-requests", {"email": EMAIL}, include_headers=True)
+        self.assertEqual((status, body["detail"]), (429, email_codes.TOO_MANY_CODES))
+        self.assertGreaterEqual(int(headers["retry-after"]), 3500)
+        self.assertLessEqual(int(headers["retry-after"]), 3600)
 
     async def test_caller_code_locks_and_expires(self):
         await self.register_caller()

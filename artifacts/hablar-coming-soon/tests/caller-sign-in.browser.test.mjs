@@ -207,6 +207,58 @@ test('a caller can request a replacement after a sign-in code expires', async (t
   assert.equal(new URL(page.url()).pathname, '/portals/caller');
 });
 
+test('a caller cannot retry a replacement code until the hourly limit expires', async (t) => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  t.after(() => page.close());
+  let codeRequestAttempts = 0;
+  await page.route('**/api/caller/session', (route) => route.fulfill(json({ detail: 'Sign in to continue.' }, 401)));
+  await page.route('**/api/caller/sign-in-code-requests', (route) => {
+    codeRequestAttempts += 1;
+    if (codeRequestAttempts === 2) {
+      return route.fulfill({
+        ...json({
+          detail: 'Too many codes were requested for this email. Please try again in an hour.',
+        }, 429),
+        headers: { 'Retry-After': '3600' },
+      });
+    }
+    return route.fulfill(json({
+      message: 'Code sent.', resendAfterSeconds: 1, expiresInMinutes: 10,
+    }, 202));
+  });
+
+  await page.goto(`${appUrl}/portals/caller-login`);
+  await page.getByTestId('button-caller-method-otp').click();
+  await page.getByTestId('input-caller-email').fill('asha@example.com');
+  await page.getByTestId('button-caller-code-submit').click();
+
+  const replacementButton = page.getByTestId('button-caller-code-resend');
+  await page.waitForFunction(() => {
+    const button = document.querySelector('[data-testid="button-caller-code-resend"]');
+    return button instanceof HTMLButtonElement && !button.disabled;
+  });
+  await replacementButton.click();
+
+  const explanation = 'Too many codes were requested for this email. Please try again in an hour.';
+  await page.getByRole('alert').getByText(explanation).waitFor();
+  assert.equal(await replacementButton.isDisabled(), true);
+  assert.match(await replacementButton.innerText(), /Request a new code in \d{4}s/);
+  assert.equal(codeRequestAttempts, 2);
+
+  await page.evaluate(() => {
+    const realNow = Date.now.bind(Date);
+    Date.now = () => realNow() + 3600_000;
+  });
+  await page.waitForFunction(() => {
+    const button = document.querySelector('[data-testid="button-caller-code-resend"]');
+    return button instanceof HTMLButtonElement && !button.disabled;
+  });
+  assert.equal(await replacementButton.innerText(), 'Request a new code');
+  await replacementButton.click();
+  await page.getByRole('status').getByText('New code requested. If one was emailed, earlier codes no longer work.').waitFor();
+  assert.equal(codeRequestAttempts, 3);
+});
+
 test('a caller stays on sign-in after a wrong password and enters the portal with a valid password', async (t) => {
   const page = await browser.newPage();
   t.after(() => page.close());

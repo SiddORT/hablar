@@ -41,6 +41,7 @@ UNKNOWN_LANGUAGE = "That language is not available. Choose another from the list
 DUPLICATE_EMAIL = "This email address is already registered as a caller."
 INVALID_EMAIL = "Enter a valid email address."
 INVALID_MOBILE = "Enter a valid mobile number with its country code, or leave it blank."
+INVALID_BIRTH_DATE = "Enter a valid date of birth on or after 1 January 1900 and before today."
 DUPLICATE_MOBILE = ("This mobile number is already registered. Use another number or leave it blank, "
                     "then request a new code.")
 
@@ -48,6 +49,11 @@ DUPLICATE_MOBILE = ("This mobile number is already registered. Use another numbe
 def has_email_validation_error(errors) -> bool:
     """Identify caller email validation failures without exposing submitted values."""
     return any(tuple(error.get("loc", ()))[:2] == ("body", "email") for error in errors)
+
+
+def has_birth_date_validation_error(errors) -> bool:
+    """Identify caller birth-date validation failures without exposing submitted values."""
+    return any(tuple(error.get("loc", ()))[:2] == ("body", "dateOfBirth") for error in errors)
 
 
 def has_mobile_validation_error(errors) -> bool:
@@ -85,7 +91,7 @@ class ListenerInput(BaseModel):
     @classmethod
     def plausible_birth_date(cls, value):
         if value >= date.today() or value.year < 1900:
-            raise ValueError("Enter a real date of birth.")
+            raise ValueError(INVALID_BIRTH_DATE)
         return value
 
     @field_validator("mobile")

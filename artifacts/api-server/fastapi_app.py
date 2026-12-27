@@ -33,7 +33,8 @@ from agent_auth import router as agent_auth_router
 from agents import public_router as agent_public_router, router as agents_router
 from caller_auth import router as caller_auth_router
 from languages import router as languages_router
-from listeners import (INVALID_EMAIL, INVALID_MOBILE, has_email_validation_error,
+from listeners import (INVALID_BIRTH_DATE, INVALID_EMAIL, INVALID_MOBILE,
+                       has_birth_date_validation_error, has_email_validation_error,
                        has_mobile_validation_error,
                        public_router as listener_public_router, router as listeners_router)
 from issues import router as issues_router
@@ -451,6 +452,9 @@ async def validation_error_handler(
                  if listener_email_error
                  else INVALID_MOBILE
                  if listener_mobile_error
+                 else INVALID_BIRTH_DATE
+                 if (_request.url.path in {"/api/listeners", "/api/listeners/verification"}
+                     and has_birth_date_validation_error(exception.errors()))
                  else "Enter a whole number of HABLAR coins from 0 to 1,000,000."
                  if _request.url.path.startswith("/api/auth/settings/signup-credit")
                  else talk_time_rate_refusal(exception.body)

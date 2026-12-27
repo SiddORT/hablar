@@ -44,6 +44,29 @@ class ListenerValidationTests(unittest.IsolatedAsyncioTestCase):
                 for private_value in (email, "PrivateFirstName", "PrivateLastName", "+919876543210"):
                     self.assertNotIn(private_value, str(response))
 
+    async def test_invalid_birth_date_is_specific_and_does_not_echo_personal_details(self):
+        details = {
+            "firstName": "PrivateFirstName", "lastName": "PrivateLastName",
+            "email": "private-marker@example.com", "mobileCountry": "in",
+            "mobile": "+919876543210", "gender": "Female",
+            "dateOfBirth": "1899-12-31", "languageId": str(uuid.uuid4()), "consent": True,
+        }
+        requests = (
+            (SEND, details),
+            (REGISTER, {**details, "code": "123456", "password": PASSWORD}),
+        )
+
+        for path, body in requests:
+            with self.subTest(path=path):
+                status, response = await call("POST", path, body, token=None)
+                self.assertEqual(status, 422)
+                self.assertEqual(response, {"detail": listeners.INVALID_BIRTH_DATE})
+                for private_value in (
+                    "PrivateFirstName", "PrivateLastName", "private-marker@example.com",
+                    "+919876543210", "1899-12-31",
+                ):
+                    self.assertNotIn(private_value, str(response))
+
     async def test_invalid_mobile_is_specific_and_does_not_echo_contact_details(self):
         mobile = "+919876543210x"
         details = {

@@ -184,7 +184,7 @@ export default function ListenerRegisterPage() {
     if (status === 409) return /mobile number/i.test(message) ? 'mobile' : 'email';
     if (status === 422 && /mobile number/i.test(message)) return 'mobile';
     if (status === 422 && /valid email address/i.test(message)) return 'email';
-    return status === 422 && /years old/i.test(message) ? 'dateOfBirth' : '';
+    return status === 422 && /(years old|date of birth)/i.test(message) ? 'dateOfBirth' : '';
   }
 
   /** A language can be withdrawn while the form is open. */

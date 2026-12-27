@@ -272,6 +272,25 @@ test('a server mobile refusal returns to step 1 and focuses Mobile', async (t) =
   assert.doesNotMatch(error, /9876543210|asha@example\.com|Asha|Rao/i);
 });
 
+test('a birth-date refusal during registration returns to step 1 and focuses Date of birth', async (t) => {
+  const message = 'Enter a valid date of birth on or after 1 January 1900 and before today.';
+  const { page } = await openForm(t, {
+    replies: { register: [json({ detail: message }, 422)] },
+  });
+  await fillAbout(page);
+  await page.getByTestId('button-listener-next').click();
+  await fillAccount(page);
+  await page.getByTestId('button-listener-send').click();
+  await page.getByTestId('input-listener-code').fill('123456');
+  await page.getByTestId('button-listener-verify').click();
+
+  await onStep(page, 1);
+  await focused(page, 'input-listener-dateOfBirth');
+  assert.equal(await page.getByTestId('input-listener-dateOfBirth').inputValue(), '1990-05-20');
+  assert.equal(await page.getByTestId('text-listener-form-error').innerText(), message);
+  assert.equal(await page.getByTestId('input-listener-dateOfBirth').getAttribute('aria-invalid'), 'true');
+});
+
 test('a withdrawn language and other server errors stay on step 2', async (t) => {
   const replies = { send: [json({ detail: 'Please wait 30 seconds before asking for another code.' }, 429)] };
   const { page, languages } = await openForm(t, { replies });

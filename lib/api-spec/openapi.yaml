@@ -905,6 +905,47 @@ paths:
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
         "422": {description: Invalid setting}
+  /coin-design:
+    get:
+      operationId: getCoinDesign
+      tags: [coin]
+      summary: The HABLAR coin design to show; the original gold coin if it cannot be read
+      responses:
+        "200":
+          description: Design in use
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CoinDesignSetting"}
+  /auth/settings/coin-design:
+    get:
+      operationId: getCoinDesignSetting
+      tags: [auth]
+      responses:
+        "200":
+          description: Saved design
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CoinDesignSetting"}
+        "401": {description: No active superadmin session}
+    put:
+      operationId: updateCoinDesignSetting
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CoinDesignSetting"}
+      responses:
+        "200":
+          description: Design saved, or left as it was
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CoinDesignSaved"}
+        "401": {description: No active superadmin session}
+        "403": {description: Same-origin intent required}
+        "422": {description: Unknown design}
   /auth/settings/signup-credit:
     get:
       operationId: getSignupCredit
@@ -2287,6 +2328,21 @@ components:
         timezones:
           type: array
           items: {type: string}
+    CoinDesign:
+      type: string
+      enum: [gold, rainbow-ring, petals, glass]
+    CoinDesignSetting:
+      type: object
+      additionalProperties: false
+      required: [design]
+      properties:
+        design: {$ref: "#/components/schemas/CoinDesign"}
+    CoinDesignSaved:
+      type: object
+      required: [design, changed]
+      properties:
+        design: {$ref: "#/components/schemas/CoinDesign"}
+        changed: {type: boolean}
     SignupCreditInput:
       type: object
       additionalProperties: false

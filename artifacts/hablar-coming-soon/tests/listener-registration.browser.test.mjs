@@ -89,9 +89,10 @@ async function assertKept(page) {
   assert.ok(await page.getByTestId('input-listener-consent').isChecked());
 }
 
-async function registerWithCredit(t, signupCoins) {
+async function registerWithCredit(t, signupCoins, { designReply = json({ design: 'gold' }), shownDesign = 'gold' } = {}) {
   const page = await browser.newPage();
   t.after(() => page.close());
+  await page.route('**/api/coin-design', (route) => route.fulfill(designReply));
   await page.route('**/api/listeners/languages', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -121,6 +122,7 @@ async function registerWithCredit(t, signupCoins) {
   await page.getByTestId('text-listener-confirmation').waitFor({ state: 'visible' });
   await page.getByTestId('animation-code-success').waitFor({ state: 'attached' });
   assert.equal(await page.getByTestId('hablar-coin').count(), signupCoins > 0 ? 1 : 0, 'a coin only when coins were credited');
+  if (signupCoins > 0) await page.locator(`[data-testid="hablar-coin"][data-design="${shownDesign}"] svg`).waitFor();
   return await page.getByTestId('text-listener-confirmation').innerText();
 }
 
@@ -147,6 +149,11 @@ test('caller confirmation omits coins when signup credit is zero', async (t) => 
     'Thank you. Your email is verified and your caller registration is saved.',
   );
   assert.doesNotMatch(confirmation, /coins?/i);
+});
+
+test('the welcome popup shows the saved coin design, or the gold coin if it cannot be read', async (t) => {
+  await registerWithCredit(t, 75, { designReply: json({ design: 'petals' }), shownDesign: 'petals' });
+  await registerWithCredit(t, 75, { designReply: json({}, 500), shownDesign: 'gold' });
 });
 
 test('Next checks only the step 1 fields', async (t) => {

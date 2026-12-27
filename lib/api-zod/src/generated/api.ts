@@ -1406,6 +1406,33 @@ export const UpdateSystemSettingsResponse = zod.object({
 
 
 /**
+ * @summary The HABLAR coin design to show; the original gold coin if it cannot be read
+ */
+export const GetCoinDesignResponse = zod.object({
+  "design": zod.enum(['gold', 'rainbow-ring', 'petals', 'glass'])
+})
+
+
+export const GetCoinDesignSettingResponse = zod.object({
+  "design": zod.enum(['gold', 'rainbow-ring', 'petals', 'glass'])
+})
+
+
+export const UpdateCoinDesignSettingHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const UpdateCoinDesignSettingBody = zod.object({
+  "design": zod.enum(['gold', 'rainbow-ring', 'petals', 'glass'])
+})
+
+export const UpdateCoinDesignSettingResponse = zod.object({
+  "design": zod.enum(['gold', 'rainbow-ring', 'petals', 'glass']),
+  "changed": zod.boolean()
+})
+
+
+/**
  * @summary Initial signup credit in HABLAR coins and its change history, newest first
  */
 export const getSignupCreditQueryPageDefault = 1;

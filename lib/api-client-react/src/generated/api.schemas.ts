@@ -1028,6 +1028,25 @@ export interface SystemSettings {
   timezones: string[];
 }
 
+export type CoinDesign = typeof CoinDesign[keyof typeof CoinDesign];
+
+
+export const CoinDesign = {
+  gold: 'gold',
+  'rainbow-ring': 'rainbow-ring',
+  petals: 'petals',
+  glass: 'glass',
+} as const;
+
+export interface CoinDesignSetting {
+  design: CoinDesign;
+}
+
+export interface CoinDesignSaved {
+  design: CoinDesign;
+  changed: boolean;
+}
+
 export interface SignupCreditInput {
   /**
      * @minimum 0

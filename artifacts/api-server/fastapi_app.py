@@ -40,6 +40,8 @@ from listeners import (INVALID_BIRTH_DATE, INVALID_EMAIL, INVALID_MOBILE,
 from issues import router as issues_router
 from system_settings import router as settings_router
 from signup_credit import router as signup_credit_router, validity_router as signup_validity_router
+from coin_design import public_router as coin_design_public_router
+from coin_design import router as coin_design_router
 from coin_plans import router as coin_plans_router
 from talk_time_rate import refusal_message as talk_time_rate_refusal
 from talk_time_rate import router as talk_time_rate_router
@@ -401,6 +403,8 @@ app.include_router(settings_router)
 app.include_router(signup_credit_router)
 app.include_router(signup_validity_router)
 app.include_router(coin_plans_router)
+app.include_router(coin_design_router)
+app.include_router(coin_design_public_router)
 app.include_router(talk_time_rate_router)
 app.include_router(communication_router)
 app.include_router(templates_router)
@@ -462,7 +466,9 @@ async def validation_error_handler(
                  if _request.url.path.startswith("/api/auth/settings/signup-credit")
                  else "Enter a whole number of days from 1 to 3,650 or months from 1 to 120, or leave the expiry empty."
                  if _request.url.path.startswith("/api/auth/settings/signup-validity")
-                 else "Check the plan: a name of 1–100 characters, whole numbers for price (1 to 1,000,000), coins (1 to 1,000,000), bonus coins (0 to 1,000,000), validity (1 to 3,650 days) and display order (0 to 10,000)."
+                 else "Choose one of the listed coin designs."
+                  if _request.url.path.startswith("/api/auth/settings/coin-design")
+                  else "Check the plan: a name of 1–100 characters, whole numbers for price (1 to 1,000,000), coins (1 to 1,000,000), bonus coins (0 to 1,000,000), validity (1 to 3,650 days) and display order (0 to 10,000)."
                  if _request.url.path.startswith("/api/auth/coin-plans")
                  else talk_time_rate_refusal(exception.body)
                  if _request.url.path.startswith("/api/auth/settings/talk-time-rate")

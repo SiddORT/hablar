@@ -10,6 +10,8 @@
 .welcome__confetti i:nth-of-type(4n+2) { background: #176644; }
 .welcome__confetti i:nth-of-type(4n+3) { background: #24558c; border-radius: 50%; height: 8px; }
 .hablar-coin { display: inline-block; flex: none; border-radius: 50%; filter: drop-shadow(0 10px 16px rgb(138 90 0 / 35%)); animation: coin-flip 1.2s cubic-bezier(.2, .8, .3, 1) both; }
+.hablar-coin:not([data-design="gold"]) { filter: drop-shadow(0 10px 16px rgb(61 29 102 / 28%)); }
+.hablar-coin-slot { display: inline-block; flex: none; }
 .hablar-coin svg { display: block; }
 .hablar-coin__shine { animation: coin-shine 3.2s 1.2s ease-in-out infinite; }
 @keyframes welcome-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }

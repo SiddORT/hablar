@@ -808,3 +808,60 @@ test('talk time rate starts unset, validates, saves, lists history, and fits a p
   await shot('talk-time-rate-phone-history');
   await closeHistory(page, 'talk-time-rate', 'button');
 });
+
+test('the coin design picker marks the saved design, reports save results and keeps the choice after a reload', async (t) => {
+  const { page } = await openSettings();
+  t.after(() => page.close());
+  let saved = 'gold';
+  let saves = 0;
+  const sent = [];
+  await page.route('**/api/auth/settings/signup-credit?*', (route) => route.fulfill({ json: {
+    coins: 5, items: [], total: 0, page: 1, pageSize: 10, totalPages: 1 } }));
+  await page.route('**/api/auth/settings/coin-design', (route) => {
+    const request = route.request();
+    if (request.method() === 'GET') return route.fulfill({ json: { design: saved } });
+    sent.push({ body: request.postDataJSON(), intent: request.headers()['x-hablar-intent'] });
+    saves += 1;
+    if (saves === 1) return route.fulfill({ status: 500, json: {} });
+    saved = request.postDataJSON().design;
+    return route.fulfill({ json: { design: saved, changed: true } });
+  });
+  const inUse = async (value) => {
+    await page.getByTestId(`option-coin-${value}`).getByText('In use').waitFor();
+    assert.equal(await page.getByText('In use').count(), 1);
+  };
+
+  await page.goto(`${appUrl}/admin/settings/signup-credit`, { waitUntil: 'networkidle' });
+  await inUse('gold');
+  assert.deepEqual((await page.getByRole('group', { name: 'Coin design' }).locator('.aw-coin-option-name').allInnerTexts()).map((text) => text.trim()),
+    ['Current Gold', 'Rainbow Ring', 'Colour Petals', 'Glass Token']);
+
+  // Arrow keys move through the radio group.
+  await page.getByRole('radio', { name: /Current Gold/ }).focus();
+  await page.keyboard.press('ArrowRight');
+  assert.ok(await page.getByRole('radio', { name: /Rainbow Ring/ }).isChecked());
+  await page.getByTestId('button-save-coin-design').click();
+  await page.getByTestId('toast-error').getByText('The coin design could not be saved. Please try again.').waitFor();
+  await inUse('gold');
+  await page.getByTestId('button-save-coin-design').click();
+  await page.getByTestId('toast-success').getByText('Coin design saved.').waitFor();
+  await inUse('rainbow-ring');
+  assert.deepEqual(sent.at(-1), { body: { design: 'rainbow-ring' }, intent: 'admin' });
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await inUse('rainbow-ring');
+  assert.ok(await page.getByRole('radio', { name: /Rainbow Ring/ }).isChecked());
+
+  for (const width of [1280, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const fit = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth <= innerWidth,
+      cards: [...document.querySelectorAll('.aw-coin-option')].every((card) => card.scrollWidth <= card.clientWidth),
+    }));
+    assert.deepEqual(fit, { page: true, cards: true }, `the four designs fit at ${width}px`);
+    if (process.env.SCREENSHOT_DIR) {
+      await page.waitForTimeout(1500);
+      await page.locator('.aw-coin-picker').screenshot({ path: path.join(process.env.SCREENSHOT_DIR, `coins-${width}.png`) });
+    }
+  }
+});

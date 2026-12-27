@@ -49,6 +49,8 @@ import type {
   CallerLoginInput,
   CallerSession,
   CallerSignInCodeRequestInput,
+  CoinDesignSaved,
+  CoinDesignSetting,
   CoinPlan,
   CoinPlanHistory,
   CoinPlanInput,
@@ -4110,6 +4112,236 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateSystemSettingsMutationOptions(options));
+    }
+
+export const getGetCoinDesignUrl = () => {
+
+
+
+
+  return `/api/coin-design`
+}
+
+/**
+ * @summary The HABLAR coin design to show; the original gold coin if it cannot be read
+ */
+export const getCoinDesign = async ( options?: Parameters<typeof customFetch>[1]): Promise<CoinDesignSetting> => {
+
+  return customFetch<CoinDesignSetting>(getGetCoinDesignUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCoinDesignQueryKey = () => {
+    return [
+    `/api/coin-design`
+    ] as const;
+    }
+
+
+export const getGetCoinDesignQueryOptions = <TData = Awaited<ReturnType<typeof getCoinDesign>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCoinDesign>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCoinDesignQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCoinDesign>>> = ({ signal }) => getCoinDesign({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCoinDesign>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCoinDesignQueryResult = NonNullable<Awaited<ReturnType<typeof getCoinDesign>>>
+export type GetCoinDesignQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary The HABLAR coin design to show; the original gold coin if it cannot be read
+ */
+
+export function useGetCoinDesign<TData = Awaited<ReturnType<typeof getCoinDesign>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCoinDesign>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCoinDesignQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetCoinDesignSettingUrl = () => {
+
+
+
+
+  return `/api/auth/settings/coin-design`
+}
+
+export const getCoinDesignSetting = async ( options?: Parameters<typeof customFetch>[1]): Promise<CoinDesignSetting> => {
+
+  return customFetch<CoinDesignSetting>(getGetCoinDesignSettingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCoinDesignSettingQueryKey = () => {
+    return [
+    `/api/auth/settings/coin-design`
+    ] as const;
+    }
+
+
+export const getGetCoinDesignSettingQueryOptions = <TData = Awaited<ReturnType<typeof getCoinDesignSetting>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCoinDesignSetting>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCoinDesignSettingQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCoinDesignSetting>>> = ({ signal }) => getCoinDesignSetting({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCoinDesignSetting>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCoinDesignSettingQueryResult = NonNullable<Awaited<ReturnType<typeof getCoinDesignSetting>>>
+export type GetCoinDesignSettingQueryError = ErrorType<void>
+
+
+
+export function useGetCoinDesignSetting<TData = Awaited<ReturnType<typeof getCoinDesignSetting>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCoinDesignSetting>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCoinDesignSettingQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateCoinDesignSettingUrl = () => {
+
+
+
+
+  return `/api/auth/settings/coin-design`
+}
+
+export const updateCoinDesignSetting = async (coinDesignSetting: CoinDesignSetting, options?: Parameters<typeof customFetch>[1]): Promise<CoinDesignSaved> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<CoinDesignSaved>(getUpdateCoinDesignSettingUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(coinDesignSetting)
+  }
+);}
+
+
+
+
+
+export const getUpdateCoinDesignSettingMutationKey = () => ['updateCoinDesignSetting'] as const;
+
+export const getUpdateCoinDesignSettingMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCoinDesignSetting>>, TError,UpdateCoinDesignSettingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCoinDesignSetting>>, TError,UpdateCoinDesignSettingMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCoinDesignSettingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCoinDesignSetting>>, UpdateCoinDesignSettingMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateCoinDesignSetting(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCoinDesignSettingMutationResult = NonNullable<Awaited<ReturnType<typeof updateCoinDesignSetting>>>
+    export type UpdateCoinDesignSettingMutationBody = BodyType<CoinDesignSetting>
+    export type UpdateCoinDesignSettingMutationError = ErrorType<void>
+    export type UpdateCoinDesignSettingMutationVariables = {data: BodyType<CoinDesignSetting>}
+
+    export const useUpdateCoinDesignSetting = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCoinDesignSetting>>, TError,UpdateCoinDesignSettingMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCoinDesignSetting>>,
+        TError,
+        UpdateCoinDesignSettingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCoinDesignSettingMutationOptions(options));
     }
 
 export const getGetSignupCreditUrl = (params?: GetSignupCreditParams,) => {

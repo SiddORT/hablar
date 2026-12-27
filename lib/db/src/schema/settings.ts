@@ -178,3 +178,13 @@ export const coinPlanHistoryTable = pgTable("coin_plan_history", {
   index("coin_plan_history_plan_idx").on(table.planId, table.id),
   check("coin_plan_history_action_check", sql`${table.action} IN ('created', 'updated', 'activated', 'deactivated')`),
 ]);
+
+// The HABLAR coin design shown everywhere; no row means the original gold coin.
+export const coinDesignTable = pgTable("coin_design", {
+  id: smallint("id").primaryKey().default(1),
+  design: varchar("design", { length: 16 }).notNull().default("gold"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  check("coin_design_single_check", sql`${table.id} = 1`),
+  check("coin_design_value_check", sql`${table.design} IN ('gold', 'rainbow-ring', 'petals', 'glass')`),
+]);

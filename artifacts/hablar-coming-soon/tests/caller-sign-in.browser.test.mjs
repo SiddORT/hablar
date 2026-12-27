@@ -433,3 +433,17 @@ test('a caller can retry requesting a sign-in code after a temporary server fail
   assert.equal(new URL(page.url()).pathname, '/portals/caller-login');
   assert.equal(codeRequestAttempts, 2);
 });
+
+test('the caller portal shows the saved coin design, or the gold coin if it cannot be read', async (t) => {
+  const session = { authenticated: true, name: 'Asha', coins: 40, batches: [], expired: [],
+    role: 'caller', idleExpiresAt: '2030-01-01T00:00:00Z', absoluteExpiresAt: '2030-01-01T00:00:00Z' };
+  for (const [reply, shown] of [[json({ design: 'glass' }), 'glass'], [json({}, 500), 'gold']]) {
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    t.after(() => page.close());
+    await page.route('**/api/caller/session', (route) => route.fulfill(json(session)));
+    await page.route('**/api/coin-design', (route) => route.fulfill(reply));
+    await page.goto(`${appUrl}/portals/caller`, { waitUntil: 'networkidle' });
+    await page.locator(`[data-testid="hablar-coin"][data-design="${shown}"] svg`).waitFor();
+    assert.equal(await page.locator('.hablar-coin').evaluate((el) => getComputedStyle(el).animationName), 'none');
+  }
+});

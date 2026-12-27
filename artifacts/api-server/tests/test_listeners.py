@@ -189,8 +189,11 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         if first != latest:
             self.assertEqual(await self.register(first), (422, listeners.WRONG_CODE))
         await self.later()
-        status, body = await call("POST", SEND, self.details(), token=None)
+        status, body, headers = await call(
+            "POST", SEND, self.details(), token=None, include_headers=True)
         self.assertEqual((status, body["detail"]), (429, listeners.TOO_MANY_CODES))
+        self.assertGreaterEqual(int(headers["retry-after"]), 3500)
+        self.assertLessEqual(int(headers["retry-after"]), 3600)
 
     async def test_age_consent_language_and_input(self):
         cases = (({"dateOfBirth": born(18, 1)}, listeners.UNDER_AGE),

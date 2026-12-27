@@ -36,7 +36,8 @@ EMAILS, TEXTS = "/api/auth/settings/email", "/api/auth/settings/sms"
 CONFIGURATIONS = "0016_communication_configurations.sql"
 
 
-async def call(method, path, body=None, *, token=TOKEN, intent=True, origin=ORIGIN):
+async def call(method, path, body=None, *, token=TOKEN, intent=True, origin=ORIGIN,
+               include_headers=False):
     raw = json.dumps(body).encode() if body is not None else b""
     headers = [(b"host", b"testserver"), (b"content-type", b"application/json")]
     if token:
@@ -63,12 +64,18 @@ async def call(method, path, body=None, *, token=TOKEN, intent=True, origin=ORIG
         # A deliberately injected failure is re-raised after the 500 response.
         if not any(m.get("status") == 500 for m in messages):
             raise
-    status = next(m["status"] for m in messages if m["type"] == "http.response.start")
+    response_start = next(m for m in messages if m["type"] == "http.response.start")
+    status = response_start["status"]
     content = b"".join(m.get("body", b"") for m in messages if m["type"] == "http.response.body")
     try:
-        return status, json.loads(content)
+        body = json.loads(content)
     except ValueError:
-        return status, None
+        body = None
+    if include_headers:
+        response_headers = {name.decode().lower(): value.decode()
+                            for name, value in response_start["headers"]}
+        return status, body, response_headers
+    return status, body
 
 
 async def verified(pool, registration):

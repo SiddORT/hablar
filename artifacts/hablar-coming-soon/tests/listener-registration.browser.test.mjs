@@ -44,7 +44,9 @@ after(async () => {
   await viteServer?.close();
 });
 
-const json = (body, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+const json = (body, status = 200, headers = {}) => ({
+  status, contentType: 'application/json', headers, body: JSON.stringify(body),
+});
 
 async function fillAbout(page) {
   await page.getByTestId('input-listener-firstName').fill('Asha');
@@ -310,6 +312,44 @@ test('a withdrawn language and other server errors stay on step 2', async (t) =>
   await page.getByText('That language is not available').waitFor();
   await onStep(page, 2);
   assert.match(await page.getByTestId('input-listener-languageId').innerText(), /Choose a language/);
+});
+
+test('caller resend stays blocked for Retry-After and succeeds when the window ends', async (t) => {
+  const limitMessage = 'Too many codes were requested for this email. Please try again in an hour.';
+  const { page } = await openForm(t, {
+    replies: { send: [
+      json({ message: 'Code sent.', resendAfterSeconds: 60, expiresInMinutes: 10 }, 202),
+      json({ detail: limitMessage }, 429, { 'Retry-After': '3600' }),
+      json({ message: 'Code sent.', resendAfterSeconds: 60, expiresInMinutes: 10 }, 202),
+    ] },
+  });
+  await fillAbout(page);
+  await page.getByTestId('button-listener-next').click();
+  await fillAccount(page);
+  await page.clock.install();
+  await page.getByTestId('button-listener-send').click();
+  await page.getByTestId('input-listener-code').waitFor();
+
+  const resend = page.getByTestId('button-listener-resend');
+  await page.clock.fastForward(60_000);
+  assert.equal(await resend.isEnabled(), true);
+
+  await resend.click();
+  const error = page.getByTestId('text-listener-form-error');
+  await error.waitFor();
+  assert.equal(await error.innerText(), limitMessage);
+  assert.equal(await resend.isDisabled(), true);
+
+  await page.clock.fastForward(3_599_000);
+  assert.equal(await resend.isDisabled(), true);
+  await page.clock.fastForward(1_000);
+  await page.waitForFunction(() => {
+    const button = document.querySelector('[data-testid="button-listener-resend"]');
+    return button && !button.disabled;
+  });
+
+  await resend.click();
+  await page.getByText('We have emailed you a new code. Earlier codes no longer work.').waitFor();
 });
 
 test('both steps and the code screen need no scrolling', async (t) => {

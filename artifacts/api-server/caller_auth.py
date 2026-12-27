@@ -197,8 +197,10 @@ async def code_login(request: Request, payload: CallerCodeLoginInput):
     session = None
     display = await load_display_settings(pool)
     async with pool.acquire() as conn, conn.transaction():
-        if not await check_code(conn, CODES, address, code_digest(address, payload.code)):
-            # The row stays, so using a code does not reset the resend limits.
+        code_error = await check_code(conn, CODES, address, code_digest(address, payload.code))
+        if code_error is None:
+            # check_code locks the row through this transaction. Clearing the
+            # digest here makes a simultaneous request observe a consumed code.
             await conn.execute(
                 f"UPDATE {CODES} SET code_digest=NULL,expires_at=NULL WHERE email_lookup_hash=$1",
                 address)

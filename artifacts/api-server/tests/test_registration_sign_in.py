@@ -1,5 +1,6 @@
 """Verified agent registration, chosen passwords and caller sign-in, in an isolated
 PostgreSQL schema. No email is sent."""
+import asyncio
 import json
 import os
 import re
@@ -237,6 +238,38 @@ class RegistrationSignInTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((status, body["name"]), (200, "Asha Rao"))
         self.assertTrue(self.token(cookie))
         self.assertEqual((await self.code_login(code))[0], 401)  # Works once.
+
+    async def test_simultaneous_caller_code_sign_ins_only_create_one_session(self):
+        await self.register_caller()
+        await self.request_sign_in()
+        code = self.code_from(self.code_send)
+        original_check_code = caller_auth.check_code
+        arrived = 0
+        both_arrived = asyncio.Event()
+
+        async def wait_for_both_before_checking(conn, table, address, digest):
+            nonlocal arrived
+            arrived += 1
+            if arrived == 2:
+                both_arrived.set()
+            await both_arrived.wait()
+            return await original_check_code(conn, table, address, digest)
+
+        with patch.object(caller_auth, "check_code", new=wait_for_both_before_checking):
+            results = await asyncio.gather(self.code_login(code), self.code_login(code))
+
+        self.assertEqual(sorted(result[0] for result in results), [200, 401])
+        successful = next(result for result in results if result[0] == 200)
+        rejected = next(result for result in results if result[0] == 401)
+        self.assertEqual(successful[1]["name"], "Asha Rao")
+        self.assertTrue(self.token(successful[2]))
+        self.assertEqual(rejected[1]["detail"], caller_auth.BAD_CODE)
+        self.assertEqual(await self.count("caller_sessions"), 1)
+        consumed = await self.pool.fetchrow(
+            "SELECT code_digest,expires_at FROM caller_sign_in_codes WHERE email_lookup_hash=$1",
+            caller_auth.code_address(EMAIL))
+        self.assertIsNone(consumed["code_digest"])
+        self.assertIsNone(consumed["expires_at"])
 
     async def test_hourly_caller_code_limit_includes_retry_after(self):
         await self.register_caller()

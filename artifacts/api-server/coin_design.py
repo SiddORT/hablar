@@ -25,13 +25,13 @@ async def load_coin_design(conn) -> str:
 
 @public_router.get("")
 async def read_public_coin_design(request: Request):
-    """Fall back to the gold coin so a caller screen never fails on this."""
+    """Fall back to gold while letting callers preserve a previously shown design."""
     try:
         async with request.app.state.db_pool.acquire() as conn:
-            return {"design": await load_coin_design(conn)}
+            return {"design": await load_coin_design(conn), "available": True}
     except Exception:
         logger.warning("Coin design unavailable; using the default.")
-        return {"design": DEFAULT_DESIGN}
+        return {"design": DEFAULT_DESIGN, "available": False}
 
 
 @router.get("")

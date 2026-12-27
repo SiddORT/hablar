@@ -110,12 +110,12 @@ class CoinDesignTests(unittest.IsolatedAsyncioTestCase):
         return await self.request("PUT", body={"design": design})
 
     async def test_gold_until_saved_then_everyone_reads_the_choice(self):
-        self.assertEqual(await self.public(), (200, {"design": "gold"}))
+        self.assertEqual(await self.public(), (200, {"design": "gold", "available": True}))
         self.assertEqual(await self.request(), (200, {"design": "gold"}))
         self.assertEqual(await self.save("gold"), (200, {"design": "gold", "changed": False}))
         for design in ("rainbow-ring", "petals", "glass", "gold"):
             self.assertEqual(await self.save(design), (200, {"design": design, "changed": True}))
-            self.assertEqual(await self.public(), (200, {"design": design}))
+            self.assertEqual(await self.public(), (200, {"design": design, "available": True}))
             self.assertEqual(await self.request(), (200, {"design": design}))
         self.assertEqual((await self.save("gold"))[1]["changed"], False)
 
@@ -130,20 +130,20 @@ class CoinDesignTests(unittest.IsolatedAsyncioTestCase):
         await update_record(self.pool, "roles", self.role, {"label": "listener"})
         self.assertEqual((await self.request())[0], 401)
         self.assertEqual((await self.request("PUT", body=body))[0], 401)
-        self.assertEqual(await self.public(), (200, {"design": "gold"}))
+        self.assertEqual(await self.public(), (200, {"design": "gold", "available": True}))
 
     async def test_refuses_unknown_designs(self):
         for body in ({}, {"design": None}, {"design": "sound-wave"}, {"design": "Gold"},
                      {"design": "glass", "extra": 1}):
             self.assertEqual(await self.request("PUT", body=body),
                              (422, {"detail": "Choose one of the listed coin designs."}), body)
-        self.assertEqual(await self.public(), (200, {"design": "gold"}))
+        self.assertEqual(await self.public(), (200, {"design": "gold", "available": True}))
 
     async def test_public_read_falls_back_to_gold_when_it_cannot_be_read(self):
         await self.save("petals")
         with patch.object(coin_design, "load_coin_design", side_effect=asyncpg.PostgresError("down")):
-            self.assertEqual(await self.public(), (200, {"design": "gold"}))
-        self.assertEqual(await self.public(), (200, {"design": "petals"}))
+            self.assertEqual(await self.public(), (200, {"design": "gold", "available": False}))
+        self.assertEqual(await self.public(), (200, {"design": "petals", "available": True}))
 
 
 if __name__ == "__main__":

@@ -1038,6 +1038,11 @@ export const CoinDesign = {
   glass: 'glass',
 } as const;
 
+export interface PublicCoinDesign {
+  design: CoinDesign;
+  available: boolean;
+}
+
 export interface CoinDesignSetting {
   design: CoinDesign;
 }

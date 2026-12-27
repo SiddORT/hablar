@@ -1406,10 +1406,11 @@ export const UpdateSystemSettingsResponse = zod.object({
 
 
 /**
- * @summary The HABLAR coin design to show; the original gold coin if it cannot be read
+ * @summary The chosen coin design and whether the saved value could be read
  */
 export const GetCoinDesignResponse = zod.object({
-  "design": zod.enum(['gold', 'rainbow-ring', 'petals', 'glass'])
+  "design": zod.enum(['gold', 'rainbow-ring', 'petals', 'glass']),
+  "available": zod.boolean()
 })
 
 

@@ -246,7 +246,9 @@ export function CallerHomePage() {
   const [session, setSession] = useState<CallerSession | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [coinDesignRefreshKey, setCoinDesignRefreshKey] = useState(0);
   const signedOut = useRef(false);
+  const returnCheckFrame = useRef<number | null>(null);
 
   // Checked again on return and each minute, so an ended session does not linger on screen.
   useEffect(() => {
@@ -261,15 +263,25 @@ export function CallerHomePage() {
           else setError('We could not check your session. Please try again shortly.');
         });
     };
+    const checkOnReturn = () => {
+      if (returnCheckFrame.current !== null) return;
+      returnCheckFrame.current = window.requestAnimationFrame(() => {
+        returnCheckFrame.current = null;
+        if (document.visibilityState !== 'visible' || signedOut.current) return;
+        check();
+        setCoinDesignRefreshKey((key) => key + 1);
+      });
+    };
     check();
     const poll = setInterval(check, 60_000);
-    window.addEventListener('focus', check);
-    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', checkOnReturn);
+    document.addEventListener('visibilitychange', checkOnReturn);
     return () => {
       current = false;
       clearInterval(poll);
-      window.removeEventListener('focus', check);
-      document.removeEventListener('visibilitychange', check);
+      if (returnCheckFrame.current !== null) window.cancelAnimationFrame(returnCheckFrame.current);
+      window.removeEventListener('focus', checkOnReturn);
+      document.removeEventListener('visibilitychange', checkOnReturn);
     };
   }, [navigate]);
 
@@ -293,7 +305,7 @@ export function CallerHomePage() {
         <>
           <p className="admin-lede">You are signed in to the HABLAR caller portal.</p>
           <div className="welcome__coins caller-balance">
-            {session.coins > 0 && <HablarCoin size={128} />}
+            {session.coins > 0 && <HablarCoin size={128} refreshKey={coinDesignRefreshKey} />}
             <p className="welcome__count" data-testid="text-caller-balance">
               <strong>{session.coins.toLocaleString('en-IN')}</strong> HABLAR {session.coins === 1 ? 'coin' : 'coins'}
             </p>

@@ -97,6 +97,7 @@ import type {
   MessageTemplateTestInput,
   MessageTemplateTestResult,
   PincodePlace,
+  PublicCoinDesign,
   SignupCredit,
   SignupCreditInput,
   SignupCreditSaved,
@@ -4123,11 +4124,11 @@ export const getGetCoinDesignUrl = () => {
 }
 
 /**
- * @summary The HABLAR coin design to show; the original gold coin if it cannot be read
+ * @summary The chosen coin design and whether the saved value could be read
  */
-export const getCoinDesign = async ( options?: Parameters<typeof customFetch>[1]): Promise<CoinDesignSetting> => {
+export const getCoinDesign = async ( options?: Parameters<typeof customFetch>[1]): Promise<PublicCoinDesign> => {
 
-  return customFetch<CoinDesignSetting>(getGetCoinDesignUrl(),
+  return customFetch<PublicCoinDesign>(getGetCoinDesignUrl(),
   {
     ...options,
     method: 'GET'
@@ -4170,7 +4171,7 @@ export type GetCoinDesignQueryError = ErrorType<unknown>
 
 
 /**
- * @summary The HABLAR coin design to show; the original gold coin if it cannot be read
+ * @summary The chosen coin design and whether the saved value could be read
  */
 
 export function useGetCoinDesign<TData = Awaited<ReturnType<typeof getCoinDesign>>, TError = ErrorType<unknown>>(

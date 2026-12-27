@@ -909,13 +909,13 @@ paths:
     get:
       operationId: getCoinDesign
       tags: [coin]
-      summary: The HABLAR coin design to show; the original gold coin if it cannot be read
+      summary: The chosen coin design and whether the saved value could be read
       responses:
         "200":
           description: Design in use
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/CoinDesignSetting"}
+              schema: {$ref: "#/components/schemas/PublicCoinDesign"}
   /auth/settings/coin-design:
     get:
       operationId: getCoinDesignSetting
@@ -2331,6 +2331,13 @@ components:
     CoinDesign:
       type: string
       enum: [gold, rainbow-ring, petals, glass]
+    PublicCoinDesign:
+      type: object
+      additionalProperties: false
+      required: [design, available]
+      properties:
+        design: {$ref: "#/components/schemas/CoinDesign"}
+        available: {type: boolean}
     CoinDesignSetting:
       type: object
       additionalProperties: false

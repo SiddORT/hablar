@@ -85,7 +85,7 @@ test('an existing caller session redirects to the portal with the caller name an
   const page = await browser.newPage();
   t.after(() => page.close());
   const session = {
-    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50,
+    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50, batches: [], expired: [],
     idleExpiresAt: '2030-01-01T00:00:00Z', absoluteExpiresAt: '2030-01-01T00:00:00Z',
   };
   await page.route('**/api/caller/session', (route) => route.fulfill(json(session)));
@@ -103,7 +103,7 @@ test('a caller signs in with an emailed code, sees the balance and signs out', a
   t.after(() => page.close());
   let signedIn = false;
   const session = {
-    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50,
+    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50, batches: [], expired: [],
     idleExpiresAt: '2030-01-01T00:00:00Z', absoluteExpiresAt: '2030-01-01T00:00:00Z',
   };
   await page.route('**/api/caller/session', (route) => route.fulfill(signedIn ? json(session) : json({ detail: 'Sign in to continue.' }, 401)));
@@ -146,7 +146,7 @@ test('a caller can request a replacement after a sign-in code expires', async (t
   let codeRequestAttempts = 0;
   let signedIn = false;
   const session = {
-    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50,
+    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50, batches: [], expired: [],
     idleExpiresAt: '2030-01-01T00:00:00Z', absoluteExpiresAt: '2030-01-01T00:00:00Z',
   };
   await page.route('**/api/caller/session', (route) => route.fulfill(
@@ -293,7 +293,7 @@ test('a caller stays on sign-in after a wrong password and enters the portal wit
   t.after(() => page.close());
   let signedIn = false;
   const session = {
-    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50,
+    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50, batches: [], expired: [],
     idleExpiresAt: '2030-01-01T00:00:00Z', absoluteExpiresAt: '2030-01-01T00:00:00Z',
   };
   await page.route('**/api/caller/session', (route) => route.fulfill(
@@ -334,7 +334,7 @@ test('a caller can retry password sign-in after a temporary server failure', asy
   let loginAttempts = 0;
   let signedIn = false;
   const session = {
-    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50,
+    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50, batches: [], expired: [],
     idleExpiresAt: '2030-01-01T00:00:00Z', absoluteExpiresAt: '2030-01-01T00:00:00Z',
   };
   await page.route('**/api/caller/session', (route) => route.fulfill(
@@ -370,7 +370,7 @@ test('a caller can retry code sign-in after a temporary server failure', async (
   let verificationAttempts = 0;
   let signedIn = false;
   const session = {
-    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50,
+    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50, batches: [], expired: [],
     idleExpiresAt: '2030-01-01T00:00:00Z', absoluteExpiresAt: '2030-01-01T00:00:00Z',
   };
   await page.route('**/api/caller/session', (route) => route.fulfill(
@@ -446,4 +446,63 @@ test('the caller portal shows the saved coin design, or the gold coin if it cann
     await page.locator(`[data-testid="hablar-coin"][data-design="${shown}"] svg`).waitFor();
     assert.equal(await page.locator('.hablar-coin').evaluate((el) => getComputedStyle(el).animationName), 'none');
   }
+});
+
+test('the caller portal refreshes its coin on tab return and keeps it if the refresh fails', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  const session = { authenticated: true, name: 'Asha', coins: 40, batches: [], expired: [],
+    role: 'caller', idleExpiresAt: '2030-01-01T00:00:00Z', absoluteExpiresAt: '2030-01-01T00:00:00Z' };
+  let design = 'gold';
+  let failDesignRequest = false;
+  let designUnavailable = false;
+  await page.route('**/api/caller/session', (route) => route.fulfill(json(session)));
+  await page.route('**/api/coin-design', (route) => route.fulfill(failDesignRequest
+    ? json({ detail: 'Temporarily unavailable.' }, 503)
+    : designUnavailable ? json({ design: 'gold', available: false }) : json({ design, available: true })));
+
+  await page.goto(`${appUrl}/portals/caller`, { waitUntil: 'networkidle' });
+  await page.locator('[data-testid="hablar-coin"][data-design="gold"] svg').waitFor();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+
+  design = 'petals';
+  const successfulRefresh = page.waitForResponse((response) => response.url().includes('/api/coin-design'));
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await successfulRefresh;
+  await page.locator('[data-testid="hablar-coin"][data-design="petals"] svg').waitFor();
+
+  await page.waitForTimeout(550);
+  failDesignRequest = true;
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const failedRefresh = page.waitForResponse((response) => response.url().includes('/api/coin-design'));
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.equal((await failedRefresh).status(), 503);
+  assert.equal(await page.locator('[data-testid="hablar-coin"]').getAttribute('data-design'), 'petals');
+
+  await page.waitForTimeout(550);
+  failDesignRequest = false;
+  designUnavailable = true;
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const unavailableRefresh = page.waitForResponse((response) => response.url().includes('/api/coin-design'));
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.equal((await unavailableRefresh).status(), 200);
+  assert.equal(await page.locator('[data-testid="hablar-coin"]').getAttribute('data-design'), 'petals');
 });

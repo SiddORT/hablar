@@ -127,6 +127,7 @@ export * from './messageTemplateSummary';
 export * from './messageTemplateTestInput';
 export * from './messageTemplateTestResult';
 export * from './pincodePlace';
+export * from './publicCoinDesign';
 export * from './signupCredit';
 export * from './signupCreditChange';
 export * from './signupCreditInput';

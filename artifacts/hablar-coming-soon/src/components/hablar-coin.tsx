@@ -107,7 +107,7 @@ function GlassArt({ id }: ArtProps) {
 const ART = { gold: GoldArt, 'rainbow-ring': RainbowRingArt, petals: PetalsArt, glass: GlassArt };
 
 /** The saved design; null until it is known, so one coin never turns into another on screen. */
-function useSavedDesign(skip: boolean): CoinDesign | null {
+function useSavedDesign(skip: boolean, refreshKey: number): CoinDesign | null {
   const [saved, setSaved] = useState<CoinDesign | null>(null);
   useEffect(() => {
     if (skip) return;
@@ -115,18 +115,22 @@ function useSavedDesign(skip: boolean): CoinDesign | null {
     const ctrl = new AbortController();
     const timeout = window.setTimeout(() => ctrl.abort(), 4000);
     getCoinDesign({ cache: 'no-store', signal: ctrl.signal })
-      .then((data) => { if (mounted) setSaved(asCoinDesign(data?.design) ?? 'gold'); })
-      .catch(() => { if (mounted) setSaved('gold'); })
+      .then((data) => {
+        if (mounted) setSaved((current) => data?.available === false
+          ? current ?? 'gold'
+          : asCoinDesign(data?.design) ?? current ?? 'gold');
+      })
+      .catch(() => { if (mounted) setSaved((current) => current ?? 'gold'); })
       .finally(() => window.clearTimeout(timeout));
     return () => { mounted = false; window.clearTimeout(timeout); ctrl.abort(); };
-  }, [skip]);
+  }, [skip, refreshKey]);
   return saved;
 }
 
 /** The HABLAR coin in the saved design, or in the one given. Decorative. */
-export function HablarCoin({ size = 148, design }: { size?: number; design?: CoinDesign }) {
+export function HablarCoin({ size = 148, design, refreshKey = 0 }: { size?: number; design?: CoinDesign; refreshKey?: number }) {
   const id = useId().replace(/:/g, '');
-  const saved = useSavedDesign(design !== undefined);
+  const saved = useSavedDesign(design !== undefined, refreshKey);
   const shown = design ?? saved;
   const Art = shown && ART[shown];
   return (

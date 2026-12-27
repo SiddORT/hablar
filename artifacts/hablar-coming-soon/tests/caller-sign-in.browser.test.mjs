@@ -211,10 +211,12 @@ test('a caller cannot retry a replacement code until the hourly limit expires', 
   const page = await browser.newPage({ reducedMotion: 'reduce' });
   t.after(() => page.close());
   let codeRequestAttempts = 0;
+  const emailCodeSendCap = 5;
+  const retryAfterSeconds = 3600;
   await page.route('**/api/caller/session', (route) => route.fulfill(json({ detail: 'Sign in to continue.' }, 401)));
   await page.route('**/api/caller/sign-in-code-requests', async (route) => {
     codeRequestAttempts += 1;
-    if (codeRequestAttempts === 2) {
+    if (codeRequestAttempts === emailCodeSendCap + 1) {
       await page.evaluate(() => {
         const start = Date.now();
         let offset = 0;
@@ -225,7 +227,7 @@ test('a caller cannot retry a replacement code until the hourly limit expires', 
         ...json({
           detail: 'Too many codes were requested for this email. Please try again in an hour.',
         }, 429),
-        headers: { 'Retry-After': '3600' },
+        headers: { 'Retry-After': String(retryAfterSeconds) },
       });
     }
     return route.fulfill(json({
@@ -239,6 +241,17 @@ test('a caller cannot retry a replacement code until the hourly limit expires', 
   await page.getByTestId('button-caller-code-submit').click();
 
   const replacementButton = page.getByTestId('button-caller-code-resend');
+  for (let accepted = 1; accepted < emailCodeSendCap; accepted += 1) {
+    await page.waitForFunction(() => {
+      const button = document.querySelector('[data-testid="button-caller-code-resend"]');
+      return button instanceof HTMLButtonElement && !button.disabled;
+    });
+    await replacementButton.click();
+    await page.getByRole('status').getByText(
+      'New code requested. If one was emailed, earlier codes no longer work.',
+    ).waitFor();
+    assert.equal(codeRequestAttempts, accepted + 1);
+  }
   await page.waitForFunction(() => {
     const button = document.querySelector('[data-testid="button-caller-code-resend"]');
     return button instanceof HTMLButtonElement && !button.disabled;
@@ -249,15 +262,22 @@ test('a caller cannot retry a replacement code until the hourly limit expires', 
   await page.getByRole('alert').getByText(explanation).waitFor();
   assert.equal(await replacementButton.isDisabled(), true);
   assert.match(await replacementButton.innerText(), /Request a new code in \d{4}s/);
-  assert.equal(codeRequestAttempts, 2);
+  assert.equal(codeRequestAttempts, emailCodeSendCap + 1);
 
-  await page.evaluate(() => window.setCallerRetryClockOffset(3_599_000));
+  await page.evaluate(
+    (seconds) => window.setCallerRetryClockOffset((seconds - 1) * 1000),
+    retryAfterSeconds,
+  );
   await page.waitForFunction(() => {
     const button = document.querySelector('[data-testid="button-caller-code-resend"]');
     return button instanceof HTMLButtonElement && button.disabled
       && button.innerText === 'Request a new code in 1s';
   });
-  await page.evaluate(() => window.setCallerRetryClockOffset(3_600_000));
+  assert.equal(codeRequestAttempts, emailCodeSendCap + 1);
+  await page.evaluate(
+    (seconds) => window.setCallerRetryClockOffset(seconds * 1000),
+    retryAfterSeconds,
+  );
   await page.waitForFunction(() => {
     const button = document.querySelector('[data-testid="button-caller-code-resend"]');
     return button instanceof HTMLButtonElement && !button.disabled;
@@ -265,7 +285,7 @@ test('a caller cannot retry a replacement code until the hourly limit expires', 
   assert.equal(await replacementButton.innerText(), 'Request a new code');
   await replacementButton.click();
   await page.getByRole('status').getByText('New code requested. If one was emailed, earlier codes no longer work.').waitFor();
-  assert.equal(codeRequestAttempts, 3);
+  assert.equal(codeRequestAttempts, emailCodeSendCap + 2);
 });
 
 test('a caller stays on sign-in after a wrong password and enters the portal with a valid password', async (t) => {

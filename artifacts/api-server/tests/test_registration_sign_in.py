@@ -239,6 +239,30 @@ class RegistrationSignInTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.token(cookie))
         self.assertEqual((await self.code_login(code))[0], 401)  # Works once.
 
+    async def test_hourly_caller_code_limit_accepts_five_then_returns_retry_after(self):
+        await self.register_caller()
+        at = email_codes.now()
+        clock = [at]
+
+        def advance_clock():
+            current = clock[0]
+            clock[0] += timedelta(seconds=61)
+            return current
+
+        with patch.object(email_codes, "now", side_effect=advance_clock):
+            accepted = [await self.request_sign_in()
+                        for _ in range(email_codes.MAX_SENDS_PER_WINDOW)]
+            status, body, _, headers = await self.caller(
+                "POST", "/api/caller/sign-in-code-requests", {"email": EMAIL},
+                include_headers=True)
+
+        self.assertEqual([response[0] for response in accepted], [202] * 5)
+        self.assertEqual((status, body["detail"]), (429, email_codes.TOO_MANY_CODES))
+        self.assertEqual(headers["retry-after"], "2990")
+        row = await self.pool.fetchrow("SELECT sends FROM caller_sign_in_codes")
+        self.assertEqual(row["sends"], email_codes.MAX_SENDS_PER_WINDOW)
+        self.assertEqual(self.code_send.await_count, email_codes.MAX_SENDS_PER_WINDOW)
+
     async def test_simultaneous_caller_code_sign_ins_only_create_one_session(self):
         await self.register_caller()
         await self.request_sign_in()
@@ -270,19 +294,6 @@ class RegistrationSignInTests(unittest.IsolatedAsyncioTestCase):
             caller_auth.code_address(EMAIL))
         self.assertIsNone(consumed["code_digest"])
         self.assertIsNone(consumed["expires_at"])
-
-    async def test_hourly_caller_code_limit_includes_retry_after(self):
-        await self.register_caller()
-        self.assertEqual((await self.request_sign_in())[0], 202)
-        await self.pool.execute(
-            "UPDATE caller_sign_in_codes SET sends=$1, window_started_at=now()-interval '30 seconds', "
-            "sent_at=NULL", email_codes.MAX_SENDS_PER_WINDOW)
-
-        status, body, _, headers = await self.caller(
-            "POST", "/api/caller/sign-in-code-requests", {"email": EMAIL}, include_headers=True)
-        self.assertEqual((status, body["detail"]), (429, email_codes.TOO_MANY_CODES))
-        self.assertGreaterEqual(int(headers["retry-after"]), 3500)
-        self.assertLessEqual(int(headers["retry-after"]), 3600)
 
     async def test_caller_code_hourly_limit_expires_at_saved_window_deadline(self):
         await self.register_caller()

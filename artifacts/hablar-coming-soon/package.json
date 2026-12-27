@@ -15,6 +15,7 @@
     "test:caller-sign-in": "node --test tests/caller-sign-in.browser.test.mjs",
     "test:built-portal-illustrations": "node --test tests/portal-illustrations.production.browser.test.mjs",
     "test:loader": "node --test tests/site-loader.browser.test.mjs",
+    "test:legal-accessibility": "node --test tests/legal-accessibility.browser.test.mjs",
     "test:signup": "node --test tests/signup.browser.test.mjs",
     "test:spacing": "node --test tests/landing-spacing.browser.test.mjs",
     "test:settings": "node --test tests/settings-layout.browser.test.mjs",

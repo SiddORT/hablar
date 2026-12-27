@@ -143,7 +143,7 @@ export default function LegalPage({ footer }: { footer: ReactNode }) {
         <Link href="/" className="brand-mini" aria-label="HABLAR home — Your safe space to express">
           <BrandLogo
             src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`}
-            alt="HABLAR"
+            alt=""
           />
           <span className="legal-brand-tagline">Your safe space to express</span>
         </Link>

@@ -72,7 +72,7 @@ export function CallerLoginPage() {
     } catch (err) {
       const { status, headers } = err as Failure;
       const retry = Number(headers?.get('Retry-After'));
-      if (status === 429 && retry > 0 && retry <= 60) setResendAt(Date.now() + retry * 1000);
+      if (status === 429 && Number.isSafeInteger(retry) && retry > 0) setResendAt(Date.now() + retry * 1000);
       setError(problem(err, 'We could not send a code just now. Please try again.'));
     } finally {
       setSubmitting(false);

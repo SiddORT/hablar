@@ -153,6 +153,12 @@ test('a caller can request a replacement after a sign-in code expires', async (t
     signedIn ? json(session) : json({ detail: 'Sign in to continue.' }, 401)));
   await page.route('**/api/caller/sign-in-code-requests', (route) => {
     codeRequestAttempts += 1;
+    if (codeRequestAttempts === 2) {
+      return route.fulfill({
+        ...json({ detail: 'Please wait 3 seconds before asking for another code.' }, 429),
+        headers: { 'Retry-After': '3' },
+      });
+    }
     return route.fulfill(json({
       message: 'Code sent.', resendAfterSeconds: codeRequestAttempts === 1 ? 1 : 60, expiresInMinutes: 10,
     }, 202));
@@ -182,8 +188,18 @@ test('a caller can request a replacement after a sign-in code expires', async (t
   });
   assert.equal(await replacementButton.innerText(), 'Request a new code');
   await replacementButton.click();
-  await page.getByRole('status').getByText('New code requested. If one was emailed, earlier codes no longer work.').waitFor();
+  await page.getByRole('alert').getByText('Please wait 3 seconds before asking for another code.').waitFor();
   assert.equal(codeRequestAttempts, 2);
+  assert.equal(await replacementButton.isDisabled(), true);
+  assert.match(await replacementButton.innerText(), /Request a new code in [123]s/);
+  await page.waitForFunction(() => {
+    const button = document.querySelector('[data-testid="button-caller-code-resend"]');
+    return button instanceof HTMLButtonElement && !button.disabled;
+  });
+  assert.equal(await replacementButton.innerText(), 'Request a new code');
+  await replacementButton.click();
+  await page.getByRole('status').getByText('New code requested. If one was emailed, earlier codes no longer work.').waitFor();
+  assert.equal(codeRequestAttempts, 3);
 
   await page.getByTestId('input-caller-code').fill('654321');
   await page.getByTestId('button-caller-code-submit').click();

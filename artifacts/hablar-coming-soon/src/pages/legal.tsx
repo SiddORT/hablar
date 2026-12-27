@@ -140,11 +140,12 @@ export default function LegalPage({ footer }: { footer: ReactNode }) {
     <div className="legal-page">
       <a className="legal-skip" href="#legal-main">Skip to legal content</a>
       <header className="legal-top">
-        <Link href="/" className="brand-mini" aria-label="HABLAR home">
+        <Link href="/" className="brand-mini" aria-label="HABLAR home — Your safe space to express">
           <BrandLogo
-            src={`${import.meta.env.BASE_URL}brand/hablar-logo-reference.jpeg`}
+            src={`${import.meta.env.BASE_URL}brand/hablar-logo-transparent.png`}
             alt="HABLAR"
           />
+          <span className="legal-brand-tagline">Your safe space to express</span>
         </Link>
         <nav aria-label="Legal pages">
           <Link href="/privacy" aria-current="page">Privacy Notice</Link>

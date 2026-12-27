@@ -723,7 +723,9 @@ a { color: inherit; }
 
 .legal-page { min-height: 100vh; background: #fffdf8; }
 .legal-top { width: min(1050px, calc(100% - 48px)); margin: auto; padding: 26px 0; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.legal-top .brand-mini { height: auto; flex-shrink: 0; overflow: visible; }
+.legal-top .brand-mini { width: auto; height: auto; display: flex; align-items: center; gap: 10px; flex-shrink: 0; overflow: visible; text-decoration: none; }
+.legal-top .brand-logo { width: 68px; flex: 0 0 68px; }
+.legal-brand-tagline { max-width: 156px; color: var(--theme-text, #514d4a); font-size: clamp(12px, 1.15vw, 14px); font-weight: 600; line-height: 1.25; }
 .legal-top .brand-logo__trademark { --brand-trademark-size: 11px; }
 .legal-top nav { display: flex; flex-wrap: wrap; gap: 12px 24px; }
 .legal-top a { color: #9b2855; font-weight: 700; font-size: 1rem; }
@@ -772,6 +774,10 @@ a { color: inherit; }
   .signup-panel { gap: 28px; padding: 28px 6%; }
 }
 @media (max-width: 680px) {
+  .legal-top { align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 0; }
+  .legal-top .brand-logo { width: 40px; flex-basis: 40px; }
+  .legal-top nav { order: 2; width: auto; gap: 8px 12px; }
+  .legal-top .theme-control { order: 3; margin-left: auto; }
   .site-loader__content { width: min(64vw, 248px); }
   .return-top-button {
     right: max(16px, calc(env(safe-area-inset-right, 0px) + 12px));
@@ -1077,9 +1083,10 @@ html[data-theme="yellow-orange"] {
   [data-theme] .theme-control { gap: 5px; font-size: 11px; }
   [data-theme] .theme-select { width: 126px; min-width: 0; min-height: 38px; gap: 4px; padding: 0 8px 0 10px; }
   [data-theme] .nav-cta { padding: 10px 12px; white-space: nowrap; }
-  [data-theme] .legal-top { align-items: center; flex-wrap: wrap; gap: 12px; }
-  [data-theme] .legal-top nav { order: 3; width: 100%; gap: 8px 16px; }
-  [data-theme] .legal-top .theme-control { margin-left: auto; }
+  [data-theme] .legal-top { align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 0; }
+  [data-theme] .legal-top .brand-logo { width: 40px; flex-basis: 40px; }
+  [data-theme] .legal-top nav { order: 2; width: auto; gap: 8px 12px; }
+  [data-theme] .legal-top .theme-control { order: 3; margin-left: auto; }
 }
 
 @media (max-width: 360px) {

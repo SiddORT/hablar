@@ -166,8 +166,11 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 }
 
 /* Frame: full-height collapsible sidebar with the logo, navigation and account menu. */
-.aw-shell .aw-logo { width: 92px; margin-inline: auto; }
-.aw-shell .aw-logo .brand-logo { display: block; margin: 0 0 -14%; }
+/* Wide enough to read the tagline; negative margins trim the artwork's transparent edges. */
+.aw-shell .aw-side-head { position: relative; justify-content: center; }
+.aw-shell .aw-logo { width: 220px; }
+.aw-shell .aw-logo .brand-logo { display: block; max-width: none; margin: -15% 0 -22.5%; }
+.aw-shell .aw-logo .brand-logo { pointer-events: none; }
 .aw-shell .aw-profile-trigger { width: 100%; background: var(--theme-surface-soft); box-shadow: none; }
 .aw-shell .aw-profile-trigger .aw-chev { margin-left: auto; }
 .aw-shell .aw-body { grid-template-columns: 232px minmax(0, 1fr); }
@@ -196,21 +199,37 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 }
 @media (max-width: 900px) {
   .aw-shell .aw-body { grid-template-columns: minmax(0, 1fr); }
-  .aw-shell .aw-logo { width: 82px; margin-inline: 8px 0; }
+  .aw-shell .aw-side-close { position: absolute; top: -4px; right: -4px; z-index: 1; }
   .aw-shell .aw-side { top: 0; height: 100dvh; margin: 0; padding: 12px 10px 16px; border-radius: 0 28px 28px 0; background: var(--theme-surface); }
   .aw-shell .aw-side-collapse { display: none; }
   .aw-shell .aw-side-scroll { margin-top: 12px; }
 }
-.aw-shell .aw-logo .brand-logo__trademark { transform: translateY(7px); }
+.aw-shell .aw-logo .brand-logo__trademark { top: 22%; left: 86%; }
+/* Short screens: scroll the whole sidebar so the logo cannot squeeze out the navigation. */
+@media (max-height: 640px) {
+  .aw-shell .aw-body:not(.aw-body--collapsed) .aw-side { overflow-y: auto; }
+  .aw-shell .aw-body:not(.aw-body--collapsed) .aw-side-scroll { flex: none; overflow: visible; }
+}
+@media (max-width: 900px) and (max-height: 640px) {
+  .aw-shell .aw-side { overflow-y: auto; }
+  .aw-shell .aw-side-scroll { flex: none; overflow: visible; }
+}
+@media (max-height: 640px) {
+  .aw-shell .aw-side { padding-bottom: 0; }
+  .aw-shell .aw-side > .aw-profile { position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding-bottom: 10px; background: var(--theme-surface); }
+}
+/* Narrowest phones: keep the trademark clear of the close button. */
+@media (max-width: 360px) {
+  .aw-shell .aw-logo { width: 200px; }
+}
 
 /* One 12px grid: sidebar and content share the same edges and gaps. */
 @media (min-width: 901px) {
   .aw-shell { --aw-gap: 12px; --aw-rail: 232px; }
   .aw-shell:has(.aw-body--collapsed) { --aw-rail: 76px; }
-  .aw-shell .aw-logo { width: 74px; }
   .aw-shell .aw-body--collapsed .aw-logo { width: 50px; }
-  .aw-shell .aw-logo .brand-logo { margin: 0 0 -12%; }
-  .aw-shell .aw-logo .brand-logo__trademark { transform: translate(-2px, 5px); }
+  .aw-shell .aw-body--collapsed .aw-logo .brand-logo { margin: 0 0 -12%; }
+  .aw-shell .aw-body--collapsed .aw-logo .brand-logo__trademark { top: 12%; left: 90%; transform: translate(-2px, 5px); }
   .aw-shell .aw-body, .aw-shell .aw-body--collapsed { grid-template-columns: calc(var(--aw-rail) + var(--aw-gap)) minmax(0, 1fr); column-gap: var(--aw-gap); }
   .aw-shell .aw-side { top: var(--aw-gap); height: calc(100dvh - var(--aw-gap) * 2); width: var(--aw-rail); margin: var(--aw-gap) 0 var(--aw-gap) var(--aw-gap); }
   .aw-shell .aw-body .aw-main { margin: 0; padding: var(--aw-gap) 0 32px 16px; width: calc(100% - var(--aw-gap)); max-width: none; }

@@ -131,7 +131,7 @@ export default function AgentRegisterPage() {
 
   return (
     <PortalShell labelledBy="agent-register-heading" register>
-      <div className="register-split">
+      <div className="register-split register-split--registration">
         <div className="register-art">
           <img className="register-art__image" src={listeningArt} alt="Illustration of two empty armchairs and two steaming cups on a small table by an arched sunset window, with speech bubbles and plants" width={900} height={1200} />
           <Link href="/" className="register-logo" aria-label="HABLAR home" data-testid="link-home">

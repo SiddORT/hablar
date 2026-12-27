@@ -304,7 +304,7 @@ export default function ListenerRegisterPage() {
 
   return (
     <PortalShell labelledBy="listener-register-heading" register>
-      <div className="register-split">
+      <div className="register-split register-split--registration">
         <div className="register-art">
           <img className="register-art__image register-art__image--phone" src={listeningArt} alt="Illustration of a person seen from behind, talking on a phone in a yellow armchair by an arched sunset window, with speech bubbles, plants and a steaming cup on a small table" width={900} height={1200} />
           <Link href="/" className="register-logo" aria-label="HABLAR home" data-testid="link-home">

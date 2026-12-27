@@ -167,6 +167,7 @@ html .agent-auth-card .admin-form .contact-input:focus-visible { background: #ff
   .register-art { display: flex; justify-content: center; height: auto; padding: 8px 0 0; background: none; }
   .register-art__image { display: none; }
   .register-logo { position: static; width: 96px; padding: 2px 6px; background: none; border: 0; }
+  .register-split--registration .register-logo { width: clamp(132px, 42vw, 160px); }
   .register-logo:focus-visible { outline-color: var(--theme-focus, #6c4fd6); }
   .agent-card { padding: 6px 14px; }
   .register-intro { margin-bottom: 10px; }
@@ -367,7 +368,6 @@ html .agent-auth-card .admin-form .contact-input:focus-visible { background: #ff
 }
 @media (max-width: 560px) and (max-height: 760px) {
   .agent-card:not(.listener-card):has(.new-password) .agent-form--stepped { row-gap: 2px; }
-  .register-split:has(.agent-card:not(.listener-card) .new-password) .register-logo { width: 52px; }
   .register-split:has(.agent-card:not(.listener-card) .new-password) .register-art { padding-top: 2px; }
   .agent-card:not(.listener-card):has(.new-password) .register-intro h1 { font-size: 18px; }
   .agent-card:not(.listener-card):has(.new-password) .agent-step h2 { font-size: 12px; }
@@ -390,6 +390,5 @@ html .agent-auth-card .admin-form .contact-input:focus-visible { background: #ff
 }
 @media (max-width: 560px) and (max-height: 700px) {
   .agent-card:not(.listener-card):has(.new-password) .agent-field { gap: 1px; }
-  .register-split:has(.agent-card:not(.listener-card) .new-password) .register-logo { width: 44px; }
   .agent-card:not(.listener-card):has(.new-password) .register-intro { margin-bottom: 2px; }
 }

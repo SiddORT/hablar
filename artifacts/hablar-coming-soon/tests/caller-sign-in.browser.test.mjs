@@ -81,6 +81,23 @@ test('caller sign-in artwork stays visible and within phone and tablet viewports
   }
 });
 
+test('an existing caller session redirects to the portal with the caller name and balance', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  const session = {
+    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50,
+    idleExpiresAt: '2030-01-01T00:00:00Z', absoluteExpiresAt: '2030-01-01T00:00:00Z',
+  };
+  await page.route('**/api/caller/session', (route) => route.fulfill(json(session)));
+
+  await page.goto(`${appUrl}/portals/caller-login`);
+  await page.getByRole('heading', { name: 'Welcome, Asha Rao' }).waitFor();
+
+  assert.equal(new URL(page.url()).pathname, '/portals/caller');
+  assert.equal(await page.getByRole('heading', { name: 'Caller sign in' }).count(), 0);
+  assert.match(await page.getByTestId('text-caller-balance').innerText(), /50\s+HABLAR coins/);
+});
+
 test('a caller signs in with an emailed code, sees the balance and signs out', async (t) => {
   const page = await browser.newPage({ reducedMotion: 'reduce' });
   t.after(() => page.close());

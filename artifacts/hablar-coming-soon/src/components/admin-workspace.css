@@ -298,6 +298,10 @@
 .ag-location > span { display: block; }
 .ag-since { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ag-since-label { color: var(--theme-muted); }
+/* The Action heading and row controls share the right edge; the right padding matches the body cells. */
+.ag-table th.lm-act-h { text-align: right; padding-right: 10px; }
+/* Two-button rows wrap inside the column instead of spilling over Status. */
+.ag-table .lm-actions { flex-wrap: wrap; }
 /* The longest label: its date goes on the next line, so the column stays narrow. */
 .ag-expiry-label { display: block; }
 /* Phones show icon-only row buttons. */

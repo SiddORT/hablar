@@ -342,16 +342,24 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
   await page.getByTestId('status-profile-issues').waitFor();
   await page.reload();
   assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).isChecked(), true);
+  const selectedIssue = page.getByRole('checkbox', { name: 'Feeling stuck' });
+  assert.equal(await selectedIssue.isChecked(), true, 'the active issue is selected before the concurrent change');
   const deactivated = await adminContext.request.patch(
     `${appUrl}/api/auth/issues/${feelingStuck.id}/status`,
     { headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { status: 'Inactive' } },
   );
   assert.equal(deactivated.status(), 200, await deactivated.text());
   assert.equal((await deactivated.json()).status, 'Inactive');
-  await page.reload();
+  assert.equal(await selectedIssue.isChecked(), true, 'the open profile still holds the now-stale choice');
+  await page.getByTestId('button-profile-issues-save').click();
+  const issueError = page.getByTestId('section-profile-issues').getByRole('alert');
+  await issueError.waitFor();
+  assert.equal(await issueError.textContent(),
+    'One of the chosen issues is no longer available. Check your choices and save again.');
+  await selectedIssue.waitFor({ state: 'detached' });
   await page.getByRole('checkbox', { name: 'Family relationships' }).waitFor();
   assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).count(), 0,
-    'a deactivated issue must not remain selectable after the profile reloads');
+    'a deactivated issue must not remain selectable after the rejected save refreshes the profile');
   assert.equal(await page.getByRole('checkbox', { name: 'Family relationships' }).count(), 1,
     'other active issues remain selectable');
 

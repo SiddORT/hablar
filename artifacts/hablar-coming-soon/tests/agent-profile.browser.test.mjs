@@ -355,17 +355,14 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
     const payload = route.request().postDataJSON();
     if (profileSaveAttempts === 1) {
       firstProfilePayload = payload;
-      return route.fulfill({
-        status: 503,
-        contentType: 'application/json',
-        body: JSON.stringify({ detail: 'Service temporarily unavailable.' }),
-      });
+      return route.abort('connectionreset');
     }
     retryProfilePayload = payload;
     return route.continue();
   });
   await page.getByTestId('button-profile-save').click();
-  await page.getByTestId('text-agent-form-error').getByText('Service temporarily unavailable.').waitFor();
+  await page.getByTestId('text-agent-form-error')
+    .getByText('The connection was interrupted. Please check it and try again.').waitFor();
   assert.equal(await page.getByTestId('input-agent-name').inputValue(), 'Asha Rao',
     'a temporary save failure must preserve the edited name');
   assert.equal(await page.getByTestId('input-agent-about').inputValue(), 'I listen with patience.',

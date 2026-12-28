@@ -320,7 +320,7 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
     data: { name: 'Feeling stuck', description: descriptions['Feeling stuck'] },
   });
   assert.equal(issue.status(), 201, await issue.text());
-  const feelingStuck = await issue.json();
+  const createdFeelingStuck = await issue.json();
   for (const name of ['Family relationships', 'Work and school', 'Emotional wellbeing']) {
     const created = await adminContext.request.post(`${appUrl}/api/auth/issues`, {
       headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { name, description: descriptions[name] },
@@ -346,8 +346,35 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
   await page.getByTestId('button-profile-save').click();
   await page.getByText('Tell us about yourself and why you want to be an agent.', { exact: true }).last().waitFor();
   await page.getByTestId('input-agent-about').fill('I listen with patience.');
+  let profileSaveAttempts = 0;
+  let firstProfilePayload;
+  let retryProfilePayload;
+  await page.route('**/api/agent/profile', async (route) => {
+    if (route.request().method() !== 'PUT') return route.continue();
+    profileSaveAttempts += 1;
+    const payload = route.request().postDataJSON();
+    if (profileSaveAttempts === 1) {
+      firstProfilePayload = payload;
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'Service temporarily unavailable.' }),
+      });
+    }
+    retryProfilePayload = payload;
+    return route.continue();
+  });
+  await page.getByTestId('button-profile-save').click();
+  await page.getByTestId('text-agent-form-error').getByText('Service temporarily unavailable.').waitFor();
+  assert.equal(await page.getByTestId('input-agent-name').inputValue(), 'Asha Rao',
+    'a temporary save failure must preserve the edited name');
+  assert.equal(await page.getByTestId('input-agent-about').inputValue(), 'I listen with patience.',
+    'a temporary save failure must preserve the edited introduction');
   await page.getByTestId('button-profile-save').click();
   await page.getByTestId('status-profile-saved').waitFor();
+  assert.equal(profileSaveAttempts, 2, 'retry should send a second profile save request');
+  assert.deepEqual(retryProfilePayload, firstProfilePayload, 'retry should submit the same edited details');
+  await page.unroute('**/api/agent/profile');
 
   const issueCheckbox = page.getByTestId('section-profile-issues').getByRole('checkbox').first();
   const issueChoice = page.locator('.ap-issues .aw-choice').first();
@@ -409,8 +436,10 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
   assert.deepEqual(retriedIssueIds, [feelingStuckId], 'retry should submit the same selected issue');
   await page.unroute('**/api/agent/profile/issues');
   await page.reload();
-  assert.equal(await issueCheckbox.isChecked(), true);
+  assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).isChecked(), true);
   assert.equal(await page.getByTestId('input-agent-name').inputValue(), 'Asha Rao');
+  assert.equal(await page.getByTestId('input-agent-about').inputValue(), 'I listen with patience.',
+    'the successful retry should persist the edited introduction');
   await page.getByTestId('button-profile-issues-clear').click();
   await page.getByTestId('button-profile-issues-save').click();
   await page.getByTestId('status-profile-issues').waitFor();
@@ -425,7 +454,7 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
   const selectedIssue = page.getByRole('checkbox', { name: 'Feeling stuck' });
   assert.equal(await selectedIssue.isChecked(), true, 'the active issue is selected before the concurrent change');
   const deactivated = await adminContext.request.patch(
-    `${appUrl}/api/auth/issues/${feelingStuck.id}/status`,
+    `${appUrl}/api/auth/issues/${createdFeelingStuck.id}/status`,
     { headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { status: 'Inactive' } },
   );
   assert.equal(deactivated.status(), 200, await deactivated.text());

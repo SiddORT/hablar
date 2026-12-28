@@ -169,7 +169,6 @@ test('the superadmin adds material and assigns it from the Agents list', { timeo
 
   await page.getByTestId('button-add-document').click();
   await page.getByTestId('input-material-title').fill('Listening guide');
-  await page.getByTestId('input-material-order').fill('2');
   await page.getByTestId('input-material-file').setInputFiles({ name: 'guide.pdf', mimeType: 'application/pdf', buffer: pdf('Listen first') });
   await page.getByTestId('button-save-material').click();
   await page.getByRole('cell', { name: /^Listening guide/ }).waitFor();

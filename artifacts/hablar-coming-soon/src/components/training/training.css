@@ -31,6 +31,7 @@
 .tr-name:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
 .tr-progress-cell { display: grid; gap: 5px; }
 .tr-material-dialog { width: min(640px, calc(100vw - 24px)) !important; grid-template-columns: minmax(0, 1fr); }
+.tr-material-dialog.tr-material-dialog--wide { width: min(840px, calc(100vw - 24px)) !important; }
 .tr-material-dialog .lm-input { width: 100%; min-width: 0; min-height: 44px; }
 .tr-material-dialog textarea.lm-input { min-height: 84px; resize: vertical; }
 .tr-assign-list { display: grid; gap: 6px; max-height: 30dvh; overflow-y: auto; margin: 0; padding: 2px; list-style: none; }

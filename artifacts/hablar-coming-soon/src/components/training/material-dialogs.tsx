@@ -55,7 +55,6 @@ function MaterialForm({ editing, onSaved, onClose, onAuthLost }: FormProps) {
   const { kind, material } = editing;
   const [title, setTitle] = useState(material?.title ?? '');
   const [description, setDescription] = useState(material?.description ?? '');
-  const [order, setOrder] = useState(String(material?.displayOrder ?? 0));
   const [url, setUrl] = useState(material?.url ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [length, setLength] = useState<{ url: string; seconds: number } | null>(null);
@@ -68,15 +67,14 @@ function MaterialForm({ editing, onSaved, onClose, onAuthLost }: FormProps) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy.current) return;
-    const displayOrder = Number(order);
     if (!title.trim()) { setError('Enter a title.'); return; }
-    if (!Number.isInteger(displayOrder) || displayOrder < 0 || displayOrder > 1_000_000) { setError('Enter a display order from 0 to 1,000,000.'); return; }
     if (kind === 'video' && !/^https:\/\/\S+$/.test(url.trim())) { setError('Enter a video link that starts with https://'); return; }
     if (kind === 'document' && !material && !file) { setError('Choose a document to upload.'); return; }
     if (file && !/\.(pdf|docx?|pptx?)$/i.test(file.name)) { setError('Upload a PDF, Word or PowerPoint file.'); return; }
     if (file && file.size > MAX_BYTES) { setError('The document is larger than 10 MB.'); return; }
     busy.current = true; setSaving(true); setError(null);
-    const details = { title: title.trim(), description: description.trim(), displayOrder };
+    // The API resets an omitted display order to 0, so an existing material sends its stored value back.
+    const details = { title: title.trim(), description: description.trim(), displayOrder: material?.displayOrder };
     const durationSeconds = length && length.url === url ? length.seconds : null;
     try {
       if (kind === 'video') {
@@ -113,9 +111,6 @@ function MaterialForm({ editing, onSaved, onClose, onAuthLost }: FormProps) {
         <label className="lm-label" htmlFor="tr-description">Description (optional)</label>
         <textarea id="tr-description" className="lm-input" value={description} maxLength={1000} rows={3}
           onChange={(event) => setDescription(event.target.value)} data-testid="input-material-description" />
-        <label className="lm-label" htmlFor="tr-order">Display order</label>
-        <input id="tr-order" className="lm-input" type="number" inputMode="numeric" min={0} max={1000000} value={order}
-          onChange={(event) => setOrder(event.target.value)} data-testid="input-material-order" />
         {kind === 'video' ? (
           <>
             <label className="lm-label" htmlFor="tr-url">Video link</label>
@@ -209,7 +204,7 @@ export function MaterialDialogs({ editing, previewing, onClose, onSaved, onAuthL
     <DialogPrimitive.Root open={!!editing || !!previewing} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="lm-overlay" />
-        <DialogPrimitive.Content className="lm-dialog tr-material-dialog" data-testid="dialog-material"
+        <DialogPrimitive.Content className="lm-dialog tr-material-dialog tr-material-dialog--wide" data-testid="dialog-material"
           onPointerDownOutside={(event) => { if (editing) event.preventDefault(); }}>
           {editing ? <MaterialForm editing={editing} onSaved={onSaved} onClose={onClose} onAuthLost={onAuthLost} />
             : previewing && <Preview material={previewing} onAuthLost={onAuthLost} />}

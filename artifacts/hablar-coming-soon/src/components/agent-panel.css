@@ -61,7 +61,7 @@ html .ap-dialog .contact-input { width: 100%; border: 1px solid #a9a5b1; }
 @media (max-width: 600px) {
   .ap-logo { width: 80px; }
   .ap-bar__inner { gap: 8px; padding-inline: 12px 8px; }
-  .ap-link { padding: 0 12px; }
+  .ap-link { padding: 0 10px; }
   .portal-page--panel .portal-main { width: calc(100% - 16px); }
   .ap-bar { width: calc(100% - 16px); }
   .portal-page--panel .admin-card { padding: 16px 14px; border-radius: 24px; }
@@ -70,9 +70,14 @@ html .ap-dialog .contact-input { width: 100%; border: 1px solid #a9a5b1; }
 @media (max-width: 359px) {
   .ap-issues.aw-choices { grid-template-columns: minmax(0, 1fr); }
 }
+@media (max-width: 400px) {
+  .ap-logo { width: 64px; }
+  .ap-bar__inner { gap: 2px; padding-inline: 8px 4px; }
+  .ap-link { padding: 0 6px; font-size: 13px; }
+}
 @media (max-width: 340px) {
-  .ap-logo { width: 68px; }
-  .ap-bar__inner { gap: 4px; }
+  .ap-logo { width: 52px; }
+  .ap-link { padding: 0 4px; font-size: 12px; }
 }
 
 /* Password toggles and training controls stay neutral, as on the other signed-in screens. The menu and dialogs render on <body>. */

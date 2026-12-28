@@ -30,6 +30,8 @@
 !artifacts/api-server/waitlist_export.py
 !artifacts/api-server/download_log.py
 !artifacts/api-server/training.py
+!artifacts/api-server/agent_tests.py
+!artifacts/api-server/qualification.py
 !artifacts/api-server/migrate.py
 !artifacts/api-server/encrypted_columns.py
 !artifacts/api-server/caller_auth.py

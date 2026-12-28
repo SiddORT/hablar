@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import './agent-panel.css';
 
 export const AGENT_HOME = '/portals/agent';
-export type AgentView = 'home' | 'training' | 'sessions' | 'profile';
+export type AgentView = 'home' | 'training' | 'tests' | 'sessions' | 'profile';
 
 /** The signed-in agent's page frame: a top navigation bar with the account menu, then the content. */
 export function AgentPanel({ children, view, labelledBy, profileRef, signingOut, onChangePassword, onSignOut }: {
@@ -33,6 +33,9 @@ export function AgentPanel({ children, view, labelledBy, profileRef, signingOut,
           </Link>
           <Link href={`${AGENT_HOME}/training`} className="ap-link" aria-current={current('training')} data-testid="link-agent-training">
             Training
+          </Link>
+          <Link href={`${AGENT_HOME}/tests`} className="ap-link" aria-current={current('tests')} data-testid="link-agent-tests">
+            Tests
           </Link>
           <span className="ap-status" role="status">{signingOut ? 'Signing out…' : ''}</span>
           <Popover>

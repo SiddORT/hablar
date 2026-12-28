@@ -30,6 +30,7 @@ from email_delivery import (agent_registration_message, event_message, invitatio
                             send_email)
 from message_templates import load_delivery
 from pincodes import PINCODE_PATTERN, LookupUnavailable, lookup_pincode
+from qualification import qualification_states
 
 logger = logging.getLogger("hablar.agents")
 router = APIRouter(prefix="/api/auth/agents", tags=["auth"])
@@ -174,7 +175,7 @@ async def resolved(payload: AgentDetailsInput) -> dict:
 
 
 def agent(row, names, invited={}, password_set={}, invitation_expiries={}, expired_invitations=set(),
-          expiring_soon_invitations=set()):
+          expiring_soon_invitations=set(), qualifications={}):
     # Admin-added agents from before creators were recorded keep showing "Admin".
     creator = "Self-registered" if row["source"] == "self" else names.get(row["created_by"]) or "Admin"
     updater = "Agent" if row["updated_by_agent"] else names.get(row["updated_by"])
@@ -189,7 +190,9 @@ def agent(row, names, invited={}, password_set={}, invitation_expiries={}, expir
             "passwordSetAt": password_set.get(row["id"]),
             "invitationExpiresAt": invitation_expiries.get(row["id"]),
             "invitationExpired": row["id"] in expired_invitations,
-            "invitationExpiringSoon": row["id"] in expiring_soon_invitations}
+            "invitationExpiringSoon": row["id"] in expiring_soon_invitations,
+            # None means no decision yet, which does not make the agent eligible.
+            "qualification": qualifications.get(row["id"])}
 
 
 def lookups(data):
@@ -248,8 +251,9 @@ async def list_agents(
             conn, [row["id"] for row in shown])
         if expired_invitations is None:
             expired_invitations = shown_expired
+        qualifications = await qualification_states(conn, [row["id"] for row in shown])
     return {"items": [agent(row, names, invited, password_set, invitation_expiries, expired_invitations,
-                            expiring_soon_invitations)
+                            expiring_soon_invitations, qualifications)
                       for row in shown],
             "total": total, "page": page, "pageSize": pageSize, "totalPages": pages}
 
@@ -266,12 +270,13 @@ async def mutate(request, write):
             password_set = await first_password_set(conn, [row["id"]]) if row else {}
             invitation_expiries, expired_invitations, expiring_soon_invitations = (
                 await invitation_expiry_details(conn, [row["id"]]) if row else ({}, set(), set()))
+            qualifications = await qualification_states(conn, [row["id"]]) if row else {}
     except asyncpg.UniqueViolationError:
         raise HTTPException(409, DUPLICATE) from None
     if row is None:
         raise HTTPException(404, "Agent not found. Refresh the list and try again.")
     return agent(row, names, invited, password_set, invitation_expiries, expired_invitations,
-                 expiring_soon_invitations)
+                 expiring_soon_invitations, qualifications)
 
 
 @router.post("", status_code=201)

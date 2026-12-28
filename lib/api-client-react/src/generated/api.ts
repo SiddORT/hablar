@@ -35,14 +35,22 @@ import type {
   AgentPasswordResetInput,
   AgentPasswordResetRequestInput,
   AgentPasswordResetRequestResponse,
+  AgentQualificationInput,
   AgentRegistration,
   AgentRegistrationInput,
+  AgentReview,
   AgentSession,
   AgentSessionList,
   AgentSignInCodeRequestInput,
   AgentSignInCodeSent,
   AgentStatusInput,
+  AgentTestAssignInput,
+  AgentTestAssignResults,
+  AgentTestDetail,
+  AgentTestInput,
+  AgentTestPage,
   AgentTrainingDetail,
+  AgentVideoCallInput,
   ApiError,
   BulkAgentInvitationInput,
   BulkAgentInvitationResults,
@@ -65,6 +73,7 @@ import type {
   EmailSettings,
   EmailSettingsInput,
   GetAdminLogsParams,
+  GetAgentTestsParams,
   GetAgentTrainingParams,
   GetAgentsParams,
   GetCoinPlanHistoryParams,
@@ -75,6 +84,7 @@ import type {
   GetSignupCreditParams,
   GetSignupValidityParams,
   GetTalkTimeRateParams,
+  GetTestAttemptsParams,
   GetTrainingMaterialHistoryParams,
   GetTrainingMaterialsParams,
   GetTrainingProgressParams,
@@ -104,10 +114,15 @@ import type {
   MyEmailChangeInput,
   MyEmailInput,
   MyIssueChoicesInput,
+  MyListenerStatus,
   MyMobileChangeInput,
   MyMobileInput,
   MyProfile,
   MyProfileInput,
+  MyTest,
+  MyTestAnswersInput,
+  MyTestDetail,
+  MyTests,
   MyTraining,
   MyTrainingItem,
   MyTrainingProgressInput,
@@ -129,6 +144,9 @@ import type {
   TalkTimeRateSaved,
   TemplateChannel,
   TemplateEvent,
+  TestAttemptDetail,
+  TestAttemptPage,
+  TestResultInput,
   TrainingAssignInput,
   TrainingAssignResults,
   TrainingDocumentInput,
@@ -9353,4 +9371,1405 @@ export const useGetMyTrainingDocument = <TError = ErrorType<void>,
       > => {
       return useMutation(getGetMyTrainingDocumentMutationOptions(options));
     }
+
+export const getGetAgentTestsUrl = (params?: GetAgentTestsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/training/tests?${stringifiedParams}` : `/api/auth/training/tests`
+}
+
+/**
+ * @summary List tests in creation order
+ */
+export const getAgentTests = async (params?: GetAgentTestsParams, options?: Parameters<typeof customFetch>[1]): Promise<AgentTestPage> => {
+
+  return customFetch<AgentTestPage>(getGetAgentTestsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAgentTestsQueryKey = (params?: GetAgentTestsParams,) => {
+    return [
+    `/api/auth/training/tests`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAgentTestsQueryOptions = <TData = Awaited<ReturnType<typeof getAgentTests>>, TError = ErrorType<void>>(params?: GetAgentTestsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgentTests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAgentTestsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAgentTests>>> = ({ signal }) => getAgentTests(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAgentTests>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAgentTestsQueryResult = NonNullable<Awaited<ReturnType<typeof getAgentTests>>>
+export type GetAgentTestsQueryError = ErrorType<void>
+
+
+/**
+ * @summary List tests in creation order
+ */
+
+export function useGetAgentTests<TData = Awaited<ReturnType<typeof getAgentTests>>, TError = ErrorType<void>>(
+ params?: GetAgentTestsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgentTests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAgentTestsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateAgentTestUrl = () => {
+
+
+
+
+  return `/api/auth/training/tests`
+}
+
+/**
+ * @summary Create a test
+ */
+export const createAgentTest = async (agentTestInput: AgentTestInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentTestDetail> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentTestDetail>(getCreateAgentTestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentTestInput)
+  }
+);}
+
+
+
+
+
+export const getCreateAgentTestMutationKey = () => ['createAgentTest'] as const;
+
+export const getCreateAgentTestMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAgentTest>>, TError,CreateAgentTestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAgentTest>>, TError,CreateAgentTestMutationVariables, TContext> => {
+
+const mutationKey = getCreateAgentTestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAgentTest>>, CreateAgentTestMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAgentTest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAgentTestMutationResult = NonNullable<Awaited<ReturnType<typeof createAgentTest>>>
+    export type CreateAgentTestMutationBody = BodyType<AgentTestInput>
+    export type CreateAgentTestMutationError = ErrorType<void>
+    export type CreateAgentTestMutationVariables = {data: BodyType<AgentTestInput>}
+
+    /**
+ * @summary Create a test
+ */
+export const useCreateAgentTest = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAgentTest>>, TError,CreateAgentTestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createAgentTest>>,
+        TError,
+        CreateAgentTestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateAgentTestMutationOptions(options));
+    }
+
+export const getGetAgentTestUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/training/tests/${id}`
+}
+
+/**
+ * @summary One test with its questions
+ */
+export const getAgentTest = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<AgentTestDetail> => {
+
+  return customFetch<AgentTestDetail>(getGetAgentTestUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAgentTestQueryKey = (id: string,) => {
+    return [
+    `/api/auth/training/tests/${id}`
+    ] as const;
+    }
+
+
+export const getGetAgentTestQueryOptions = <TData = Awaited<ReturnType<typeof getAgentTest>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgentTest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAgentTestQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAgentTest>>> = ({ signal }) => getAgentTest(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAgentTest>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAgentTestQueryResult = NonNullable<Awaited<ReturnType<typeof getAgentTest>>>
+export type GetAgentTestQueryError = ErrorType<void>
+
+
+/**
+ * @summary One test with its questions
+ */
+
+export function useGetAgentTest<TData = Awaited<ReturnType<typeof getAgentTest>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgentTest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAgentTestQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateAgentTestUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/training/tests/${id}`
+}
+
+/**
+ * @summary Edit a test; assigned attempts keep their own questions
+ */
+export const updateAgentTest = async (id: string,
+    agentTestInput: AgentTestInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentTestDetail> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentTestDetail>(getUpdateAgentTestUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentTestInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateAgentTestMutationKey = () => ['updateAgentTest'] as const;
+
+export const getUpdateAgentTestMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAgentTest>>, TError,UpdateAgentTestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAgentTest>>, TError,UpdateAgentTestMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAgentTestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAgentTest>>, UpdateAgentTestMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateAgentTest(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAgentTestMutationResult = NonNullable<Awaited<ReturnType<typeof updateAgentTest>>>
+    export type UpdateAgentTestMutationBody = BodyType<AgentTestInput>
+    export type UpdateAgentTestMutationError = ErrorType<void>
+    export type UpdateAgentTestMutationVariables = {id: string;data: BodyType<AgentTestInput>}
+
+    /**
+ * @summary Edit a test; assigned attempts keep their own questions
+ */
+export const useUpdateAgentTest = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAgentTest>>, TError,UpdateAgentTestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAgentTest>>,
+        TError,
+        UpdateAgentTestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAgentTestMutationOptions(options));
+    }
+
+export const getAssignAgentTestUrl = () => {
+
+
+
+
+  return `/api/auth/training/test-assignments`
+}
+
+/**
+ * @summary Assign a test to Active agents, or again after a fail
+ */
+export const assignAgentTest = async (agentTestAssignInput: AgentTestAssignInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentTestAssignResults> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentTestAssignResults>(getAssignAgentTestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentTestAssignInput)
+  }
+);}
+
+
+
+
+
+export const getAssignAgentTestMutationKey = () => ['assignAgentTest'] as const;
+
+export const getAssignAgentTestMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignAgentTest>>, TError,AssignAgentTestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof assignAgentTest>>, TError,AssignAgentTestMutationVariables, TContext> => {
+
+const mutationKey = getAssignAgentTestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof assignAgentTest>>, AssignAgentTestMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  assignAgentTest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AssignAgentTestMutationResult = NonNullable<Awaited<ReturnType<typeof assignAgentTest>>>
+    export type AssignAgentTestMutationBody = BodyType<AgentTestAssignInput>
+    export type AssignAgentTestMutationError = ErrorType<void>
+    export type AssignAgentTestMutationVariables = {data: BodyType<AgentTestAssignInput>}
+
+    /**
+ * @summary Assign a test to Active agents, or again after a fail
+ */
+export const useAssignAgentTest = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignAgentTest>>, TError,AssignAgentTestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof assignAgentTest>>,
+        TError,
+        AssignAgentTestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAssignAgentTestMutationOptions(options));
+    }
+
+export const getGetTestAttemptsUrl = (params?: GetTestAttemptsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/auth/training/attempts?${stringifiedParams}` : `/api/auth/training/attempts`
+}
+
+/**
+ * @summary Every attempt, newest first
+ */
+export const getTestAttempts = async (params?: GetTestAttemptsParams, options?: Parameters<typeof customFetch>[1]): Promise<TestAttemptPage> => {
+
+  return customFetch<TestAttemptPage>(getGetTestAttemptsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTestAttemptsQueryKey = (params?: GetTestAttemptsParams,) => {
+    return [
+    `/api/auth/training/attempts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetTestAttemptsQueryOptions = <TData = Awaited<ReturnType<typeof getTestAttempts>>, TError = ErrorType<void>>(params?: GetTestAttemptsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTestAttempts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTestAttemptsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTestAttempts>>> = ({ signal }) => getTestAttempts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTestAttempts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTestAttemptsQueryResult = NonNullable<Awaited<ReturnType<typeof getTestAttempts>>>
+export type GetTestAttemptsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Every attempt, newest first
+ */
+
+export function useGetTestAttempts<TData = Awaited<ReturnType<typeof getTestAttempts>>, TError = ErrorType<void>>(
+ params?: GetTestAttemptsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTestAttempts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTestAttemptsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetTestAttemptUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/training/attempts/${id}`
+}
+
+/**
+ * @summary One attempt with answers beside correct and reference answers
+ */
+export const getTestAttempt = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<TestAttemptDetail> => {
+
+  return customFetch<TestAttemptDetail>(getGetTestAttemptUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTestAttemptQueryKey = (id: string,) => {
+    return [
+    `/api/auth/training/attempts/${id}`
+    ] as const;
+    }
+
+
+export const getGetTestAttemptQueryOptions = <TData = Awaited<ReturnType<typeof getTestAttempt>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTestAttempt>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTestAttemptQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTestAttempt>>> = ({ signal }) => getTestAttempt(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTestAttempt>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTestAttemptQueryResult = NonNullable<Awaited<ReturnType<typeof getTestAttempt>>>
+export type GetTestAttemptQueryError = ErrorType<void>
+
+
+/**
+ * @summary One attempt with answers beside correct and reference answers
+ */
+
+export function useGetTestAttempt<TData = Awaited<ReturnType<typeof getTestAttempt>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTestAttempt>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTestAttemptQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReviewTestAttemptUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/training/attempts/${id}/result`
+}
+
+/**
+ * @summary Mark written answers and set the final result
+ */
+export const reviewTestAttempt = async (id: string,
+    testResultInput: TestResultInput, options?: Parameters<typeof customFetch>[1]): Promise<TestAttemptDetail> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<TestAttemptDetail>(getReviewTestAttemptUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(testResultInput)
+  }
+);}
+
+
+
+
+
+export const getReviewTestAttemptMutationKey = () => ['reviewTestAttempt'] as const;
+
+export const getReviewTestAttemptMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewTestAttempt>>, TError,ReviewTestAttemptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewTestAttempt>>, TError,ReviewTestAttemptMutationVariables, TContext> => {
+
+const mutationKey = getReviewTestAttemptMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewTestAttempt>>, ReviewTestAttemptMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  reviewTestAttempt(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewTestAttemptMutationResult = NonNullable<Awaited<ReturnType<typeof reviewTestAttempt>>>
+    export type ReviewTestAttemptMutationBody = BodyType<TestResultInput>
+    export type ReviewTestAttemptMutationError = ErrorType<void>
+    export type ReviewTestAttemptMutationVariables = {id: string;data: BodyType<TestResultInput>}
+
+    /**
+ * @summary Mark written answers and set the final result
+ */
+export const useReviewTestAttempt = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewTestAttempt>>, TError,ReviewTestAttemptMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reviewTestAttempt>>,
+        TError,
+        ReviewTestAttemptMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReviewTestAttemptMutationOptions(options));
+    }
+
+export const getGetAgentReviewUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/agents/${id}/review`
+}
+
+/**
+ * @summary Qualification, its history and video calls
+ */
+export const getAgentReview = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<AgentReview> => {
+
+  return customFetch<AgentReview>(getGetAgentReviewUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAgentReviewQueryKey = (id: string,) => {
+    return [
+    `/api/auth/agents/${id}/review`
+    ] as const;
+    }
+
+
+export const getGetAgentReviewQueryOptions = <TData = Awaited<ReturnType<typeof getAgentReview>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgentReview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAgentReviewQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAgentReview>>> = ({ signal }) => getAgentReview(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAgentReview>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAgentReviewQueryResult = NonNullable<Awaited<ReturnType<typeof getAgentReview>>>
+export type GetAgentReviewQueryError = ErrorType<void>
+
+
+/**
+ * @summary Qualification, its history and video calls
+ */
+
+export function useGetAgentReview<TData = Awaited<ReturnType<typeof getAgentReview>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAgentReview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAgentReviewQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetAgentQualificationUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/agents/${id}/qualification`
+}
+
+/**
+ * @summary Mark Qualified or Not qualified
+ */
+export const setAgentQualification = async (id: string,
+    agentQualificationInput: AgentQualificationInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentReview> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentReview>(getSetAgentQualificationUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentQualificationInput)
+  }
+);}
+
+
+
+
+
+export const getSetAgentQualificationMutationKey = () => ['setAgentQualification'] as const;
+
+export const getSetAgentQualificationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setAgentQualification>>, TError,SetAgentQualificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setAgentQualification>>, TError,SetAgentQualificationMutationVariables, TContext> => {
+
+const mutationKey = getSetAgentQualificationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setAgentQualification>>, SetAgentQualificationMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setAgentQualification(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetAgentQualificationMutationResult = NonNullable<Awaited<ReturnType<typeof setAgentQualification>>>
+    export type SetAgentQualificationMutationBody = BodyType<AgentQualificationInput>
+    export type SetAgentQualificationMutationError = ErrorType<void>
+    export type SetAgentQualificationMutationVariables = {id: string;data: BodyType<AgentQualificationInput>}
+
+    /**
+ * @summary Mark Qualified or Not qualified
+ */
+export const useSetAgentQualification = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setAgentQualification>>, TError,SetAgentQualificationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setAgentQualification>>,
+        TError,
+        SetAgentQualificationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetAgentQualificationMutationOptions(options));
+    }
+
+export const getAddAgentVideoCallUrl = (id: string,) => {
+
+
+
+
+  return `/api/auth/agents/${id}/video-calls`
+}
+
+/**
+ * @summary Give the agent a Zoom or Google Meet link
+ */
+export const addAgentVideoCall = async (id: string,
+    agentVideoCallInput: AgentVideoCallInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentReview> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentReview>(getAddAgentVideoCallUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(agentVideoCallInput)
+  }
+);}
+
+
+
+
+
+export const getAddAgentVideoCallMutationKey = () => ['addAgentVideoCall'] as const;
+
+export const getAddAgentVideoCallMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addAgentVideoCall>>, TError,AddAgentVideoCallMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addAgentVideoCall>>, TError,AddAgentVideoCallMutationVariables, TContext> => {
+
+const mutationKey = getAddAgentVideoCallMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addAgentVideoCall>>, AddAgentVideoCallMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addAgentVideoCall(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddAgentVideoCallMutationResult = NonNullable<Awaited<ReturnType<typeof addAgentVideoCall>>>
+    export type AddAgentVideoCallMutationBody = BodyType<AgentVideoCallInput>
+    export type AddAgentVideoCallMutationError = ErrorType<void>
+    export type AddAgentVideoCallMutationVariables = {id: string;data: BodyType<AgentVideoCallInput>}
+
+    /**
+ * @summary Give the agent a Zoom or Google Meet link
+ */
+export const useAddAgentVideoCall = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addAgentVideoCall>>, TError,AddAgentVideoCallMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addAgentVideoCall>>,
+        TError,
+        AddAgentVideoCallMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddAgentVideoCallMutationOptions(options));
+    }
+
+export const getFinishAgentVideoCallUrl = (id: string,
+    callId: string,) => {
+
+
+
+
+  return `/api/auth/agents/${id}/video-calls/${callId}/done`
+}
+
+/**
+ * @summary Mark the call as done
+ */
+export const finishAgentVideoCall = async (id: string,
+    callId: string, options?: Parameters<typeof customFetch>[1]): Promise<AgentReview> => {
+
+  return customFetch<AgentReview>(getFinishAgentVideoCallUrl(id,callId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getFinishAgentVideoCallMutationKey = () => ['finishAgentVideoCall'] as const;
+
+export const getFinishAgentVideoCallMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishAgentVideoCall>>, TError,FinishAgentVideoCallMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof finishAgentVideoCall>>, TError,FinishAgentVideoCallMutationVariables, TContext> => {
+
+const mutationKey = getFinishAgentVideoCallMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof finishAgentVideoCall>>, FinishAgentVideoCallMutationVariables> = (props) => {
+          const {id,callId} = props ?? {};
+
+          return  finishAgentVideoCall(id,callId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FinishAgentVideoCallMutationResult = NonNullable<Awaited<ReturnType<typeof finishAgentVideoCall>>>
+
+    export type FinishAgentVideoCallMutationError = ErrorType<void>
+    export type FinishAgentVideoCallMutationVariables = {id: string;callId: string}
+
+    /**
+ * @summary Mark the call as done
+ */
+export const useFinishAgentVideoCall = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishAgentVideoCall>>, TError,FinishAgentVideoCallMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof finishAgentVideoCall>>,
+        TError,
+        FinishAgentVideoCallMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFinishAgentVideoCallMutationOptions(options));
+    }
+
+export const getGetMyTestsUrl = () => {
+
+
+
+
+  return `/api/agent/tests`
+}
+
+/**
+ * @summary The signed-in agent's tests
+ */
+export const getMyTests = async ( options?: Parameters<typeof customFetch>[1]): Promise<MyTests> => {
+
+  return customFetch<MyTests>(getGetMyTestsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyTestsQueryKey = () => {
+    return [
+    `/api/agent/tests`
+    ] as const;
+    }
+
+
+export const getGetMyTestsQueryOptions = <TData = Awaited<ReturnType<typeof getMyTests>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyTests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyTestsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyTests>>> = ({ signal }) => getMyTests({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyTests>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMyTestsQueryResult = NonNullable<Awaited<ReturnType<typeof getMyTests>>>
+export type GetMyTestsQueryError = ErrorType<void>
+
+
+/**
+ * @summary The signed-in agent's tests
+ */
+
+export function useGetMyTests<TData = Awaited<ReturnType<typeof getMyTests>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyTests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMyTestsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetMyTestUrl = (attemptId: string,) => {
+
+
+
+
+  return `/api/agent/tests/${attemptId}`
+}
+
+/**
+ * @summary One attempt; questions only until submitted
+ */
+export const getMyTest = async (attemptId: string, options?: Parameters<typeof customFetch>[1]): Promise<MyTestDetail> => {
+
+  return customFetch<MyTestDetail>(getGetMyTestUrl(attemptId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyTestQueryKey = (attemptId: string,) => {
+    return [
+    `/api/agent/tests/${attemptId}`
+    ] as const;
+    }
+
+
+export const getGetMyTestQueryOptions = <TData = Awaited<ReturnType<typeof getMyTest>>, TError = ErrorType<void>>(attemptId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyTest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyTestQueryKey(attemptId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyTest>>> = ({ signal }) => getMyTest(attemptId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: attemptId !== null && attemptId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyTest>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMyTestQueryResult = NonNullable<Awaited<ReturnType<typeof getMyTest>>>
+export type GetMyTestQueryError = ErrorType<void>
+
+
+/**
+ * @summary One attempt; questions only until submitted
+ */
+
+export function useGetMyTest<TData = Awaited<ReturnType<typeof getMyTest>>, TError = ErrorType<void>>(
+ attemptId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyTest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMyTestQueryOptions(attemptId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getKeepMyTestActiveUrl = (attemptId: string,) => {
+
+
+
+
+  return `/api/agent/tests/${attemptId}/active`
+}
+
+/**
+ * @summary Answering counts as activity
+ */
+export const keepMyTestActive = async (attemptId: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getKeepMyTestActiveUrl(attemptId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getKeepMyTestActiveMutationKey = () => ['keepMyTestActive'] as const;
+
+export const getKeepMyTestActiveMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof keepMyTestActive>>, TError,KeepMyTestActiveMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof keepMyTestActive>>, TError,KeepMyTestActiveMutationVariables, TContext> => {
+
+const mutationKey = getKeepMyTestActiveMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof keepMyTestActive>>, KeepMyTestActiveMutationVariables> = (props) => {
+          const {attemptId} = props ?? {};
+
+          return  keepMyTestActive(attemptId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type KeepMyTestActiveMutationResult = NonNullable<Awaited<ReturnType<typeof keepMyTestActive>>>
+
+    export type KeepMyTestActiveMutationError = ErrorType<void>
+    export type KeepMyTestActiveMutationVariables = {attemptId: string}
+
+    /**
+ * @summary Answering counts as activity
+ */
+export const useKeepMyTestActive = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof keepMyTestActive>>, TError,KeepMyTestActiveMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof keepMyTestActive>>,
+        TError,
+        KeepMyTestActiveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getKeepMyTestActiveMutationOptions(options));
+    }
+
+export const getSubmitMyTestUrl = (attemptId: string,) => {
+
+
+
+
+  return `/api/agent/tests/${attemptId}/submit`
+}
+
+/**
+ * @summary Submit answers once
+ */
+export const submitMyTest = async (attemptId: string,
+    myTestAnswersInput: MyTestAnswersInput, options?: Parameters<typeof customFetch>[1]): Promise<MyTest> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MyTest>(getSubmitMyTestUrl(attemptId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(myTestAnswersInput)
+  }
+);}
+
+
+
+
+
+export const getSubmitMyTestMutationKey = () => ['submitMyTest'] as const;
+
+export const getSubmitMyTestMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitMyTest>>, TError,SubmitMyTestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitMyTest>>, TError,SubmitMyTestMutationVariables, TContext> => {
+
+const mutationKey = getSubmitMyTestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitMyTest>>, SubmitMyTestMutationVariables> = (props) => {
+          const {attemptId,data} = props ?? {};
+
+          return  submitMyTest(attemptId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitMyTestMutationResult = NonNullable<Awaited<ReturnType<typeof submitMyTest>>>
+    export type SubmitMyTestMutationBody = BodyType<MyTestAnswersInput>
+    export type SubmitMyTestMutationError = ErrorType<void>
+    export type SubmitMyTestMutationVariables = {attemptId: string;data: BodyType<MyTestAnswersInput>}
+
+    /**
+ * @summary Submit answers once
+ */
+export const useSubmitMyTest = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitMyTest>>, TError,SubmitMyTestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof submitMyTest>>,
+        TError,
+        SubmitMyTestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSubmitMyTestMutationOptions(options));
+    }
+
+export const getGetMyListenerStatusUrl = () => {
+
+
+
+
+  return `/api/agent/listener-status`
+}
+
+/**
+ * @summary Whether qualified, and any open video call
+ */
+export const getMyListenerStatus = async ( options?: Parameters<typeof customFetch>[1]): Promise<MyListenerStatus> => {
+
+  return customFetch<MyListenerStatus>(getGetMyListenerStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyListenerStatusQueryKey = () => {
+    return [
+    `/api/agent/listener-status`
+    ] as const;
+    }
+
+
+export const getGetMyListenerStatusQueryOptions = <TData = Awaited<ReturnType<typeof getMyListenerStatus>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyListenerStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyListenerStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyListenerStatus>>> = ({ signal }) => getMyListenerStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyListenerStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMyListenerStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getMyListenerStatus>>>
+export type GetMyListenerStatusQueryError = ErrorType<void>
+
+
+/**
+ * @summary Whether qualified, and any open video call
+ */
+
+export function useGetMyListenerStatus<TData = Awaited<ReturnType<typeof getMyListenerStatus>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyListenerStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMyListenerStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 

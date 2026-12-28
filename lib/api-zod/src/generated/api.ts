@@ -31,6 +31,7 @@ export const GetAgentsQueryParams = zod.object({
 
 export const GetAgentsResponse = zod.object({
   "items": zod.array(zod.object({
+  "qualification": zod.union([zod.literal('Qualified'),zod.literal('Not qualified'),zod.literal(null)]).nullable(),
   "id": zod.string().uuid(),
   "dateOfBirth": zod.coerce.date(),
   "name": zod.string(),
@@ -108,6 +109,7 @@ export const CreateAgentBody = zod.object({
 })
 
 export const CreateAgentResponse = zod.object({
+  "qualification": zod.union([zod.literal('Qualified'),zod.literal('Not qualified'),zod.literal(null)]).nullable(),
   "id": zod.string().uuid(),
   "dateOfBirth": zod.coerce.date(),
   "name": zod.string(),
@@ -184,6 +186,7 @@ export const UpdateAgentBody = zod.object({
 })
 
 export const UpdateAgentResponse = zod.object({
+  "qualification": zod.union([zod.literal('Qualified'),zod.literal('Not qualified'),zod.literal(null)]).nullable(),
   "id": zod.string().uuid(),
   "dateOfBirth": zod.coerce.date(),
   "name": zod.string(),
@@ -224,6 +227,7 @@ export const SetAgentStatusBody = zod.object({
 })
 
 export const SetAgentStatusResponse = zod.object({
+  "qualification": zod.union([zod.literal('Qualified'),zod.literal('Not qualified'),zod.literal(null)]).nullable(),
   "id": zod.string().uuid(),
   "dateOfBirth": zod.coerce.date(),
   "name": zod.string(),
@@ -3439,5 +3443,629 @@ export const GetMyTrainingDocumentHeader = zod.object({
 })
 
 export const GetMyTrainingDocumentResponse = zod.unknown()
+
+
+/**
+ * @summary List tests in creation order
+ */
+export const getAgentTestsQueryPageDefault = 1;
+export const getAgentTestsQueryPageMax = 1000000;
+
+export const getAgentTestsQueryPageSizeDefault = 10;
+export const getAgentTestsQueryPageSizeMax = 100;
+
+export const getAgentTestsQuerySearchMax = 200;
+
+
+
+export const GetAgentTestsQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(getAgentTestsQueryPageMax).default(getAgentTestsQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(getAgentTestsQueryPageSizeMax).default(getAgentTestsQueryPageSizeDefault),
+  "search": zod.coerce.string().max(getAgentTestsQuerySearchMax).optional()
+})
+
+export const GetAgentTestsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "questionCount": zod.number().int(),
+  "totalMarks": zod.number().int(),
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})),
+  "total": zod.number().int(),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+/**
+ * @summary Create a test
+ */
+export const CreateAgentTestHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const createAgentTestBodyTitleMax = 150;
+
+export const createAgentTestBodyQuestionsItemPromptMax = 2000;
+
+export const createAgentTestBodyQuestionsItemMarksMax = 1000;
+
+export const createAgentTestBodyQuestionsItemChoicesItemMax = 500;
+
+export const createAgentTestBodyQuestionsItemChoicesMax = 10;
+
+export const createAgentTestBodyQuestionsItemReferenceAnswerMax = 4000;
+
+export const createAgentTestBodyQuestionsMax = 200;
+
+
+
+export const CreateAgentTestBody = zod.object({
+  "title": zod.string().min(1).max(createAgentTestBodyTitleMax),
+  "questions": zod.array(zod.object({
+  "kind": zod.enum(['objective', 'subjective']),
+  "prompt": zod.string().min(1).max(createAgentTestBodyQuestionsItemPromptMax),
+  "marks": zod.number().int().min(1).max(createAgentTestBodyQuestionsItemMarksMax),
+  "choices": zod.array(zod.string().max(createAgentTestBodyQuestionsItemChoicesItemMax)).max(createAgentTestBodyQuestionsItemChoicesMax).optional(),
+  "correctChoice": zod.number().int().nullish(),
+  "referenceAnswer": zod.string().max(createAgentTestBodyQuestionsItemReferenceAnswerMax).optional()
+})).max(createAgentTestBodyQuestionsMax)
+})
+
+export const createAgentTestResponseQuestionsItemPromptMax = 2000;
+
+export const createAgentTestResponseQuestionsItemMarksMax = 1000;
+
+export const createAgentTestResponseQuestionsItemChoicesItemMax = 500;
+
+export const createAgentTestResponseQuestionsItemChoicesMax = 10;
+
+export const createAgentTestResponseQuestionsItemReferenceAnswerMax = 4000;
+
+
+
+export const CreateAgentTestResponse = zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "questionCount": zod.number().int(),
+  "totalMarks": zod.number().int(),
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable(),
+  "questions": zod.array(zod.object({
+  "kind": zod.enum(['objective', 'subjective']),
+  "prompt": zod.string().min(1).max(createAgentTestResponseQuestionsItemPromptMax),
+  "marks": zod.number().int().min(1).max(createAgentTestResponseQuestionsItemMarksMax),
+  "choices": zod.array(zod.string().max(createAgentTestResponseQuestionsItemChoicesItemMax)).max(createAgentTestResponseQuestionsItemChoicesMax).optional(),
+  "correctChoice": zod.number().int().nullish(),
+  "referenceAnswer": zod.string().max(createAgentTestResponseQuestionsItemReferenceAnswerMax).optional()
+}))
+})
+
+
+/**
+ * @summary One test with its questions
+ */
+export const GetAgentTestParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const getAgentTestResponseQuestionsItemPromptMax = 2000;
+
+export const getAgentTestResponseQuestionsItemMarksMax = 1000;
+
+export const getAgentTestResponseQuestionsItemChoicesItemMax = 500;
+
+export const getAgentTestResponseQuestionsItemChoicesMax = 10;
+
+export const getAgentTestResponseQuestionsItemReferenceAnswerMax = 4000;
+
+
+
+export const GetAgentTestResponse = zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "questionCount": zod.number().int(),
+  "totalMarks": zod.number().int(),
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable(),
+  "questions": zod.array(zod.object({
+  "kind": zod.enum(['objective', 'subjective']),
+  "prompt": zod.string().min(1).max(getAgentTestResponseQuestionsItemPromptMax),
+  "marks": zod.number().int().min(1).max(getAgentTestResponseQuestionsItemMarksMax),
+  "choices": zod.array(zod.string().max(getAgentTestResponseQuestionsItemChoicesItemMax)).max(getAgentTestResponseQuestionsItemChoicesMax).optional(),
+  "correctChoice": zod.number().int().nullish(),
+  "referenceAnswer": zod.string().max(getAgentTestResponseQuestionsItemReferenceAnswerMax).optional()
+}))
+})
+
+
+/**
+ * @summary Edit a test; assigned attempts keep their own questions
+ */
+export const UpdateAgentTestParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const UpdateAgentTestHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const updateAgentTestBodyTitleMax = 150;
+
+export const updateAgentTestBodyQuestionsItemPromptMax = 2000;
+
+export const updateAgentTestBodyQuestionsItemMarksMax = 1000;
+
+export const updateAgentTestBodyQuestionsItemChoicesItemMax = 500;
+
+export const updateAgentTestBodyQuestionsItemChoicesMax = 10;
+
+export const updateAgentTestBodyQuestionsItemReferenceAnswerMax = 4000;
+
+export const updateAgentTestBodyQuestionsMax = 200;
+
+
+
+export const UpdateAgentTestBody = zod.object({
+  "title": zod.string().min(1).max(updateAgentTestBodyTitleMax),
+  "questions": zod.array(zod.object({
+  "kind": zod.enum(['objective', 'subjective']),
+  "prompt": zod.string().min(1).max(updateAgentTestBodyQuestionsItemPromptMax),
+  "marks": zod.number().int().min(1).max(updateAgentTestBodyQuestionsItemMarksMax),
+  "choices": zod.array(zod.string().max(updateAgentTestBodyQuestionsItemChoicesItemMax)).max(updateAgentTestBodyQuestionsItemChoicesMax).optional(),
+  "correctChoice": zod.number().int().nullish(),
+  "referenceAnswer": zod.string().max(updateAgentTestBodyQuestionsItemReferenceAnswerMax).optional()
+})).max(updateAgentTestBodyQuestionsMax)
+})
+
+export const updateAgentTestResponseQuestionsItemPromptMax = 2000;
+
+export const updateAgentTestResponseQuestionsItemMarksMax = 1000;
+
+export const updateAgentTestResponseQuestionsItemChoicesItemMax = 500;
+
+export const updateAgentTestResponseQuestionsItemChoicesMax = 10;
+
+export const updateAgentTestResponseQuestionsItemReferenceAnswerMax = 4000;
+
+
+
+export const UpdateAgentTestResponse = zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "questionCount": zod.number().int(),
+  "totalMarks": zod.number().int(),
+  "createdAt": zod.coerce.date(),
+  "createdBy": zod.string().nullable(),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable(),
+  "questions": zod.array(zod.object({
+  "kind": zod.enum(['objective', 'subjective']),
+  "prompt": zod.string().min(1).max(updateAgentTestResponseQuestionsItemPromptMax),
+  "marks": zod.number().int().min(1).max(updateAgentTestResponseQuestionsItemMarksMax),
+  "choices": zod.array(zod.string().max(updateAgentTestResponseQuestionsItemChoicesItemMax)).max(updateAgentTestResponseQuestionsItemChoicesMax).optional(),
+  "correctChoice": zod.number().int().nullish(),
+  "referenceAnswer": zod.string().max(updateAgentTestResponseQuestionsItemReferenceAnswerMax).optional()
+}))
+})
+
+
+/**
+ * @summary Assign a test to Active agents, or again after a fail
+ */
+export const AssignAgentTestHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const assignAgentTestBodyAgentIdsMax = 100;
+
+
+
+export const AssignAgentTestBody = zod.object({
+  "testId": zod.string().uuid(),
+  "agentIds": zod.array(zod.string().uuid()).min(1).max(assignAgentTestBodyAgentIdsMax)
+})
+
+export const AssignAgentTestResponse = zod.object({
+  "results": zod.array(zod.object({
+  "agentId": zod.string().uuid(),
+  "assigned": zod.boolean(),
+  "message": zod.string()
+}))
+})
+
+
+/**
+ * @summary Every attempt, newest first
+ */
+export const getTestAttemptsQueryPageDefault = 1;
+export const getTestAttemptsQueryPageMax = 1000000;
+
+export const getTestAttemptsQueryPageSizeDefault = 10;
+export const getTestAttemptsQueryPageSizeMax = 100;
+
+export const getTestAttemptsQuerySearchMax = 200;
+
+
+
+export const GetTestAttemptsQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(1).max(getTestAttemptsQueryPageMax).default(getTestAttemptsQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(getTestAttemptsQueryPageSizeMax).default(getTestAttemptsQueryPageSizeDefault),
+  "status": zod.enum(['not_started', 'submitted', 'passed', 'failed']).optional(),
+  "search": zod.coerce.string().max(getTestAttemptsQuerySearchMax).optional()
+})
+
+export const GetTestAttemptsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "attemptId": zod.string().uuid(),
+  "testId": zod.string().uuid(),
+  "agentId": zod.string().uuid(),
+  "agentName": zod.string(),
+  "agentEmail": zod.string(),
+  "agentStatus": zod.enum(['Active', 'Inactive']),
+  "title": zod.string(),
+  "number": zod.number().int(),
+  "status": zod.enum(['not_started', 'submitted', 'passed', 'failed']),
+  "questionCount": zod.number().int(),
+  "totalMarks": zod.number().int(),
+  "canReassign": zod.boolean(),
+  "score": zod.number().int().nullable(),
+  "assignedAt": zod.coerce.date(),
+  "assignedBy": zod.string().nullable(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "reviewedBy": zod.string().nullable()
+})),
+  "total": zod.number().int(),
+  "page": zod.number().int(),
+  "pageSize": zod.number().int(),
+  "totalPages": zod.number().int()
+})
+
+
+/**
+ * @summary One attempt with answers beside correct and reference answers
+ */
+export const GetTestAttemptParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const GetTestAttemptResponse = zod.object({
+  "attemptId": zod.string().uuid(),
+  "testId": zod.string().uuid(),
+  "agentId": zod.string().uuid(),
+  "agentName": zod.string(),
+  "agentEmail": zod.string(),
+  "agentStatus": zod.enum(['Active', 'Inactive']),
+  "title": zod.string(),
+  "number": zod.number().int(),
+  "status": zod.enum(['not_started', 'submitted', 'passed', 'failed']),
+  "questionCount": zod.number().int(),
+  "totalMarks": zod.number().int(),
+  "canReassign": zod.boolean(),
+  "score": zod.number().int().nullable(),
+  "assignedAt": zod.coerce.date(),
+  "assignedBy": zod.string().nullable(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "reviewedBy": zod.string().nullable(),
+  "questions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.enum(['objective', 'subjective']),
+  "prompt": zod.string(),
+  "marks": zod.number().int(),
+  "choices": zod.array(zod.string()),
+  "correctChoice": zod.number().int().nullable(),
+  "referenceAnswer": zod.string(),
+  "answerChoice": zod.number().int().nullable(),
+  "answerText": zod.string().nullable(),
+  "awardedMarks": zod.number().int().nullable()
+}))
+})
+
+
+/**
+ * @summary Mark written answers and set the final result
+ */
+export const ReviewTestAttemptParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const ReviewTestAttemptHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const reviewTestAttemptBodyMarksItemMarksMin = 0;
+export const reviewTestAttemptBodyMarksItemMarksMax = 1000;
+
+export const reviewTestAttemptBodyMarksMax = 200;
+
+
+
+export const ReviewTestAttemptBody = zod.object({
+  "result": zod.enum(['Passed', 'Failed']),
+  "marks": zod.array(zod.object({
+  "questionId": zod.string().uuid(),
+  "marks": zod.number().int().min(reviewTestAttemptBodyMarksItemMarksMin).max(reviewTestAttemptBodyMarksItemMarksMax)
+})).max(reviewTestAttemptBodyMarksMax)
+})
+
+export const ReviewTestAttemptResponse = zod.object({
+  "attemptId": zod.string().uuid(),
+  "testId": zod.string().uuid(),
+  "agentId": zod.string().uuid(),
+  "agentName": zod.string(),
+  "agentEmail": zod.string(),
+  "agentStatus": zod.enum(['Active', 'Inactive']),
+  "title": zod.string(),
+  "number": zod.number().int(),
+  "status": zod.enum(['not_started', 'submitted', 'passed', 'failed']),
+  "questionCount": zod.number().int(),
+  "totalMarks": zod.number().int(),
+  "canReassign": zod.boolean(),
+  "score": zod.number().int().nullable(),
+  "assignedAt": zod.coerce.date(),
+  "assignedBy": zod.string().nullable(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "reviewedBy": zod.string().nullable(),
+  "questions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.enum(['objective', 'subjective']),
+  "prompt": zod.string(),
+  "marks": zod.number().int(),
+  "choices": zod.array(zod.string()),
+  "correctChoice": zod.number().int().nullable(),
+  "referenceAnswer": zod.string(),
+  "answerChoice": zod.number().int().nullable(),
+  "answerText": zod.string().nullable(),
+  "awardedMarks": zod.number().int().nullable()
+}))
+})
+
+
+/**
+ * @summary Qualification, its history and video calls
+ */
+export const GetAgentReviewParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const GetAgentReviewResponse = zod.object({
+  "qualification": zod.union([zod.literal('Qualified'),zod.literal('Not qualified'),zod.literal(null)]).nullable(),
+  "eligible": zod.boolean(),
+  "decisions": zod.array(zod.object({
+  "id": zod.number().int(),
+  "qualification": zod.enum(['Qualified', 'Not qualified']),
+  "decidedBy": zod.string().nullable(),
+  "decidedAt": zod.coerce.date()
+})),
+  "videoCalls": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "url": zod.string(),
+  "status": zod.enum(['open', 'done', 'replaced']),
+  "addedBy": zod.string().nullable(),
+  "addedAt": zod.coerce.date(),
+  "doneBy": zod.string().nullable(),
+  "doneAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * @summary Mark Qualified or Not qualified
+ */
+export const SetAgentQualificationParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const SetAgentQualificationHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const SetAgentQualificationBody = zod.object({
+  "qualified": zod.boolean()
+})
+
+export const SetAgentQualificationResponse = zod.object({
+  "qualification": zod.union([zod.literal('Qualified'),zod.literal('Not qualified'),zod.literal(null)]).nullable(),
+  "eligible": zod.boolean(),
+  "decisions": zod.array(zod.object({
+  "id": zod.number().int(),
+  "qualification": zod.enum(['Qualified', 'Not qualified']),
+  "decidedBy": zod.string().nullable(),
+  "decidedAt": zod.coerce.date()
+})),
+  "videoCalls": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "url": zod.string(),
+  "status": zod.enum(['open', 'done', 'replaced']),
+  "addedBy": zod.string().nullable(),
+  "addedAt": zod.coerce.date(),
+  "doneBy": zod.string().nullable(),
+  "doneAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * @summary Give the agent a Zoom or Google Meet link
+ */
+export const AddAgentVideoCallParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const AddAgentVideoCallHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const addAgentVideoCallBodyUrlMax = 500;
+
+
+
+export const AddAgentVideoCallBody = zod.object({
+  "url": zod.string().min(1).max(addAgentVideoCallBodyUrlMax)
+})
+
+export const AddAgentVideoCallResponse = zod.object({
+  "qualification": zod.union([zod.literal('Qualified'),zod.literal('Not qualified'),zod.literal(null)]).nullable(),
+  "eligible": zod.boolean(),
+  "decisions": zod.array(zod.object({
+  "id": zod.number().int(),
+  "qualification": zod.enum(['Qualified', 'Not qualified']),
+  "decidedBy": zod.string().nullable(),
+  "decidedAt": zod.coerce.date()
+})),
+  "videoCalls": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "url": zod.string(),
+  "status": zod.enum(['open', 'done', 'replaced']),
+  "addedBy": zod.string().nullable(),
+  "addedAt": zod.coerce.date(),
+  "doneBy": zod.string().nullable(),
+  "doneAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * @summary Mark the call as done
+ */
+export const FinishAgentVideoCallParams = zod.object({
+  "id": zod.coerce.string().uuid(),
+  "callId": zod.coerce.string().uuid()
+})
+
+export const FinishAgentVideoCallHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['admin'])
+})
+
+export const FinishAgentVideoCallResponse = zod.object({
+  "qualification": zod.union([zod.literal('Qualified'),zod.literal('Not qualified'),zod.literal(null)]).nullable(),
+  "eligible": zod.boolean(),
+  "decisions": zod.array(zod.object({
+  "id": zod.number().int(),
+  "qualification": zod.enum(['Qualified', 'Not qualified']),
+  "decidedBy": zod.string().nullable(),
+  "decidedAt": zod.coerce.date()
+})),
+  "videoCalls": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "url": zod.string(),
+  "status": zod.enum(['open', 'done', 'replaced']),
+  "addedBy": zod.string().nullable(),
+  "addedAt": zod.coerce.date(),
+  "doneBy": zod.string().nullable(),
+  "doneAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * @summary The signed-in agent's tests
+ */
+export const GetMyTestsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "attemptId": zod.string().uuid(),
+  "title": zod.string(),
+  "number": zod.number().int(),
+  "status": zod.enum(['not_started', 'submitted', 'passed', 'failed']),
+  "questionCount": zod.number().int(),
+  "assignedAt": zod.coerce.date(),
+  "submittedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * @summary One attempt; questions only until submitted
+ */
+export const GetMyTestParams = zod.object({
+  "attemptId": zod.coerce.string().uuid()
+})
+
+export const GetMyTestResponse = zod.object({
+  "attemptId": zod.string().uuid(),
+  "title": zod.string(),
+  "number": zod.number().int(),
+  "status": zod.enum(['not_started', 'submitted', 'passed', 'failed']),
+  "questionCount": zod.number().int(),
+  "assignedAt": zod.coerce.date(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "questions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.enum(['objective', 'subjective']),
+  "prompt": zod.string(),
+  "choices": zod.array(zod.string())
+}))
+})
+
+
+/**
+ * @summary Answering counts as activity
+ */
+export const KeepMyTestActiveParams = zod.object({
+  "attemptId": zod.coerce.string().uuid()
+})
+
+export const KeepMyTestActiveHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const KeepMyTestActiveResponse = zod.void()
+
+
+/**
+ * @summary Submit answers once
+ */
+export const SubmitMyTestParams = zod.object({
+  "attemptId": zod.coerce.string().uuid()
+})
+
+export const SubmitMyTestHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const submitMyTestBodyAnswersItemTextMax = 5000;
+
+export const submitMyTestBodyAnswersMax = 200;
+
+
+
+export const SubmitMyTestBody = zod.object({
+  "answers": zod.array(zod.object({
+  "questionId": zod.string().uuid(),
+  "choice": zod.number().int().nullish(),
+  "text": zod.string().max(submitMyTestBodyAnswersItemTextMax).nullish()
+})).max(submitMyTestBodyAnswersMax)
+})
+
+export const SubmitMyTestResponse = zod.object({
+  "attemptId": zod.string().uuid(),
+  "title": zod.string(),
+  "number": zod.number().int(),
+  "status": zod.enum(['not_started', 'submitted', 'passed', 'failed']),
+  "questionCount": zod.number().int(),
+  "assignedAt": zod.coerce.date(),
+  "submittedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Whether qualified, and any open video call
+ */
+export const GetMyListenerStatusResponse = zod.object({
+  "qualified": zod.boolean(),
+  "videoCallUrl": zod.string().nullable()
+})
 
 

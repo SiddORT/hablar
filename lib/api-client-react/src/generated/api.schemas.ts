@@ -5,6 +5,401 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type AgentTestQuestionKind = typeof AgentTestQuestionKind[keyof typeof AgentTestQuestionKind];
+
+
+export const AgentTestQuestionKind = {
+  objective: 'objective',
+  subjective: 'subjective',
+} as const;
+
+export interface AgentTestQuestion {
+  kind: AgentTestQuestionKind;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  prompt: string;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  marks: number;
+  /**
+     * @maxItems 10
+     * @items.maxLength 500
+     */
+  choices?: string[];
+  /** @nullable */
+  correctChoice?: number | null;
+  /** @maxLength 4000 */
+  referenceAnswer?: string;
+}
+
+export interface AgentTestInput {
+  /**
+     * @minLength 1
+     * @maxLength 150
+     */
+  title: string;
+  /** @maxItems 200 */
+  questions: AgentTestQuestion[];
+}
+
+export interface AgentTestSummary {
+  id: string;
+  title: string;
+  questionCount: number;
+  totalMarks: number;
+  createdAt: string;
+  /** @nullable */
+  createdBy: string | null;
+  /** @nullable */
+  updatedBy: string | null;
+  /** @nullable */
+  updatedAt: string | null;
+}
+
+export interface AgentTestDetail {
+  id: string;
+  title: string;
+  questionCount: number;
+  totalMarks: number;
+  createdAt: string;
+  /** @nullable */
+  createdBy: string | null;
+  /** @nullable */
+  updatedBy: string | null;
+  /** @nullable */
+  updatedAt: string | null;
+  questions: AgentTestQuestion[];
+}
+
+export interface AgentTestPage {
+  items: AgentTestSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface AgentTestAssignInput {
+  testId: string;
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  agentIds: string[];
+}
+
+export interface AgentTestAssignResult {
+  agentId: string;
+  assigned: boolean;
+  message: string;
+}
+
+export interface AgentTestAssignResults {
+  results: AgentTestAssignResult[];
+}
+
+export type TestAttemptAgentStatus = typeof TestAttemptAgentStatus[keyof typeof TestAttemptAgentStatus];
+
+
+export const TestAttemptAgentStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
+} as const;
+
+export type TestAttemptStatus = typeof TestAttemptStatus[keyof typeof TestAttemptStatus];
+
+
+export const TestAttemptStatus = {
+  not_started: 'not_started',
+  submitted: 'submitted',
+  passed: 'passed',
+  failed: 'failed',
+} as const;
+
+export interface TestAttempt {
+  attemptId: string;
+  testId: string;
+  agentId: string;
+  agentName: string;
+  agentEmail: string;
+  agentStatus: TestAttemptAgentStatus;
+  title: string;
+  number: number;
+  status: TestAttemptStatus;
+  questionCount: number;
+  totalMarks: number;
+  canReassign: boolean;
+  /** @nullable */
+  score: number | null;
+  assignedAt: string;
+  /** @nullable */
+  assignedBy: string | null;
+  /** @nullable */
+  submittedAt: string | null;
+  /** @nullable */
+  reviewedAt: string | null;
+  /** @nullable */
+  reviewedBy: string | null;
+}
+
+export interface TestAttemptPage {
+  items: TestAttempt[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export type TestAttemptQuestionKind = typeof TestAttemptQuestionKind[keyof typeof TestAttemptQuestionKind];
+
+
+export const TestAttemptQuestionKind = {
+  objective: 'objective',
+  subjective: 'subjective',
+} as const;
+
+export interface TestAttemptQuestion {
+  id: string;
+  kind: TestAttemptQuestionKind;
+  prompt: string;
+  marks: number;
+  choices: string[];
+  /** @nullable */
+  correctChoice: number | null;
+  referenceAnswer: string;
+  /** @nullable */
+  answerChoice: number | null;
+  /** @nullable */
+  answerText: string | null;
+  /** @nullable */
+  awardedMarks: number | null;
+}
+
+export type TestAttemptDetailAgentStatus = typeof TestAttemptDetailAgentStatus[keyof typeof TestAttemptDetailAgentStatus];
+
+
+export const TestAttemptDetailAgentStatus = {
+  Active: 'Active',
+  Inactive: 'Inactive',
+} as const;
+
+export type TestAttemptDetailStatus = typeof TestAttemptDetailStatus[keyof typeof TestAttemptDetailStatus];
+
+
+export const TestAttemptDetailStatus = {
+  not_started: 'not_started',
+  submitted: 'submitted',
+  passed: 'passed',
+  failed: 'failed',
+} as const;
+
+export interface TestAttemptDetail {
+  attemptId: string;
+  testId: string;
+  agentId: string;
+  agentName: string;
+  agentEmail: string;
+  agentStatus: TestAttemptDetailAgentStatus;
+  title: string;
+  number: number;
+  status: TestAttemptDetailStatus;
+  questionCount: number;
+  totalMarks: number;
+  canReassign: boolean;
+  /** @nullable */
+  score: number | null;
+  assignedAt: string;
+  /** @nullable */
+  assignedBy: string | null;
+  /** @nullable */
+  submittedAt: string | null;
+  /** @nullable */
+  reviewedAt: string | null;
+  /** @nullable */
+  reviewedBy: string | null;
+  questions: TestAttemptQuestion[];
+}
+
+export interface TestMark {
+  questionId: string;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
+  marks: number;
+}
+
+export type TestResultInputResult = typeof TestResultInputResult[keyof typeof TestResultInputResult];
+
+
+export const TestResultInputResult = {
+  Passed: 'Passed',
+  Failed: 'Failed',
+} as const;
+
+export interface TestResultInput {
+  result: TestResultInputResult;
+  /** @maxItems 200 */
+  marks: TestMark[];
+}
+
+export interface AgentQualificationInput {
+  qualified: boolean;
+}
+
+export interface AgentVideoCallInput {
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  url: string;
+}
+
+export type AgentQualificationDecisionQualification = typeof AgentQualificationDecisionQualification[keyof typeof AgentQualificationDecisionQualification];
+
+
+export const AgentQualificationDecisionQualification = {
+  Qualified: 'Qualified',
+  Not_qualified: 'Not qualified',
+} as const;
+
+export interface AgentQualificationDecision {
+  id: number;
+  qualification: AgentQualificationDecisionQualification;
+  /** @nullable */
+  decidedBy: string | null;
+  decidedAt: string;
+}
+
+export type AgentVideoCallStatus = typeof AgentVideoCallStatus[keyof typeof AgentVideoCallStatus];
+
+
+export const AgentVideoCallStatus = {
+  open: 'open',
+  done: 'done',
+  replaced: 'replaced',
+} as const;
+
+export interface AgentVideoCall {
+  id: string;
+  url: string;
+  status: AgentVideoCallStatus;
+  /** @nullable */
+  addedBy: string | null;
+  addedAt: string;
+  /** @nullable */
+  doneBy: string | null;
+  /** @nullable */
+  doneAt: string | null;
+}
+
+/**
+ * @nullable
+ */
+export type AgentReviewQualification = typeof AgentReviewQualification[keyof typeof AgentReviewQualification] | null;
+
+
+export const AgentReviewQualification = {
+  Qualified: 'Qualified',
+  Not_qualified: 'Not qualified',
+} as const;
+
+export interface AgentReview {
+  /** @nullable */
+  qualification: AgentReviewQualification;
+  eligible: boolean;
+  decisions: AgentQualificationDecision[];
+  videoCalls: AgentVideoCall[];
+}
+
+export type MyTestStatus = typeof MyTestStatus[keyof typeof MyTestStatus];
+
+
+export const MyTestStatus = {
+  not_started: 'not_started',
+  submitted: 'submitted',
+  passed: 'passed',
+  failed: 'failed',
+} as const;
+
+export interface MyTest {
+  attemptId: string;
+  title: string;
+  number: number;
+  status: MyTestStatus;
+  questionCount: number;
+  assignedAt: string;
+  /** @nullable */
+  submittedAt: string | null;
+}
+
+export interface MyTests {
+  items: MyTest[];
+}
+
+export type MyTestQuestionKind = typeof MyTestQuestionKind[keyof typeof MyTestQuestionKind];
+
+
+export const MyTestQuestionKind = {
+  objective: 'objective',
+  subjective: 'subjective',
+} as const;
+
+export interface MyTestQuestion {
+  id: string;
+  kind: MyTestQuestionKind;
+  prompt: string;
+  choices: string[];
+}
+
+export type MyTestDetailStatus = typeof MyTestDetailStatus[keyof typeof MyTestDetailStatus];
+
+
+export const MyTestDetailStatus = {
+  not_started: 'not_started',
+  submitted: 'submitted',
+  passed: 'passed',
+  failed: 'failed',
+} as const;
+
+export interface MyTestDetail {
+  attemptId: string;
+  title: string;
+  number: number;
+  status: MyTestDetailStatus;
+  questionCount: number;
+  assignedAt: string;
+  /** @nullable */
+  submittedAt: string | null;
+  questions: MyTestQuestion[];
+}
+
+export interface MyTestAnswer {
+  questionId: string;
+  /** @nullable */
+  choice?: number | null;
+  /**
+     * @maxLength 5000
+     * @nullable
+     */
+  text?: string | null;
+}
+
+export interface MyTestAnswersInput {
+  /** @maxItems 200 */
+  answers: MyTestAnswer[];
+}
+
+export interface MyListenerStatus {
+  qualified: boolean;
+  /** @nullable */
+  videoCallUrl: string | null;
+}
+
 export type TemplateEvent = typeof TemplateEvent[keyof typeof TemplateEvent];
 
 
@@ -264,6 +659,17 @@ export interface AgentStatusInput {
   status: AgentStatusInputStatus;
 }
 
+/**
+ * @nullable
+ */
+export type AgentQualification = typeof AgentQualification[keyof typeof AgentQualification] | null;
+
+
+export const AgentQualification = {
+  Qualified: 'Qualified',
+  Not_qualified: 'Not qualified',
+} as const;
+
 export type AgentSource = typeof AgentSource[keyof typeof AgentSource];
 
 
@@ -281,6 +687,8 @@ export const AgentStatus = {
 } as const;
 
 export interface Agent {
+  /** @nullable */
+  qualification: AgentQualification;
   id: string;
   dateOfBirth: string;
   name: string;
@@ -2348,4 +2756,49 @@ page?: number;
  */
 pageSize?: number;
 };
+
+export type GetAgentTestsParams = {
+/**
+ * @minimum 1
+ * @maximum 1000000
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+/**
+ * @maxLength 200
+ */
+search?: string;
+};
+
+export type GetTestAttemptsParams = {
+/**
+ * @minimum 1
+ * @maximum 1000000
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
+status?: GetTestAttemptsStatus;
+/**
+ * @maxLength 200
+ */
+search?: string;
+};
+
+export type GetTestAttemptsStatus = typeof GetTestAttemptsStatus[keyof typeof GetTestAttemptsStatus];
+
+
+export const GetTestAttemptsStatus = {
+  not_started: 'not_started',
+  submitted: 'submitted',
+  passed: 'passed',
+  failed: 'failed',
+} as const;
 

@@ -186,7 +186,8 @@ class AgentDatabaseTests(unittest.IsolatedAsyncioTestCase):
                             "0013_agent_sign_in.sql", "0014_agent_consent.sql",
                             "0018_listeners.sql", "0021_agent_first_password_set.sql",
                             "0022_agent_invitation_link_type.sql",
-                            "0024_registration_passwords_caller_sign_in.sql"):
+                            "0024_registration_passwords_caller_sign_in.sql", "0027_agent_training.sql",
+                            "0028_agent_profile.sql", "0029_agent_tests_qualification.sql"):
                 await conn.execute((Path(__file__).resolve().parents[3] / "lib/db/drizzle" / filename).read_text())
                 if filename in CONVERSIONS:
                     await CONVERSIONS[filename](conn)

@@ -292,7 +292,8 @@
 .ag-col-mobile { width: 128px; }
 .ag-col-location { width: 180px; }
 .ag-col-since { width: 252px; }
-.aw-shell .aw-table.ag-table { min-width: 1560px; }
+.ag-col-listener { width: 120px; }
+.aw-shell .aw-table.ag-table { min-width: 1680px; }
 .ag-agent-name, .ag-email { display: block; }
 .ag-mobile { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ag-location > span { display: block; }
@@ -311,14 +312,17 @@
 @media (min-width: 1200px) {
   .aw-shell .aw-table.ag-table { width: 100%; min-width: 0; }
   .ag-table col.ag-col-select { width: 5%; }
-  .ag-table col.mt-sr { width: 5%; }
-  .ag-table .ag-col-name { width: 11%; }
+  .ag-table col.mt-sr { width: 4%; }
+  .ag-table .ag-col-name { width: 10%; }
   .ag-table .ag-col-mobile { width: 10%; }
-  .ag-table .ag-col-location { width: 9%; }
-  .ag-table col.mt-audit { width: 10%; }
-  .ag-table .ag-col-since { width: 18%; }
-  .ag-table col.mt-status { width: 9%; }
-  .ag-table col.mt-action { width: 13%; }
+  .ag-table .ag-col-location { width: 8%; }
+  .ag-table col.mt-audit { width: 9%; }
+  .ag-table .ag-col-since { width: 15%; }
+  .ag-table col.mt-status { width: 10%; }
+  .ag-table col.ag-col-listener { width: 11%; }
+  .ag-table td:has(> .aw-pill) { padding-inline: 4px; }
+  .ag-table td > .aw-pill { overflow-wrap: normal; letter-spacing: 0; }
+  .ag-table col.mt-action { width: 10%; }
   .ag-table th { padding-inline: 6px; white-space: normal; }
   .ag-table .ag-mobile,
   .ag-table .ag-since,

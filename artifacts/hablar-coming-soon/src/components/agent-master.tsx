@@ -6,8 +6,9 @@ import {
   resendExpiredAgentInvitations, getAdminSession,
   type Agent, type AgentInput, type AgentPage, type BulkAgentInvitationItemResult,
 } from '@workspace/api-client-react';
-import { GraduationCap, Headphones, Mail, Pencil, Plus, Power, RefreshCw, Search, X } from 'lucide-react';
+import { BadgeCheck, GraduationCap, Headphones, Mail, Pencil, Plus, Power, RefreshCw, Search, X } from 'lucide-react';
 import { AgentForm, formatMobile } from '@/components/agent-form';
+import { AgentReviewDrawer } from '@/components/agent-review-drawer';
 import { DialogHeading } from '@/components/admin-dialogs';
 import { RowActions } from '@/components/row-actions';
 import { TablePager } from '@/components/table-pager';
@@ -45,6 +46,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
   const [confirmingBulk, setConfirmingBulk] = useState(false);
   const [bulkSending, setBulkSending] = useState(false);
   const [assigning, setAssigning] = useState<AssignAgent[] | null>(null);
+  const [reviewing, setReviewing] = useState<Agent | null>(null);
   const [bulkResults, setBulkResults] = useState<Array<BulkAgentInvitationItemResult & { name: string }> | null>(null);
   const bulkBusy = useRef(false);
   const pendingIds = useRef(new Set<string>());
@@ -397,6 +399,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                 <col className="mt-audit" />
                 <col className="ag-col-since" />
                 <col className="mt-status" />
+                <col className="ag-col-listener" />
                 <col className="mt-action" />
               </colgroup>
               <thead>
@@ -410,12 +413,13 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                   <th scope="col" className="aw-audit-h">Updated details</th>
                   <th scope="col">Agent since</th>
                   <th scope="col">Status</th>
+                  <th scope="col">Listener</th>
                   <th scope="col" className="lm-act-h">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {showSkeleton
-                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 10 }, (_, j) => <td key={j}><i /></td>)}</tr>)
+                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 11 }, (_, j) => <td key={j}><i /></td>)}</tr>)
                   : items.map((agent, i) => {
                     const rowBusy = busyIds.has(agent.id);
                     const sending = sendingIds.has(agent.id);
@@ -475,6 +479,7 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                           )}
                         </td>
                         <td><span className={`aw-pill ${agent.status === 'Active' ? 'aw-pill--live' : ''}`} data-testid={`status-agent-${agent.id}`}>{agent.status}</span></td>
+                        <td><span className={`aw-pill ${agent.qualification === 'Qualified' ? 'aw-pill--live' : ''}`} data-testid={`qualification-agent-${agent.id}`}>{agent.qualification ?? 'Not decided'}</span></td>
                         <td>
                           <RowActions disabled={rowBusy || loading || bulkSending} menuLabel={`Actions for ${agent.name}`} menuTestId={`button-actions-agent-${agent.id}`}
                             actions={[
@@ -489,6 +494,11 @@ export function AgentMaster({ onAuthLost, when }: Props) {
                                 ariaLabel: `Assign training to ${agent.name}`, testId: `button-training-agent-${agent.id}`,
                                 onSelect: () => setAssigning([{ id: agent.id, name: agent.name }]),
                               }] : []),
+                              {
+                                id: 'review', tone: 'events', icon: BadgeCheck, label: 'Qualification & call',
+                                ariaLabel: `Qualification and video call for ${agent.name}`, testId: `button-review-agent-${agent.id}`,
+                                onSelect: (origin) => { returnTo.current = origin; setReviewing(agent); },
+                              },
                               {
                                 id: 'edit', tone: 'edit', icon: Pencil, label: 'Edit', ariaLabel: `Edit ${agent.name}`, testId: `button-edit-agent-${agent.id}`,
                                 onSelect: (origin) => open(origin, { mode: 'edit', agent }),
@@ -543,6 +553,9 @@ export function AgentMaster({ onAuthLost, when }: Props) {
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
+
+      {reviewing && <AgentReviewDrawer agent={reviewing} when={when} onAuthLost={onAuthLost} onChanged={refresh}
+        onClose={() => { setReviewing(null); requestAnimationFrame(() => returnTo.current?.focus()); }} />}
 
       <AssignDialog agents={assigning} onAuthLost={onAuthLost} onClose={() => setAssigning(null)}
         onAssigned={() => setSelectedIds(new Set())} />

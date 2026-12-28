@@ -2116,6 +2116,322 @@ paths:
         "401": {description: "No active session"}
         "403": {description: "Same-origin intent required"}
         "404": {description: "Not found"}
+  /auth/training/tests:
+    get:
+      operationId: getAgentTests
+      tags: [auth]
+      summary: "List tests in creation order"
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+        - {in: query, name: search, schema: {type: string, maxLength: 200}}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentTestPage"}
+        "401": {description: "No active session"}
+        "422": {description: "Invalid details"}
+    post:
+      operationId: createAgentTest
+      tags: [auth]
+      summary: "Create a test"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentTestInput"}
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentTestDetail"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "422": {description: "Invalid details"}
+  /auth/training/tests/{id}:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getAgentTest
+      tags: [auth]
+      summary: "One test with its questions"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentTestDetail"}
+        "401": {description: "No active session"}
+        "404": {description: "Not found"}
+    put:
+      operationId: updateAgentTest
+      tags: [auth]
+      summary: "Edit a test; assigned attempts keep their own questions"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentTestInput"}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentTestDetail"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "422": {description: "Invalid details"}
+  /auth/training/test-assignments:
+    post:
+      operationId: assignAgentTest
+      tags: [auth]
+      summary: "Assign a test to Active agents, or again after a fail"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentTestAssignInput"}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentTestAssignResults"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "409": {description: "Refused; the detail says why"}
+        "422": {description: "Invalid details"}
+  /auth/training/attempts:
+    get:
+      operationId: getTestAttempts
+      tags: [auth]
+      summary: "Every attempt, newest first"
+      parameters:
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}}
+        - {in: query, name: pageSize, schema: {type: integer, minimum: 1, maximum: 100, default: 10}}
+        - {in: query, name: status, schema: {type: string, enum: [not_started, submitted, passed, failed]}}
+        - {in: query, name: search, schema: {type: string, maxLength: 200}}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TestAttemptPage"}
+        "401": {description: "No active session"}
+        "422": {description: "Invalid details"}
+  /auth/training/attempts/{id}:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getTestAttempt
+      tags: [auth]
+      summary: "One attempt with answers beside correct and reference answers"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TestAttemptDetail"}
+        "401": {description: "No active session"}
+        "404": {description: "Not found"}
+  /auth/training/attempts/{id}/result:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: reviewTestAttempt
+      tags: [auth]
+      summary: "Mark written answers and set the final result"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TestResultInput"}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TestAttemptDetail"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "409": {description: "Refused; the detail says why"}
+        "422": {description: "Invalid details"}
+  /auth/agents/{id}/review:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getAgentReview
+      tags: [auth]
+      summary: "Qualification, its history and video calls"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentReview"}
+        "401": {description: "No active session"}
+        "404": {description: "Not found"}
+  /auth/agents/{id}/qualification:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: setAgentQualification
+      tags: [auth]
+      summary: "Mark Qualified or Not qualified"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentQualificationInput"}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentReview"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "422": {description: "Invalid details"}
+  /auth/agents/{id}/video-calls:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: addAgentVideoCall
+      tags: [auth]
+      summary: "Give the agent a Zoom or Google Meet link"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentVideoCallInput"}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentReview"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "422": {description: "Invalid details"}
+  /auth/agents/{id}/video-calls/{callId}/done:
+    parameters:
+      - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      - {in: path, name: callId, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: finishAgentVideoCall
+      tags: [auth]
+      summary: "Mark the call as done"
+      parameters:
+        - $ref: "#/components/parameters/AuthIntent"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentReview"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "409": {description: "Refused; the detail says why"}
+  /agent/tests:
+    get:
+      operationId: getMyTests
+      tags: [agents]
+      summary: "The signed-in agent's tests"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MyTests"}
+        "401": {description: "No active session"}
+  /agent/tests/{attemptId}:
+    parameters:
+      - {in: path, name: attemptId, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getMyTest
+      tags: [agents]
+      summary: "One attempt; questions only until submitted"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MyTestDetail"}
+        "401": {description: "No active session"}
+        "404": {description: "Not found"}
+  /agent/tests/{attemptId}/active:
+    parameters:
+      - {in: path, name: attemptId, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: keepMyTestActive
+      tags: [agents]
+      summary: "Answering counts as activity"
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      responses:
+        "204":
+          description: Success
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+  /agent/tests/{attemptId}/submit:
+    parameters:
+      - {in: path, name: attemptId, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: submitMyTest
+      tags: [agents]
+      summary: "Submit answers once"
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MyTestAnswersInput"}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MyTest"}
+        "401": {description: "No active session"}
+        "403": {description: "Same-origin intent required"}
+        "404": {description: "Not found"}
+        "409": {description: "Refused; the detail says why"}
+        "422": {description: "Invalid details"}
+  /agent/listener-status:
+    get:
+      operationId: getMyListenerStatus
+      tags: [agents]
+      summary: "Whether qualified, and any open video call"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MyListenerStatus"}
+        "401": {description: "No active session"}
 components:
   parameters:
     AuthIntent:
@@ -2147,6 +2463,271 @@ components:
           schema:
             $ref: "#/components/schemas/AdminSession"
   schemas:
+    AgentTestQuestion:
+      type: object
+      additionalProperties: false
+      required: [kind, prompt, marks]
+      properties:
+        kind: {type: string, enum: [objective, subjective]}
+        prompt: {type: string, minLength: 1, maxLength: 2000}
+        marks: {type: integer, minimum: 1, maximum: 1000}
+        choices: {type: array, maxItems: 10, items: {type: string, maxLength: 500}}
+        correctChoice: {type: [integer, "null"]}
+        referenceAnswer: {type: string, maxLength: 4000}
+    AgentTestInput:
+      type: object
+      additionalProperties: false
+      required: [title, questions]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 150}
+        questions: {type: array, maxItems: 200, items: {$ref: "#/components/schemas/AgentTestQuestion"}}
+    AgentTestSummary:
+      type: object
+      additionalProperties: false
+      required: [id, title, questionCount, totalMarks, createdAt, createdBy, updatedBy, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        questionCount: {type: integer}
+        totalMarks: {type: integer}
+        createdAt: {type: string, format: date-time}
+        createdBy: {type: [string, "null"]}
+        updatedBy: {type: [string, "null"]}
+        updatedAt: {type: [string, "null"], format: date-time}
+    AgentTestDetail:
+      type: object
+      additionalProperties: false
+      required: [id, title, questionCount, totalMarks, createdAt, createdBy, updatedBy, updatedAt, questions]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        questionCount: {type: integer}
+        totalMarks: {type: integer}
+        createdAt: {type: string, format: date-time}
+        createdBy: {type: [string, "null"]}
+        updatedBy: {type: [string, "null"]}
+        updatedAt: {type: [string, "null"], format: date-time}
+        questions: {type: array, items: {$ref: "#/components/schemas/AgentTestQuestion"}}
+    AgentTestPage:
+      type: object
+      additionalProperties: false
+      required: [items, total, page, pageSize, totalPages]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/AgentTestSummary"}}
+        total: {type: integer}
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalPages: {type: integer}
+    AgentTestAssignInput:
+      type: object
+      additionalProperties: false
+      required: [testId, agentIds]
+      properties:
+        testId: {type: string, format: uuid}
+        agentIds: {type: array, minItems: 1, maxItems: 100, items: {type: string, format: uuid}}
+    AgentTestAssignResult:
+      type: object
+      additionalProperties: false
+      required: [agentId, assigned, message]
+      properties:
+        agentId: {type: string, format: uuid}
+        assigned: {type: boolean}
+        message: {type: string}
+    AgentTestAssignResults:
+      type: object
+      additionalProperties: false
+      required: [results]
+      properties:
+        results: {type: array, items: {$ref: "#/components/schemas/AgentTestAssignResult"}}
+    TestAttempt:
+      type: object
+      additionalProperties: false
+      required: [attemptId, testId, agentId, agentName, agentEmail, agentStatus, title, number, status, questionCount, totalMarks, score, canReassign, assignedAt, assignedBy, submittedAt, reviewedAt, reviewedBy]
+      properties:
+        attemptId: {type: string, format: uuid}
+        testId: {type: string, format: uuid}
+        agentId: {type: string, format: uuid}
+        agentName: {type: string}
+        agentEmail: {type: string}
+        agentStatus: {type: string, enum: [Active, Inactive]}
+        title: {type: string}
+        number: {type: integer}
+        status: {type: string, enum: [not_started, submitted, passed, failed]}
+        questionCount: {type: integer}
+        totalMarks: {type: integer}
+        canReassign: {type: boolean}
+        score: {type: [integer, "null"]}
+        assignedAt: {type: string, format: date-time}
+        assignedBy: {type: [string, "null"]}
+        submittedAt: {type: [string, "null"], format: date-time}
+        reviewedAt: {type: [string, "null"], format: date-time}
+        reviewedBy: {type: [string, "null"]}
+    TestAttemptPage:
+      type: object
+      additionalProperties: false
+      required: [items, total, page, pageSize, totalPages]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/TestAttempt"}}
+        total: {type: integer}
+        page: {type: integer}
+        pageSize: {type: integer}
+        totalPages: {type: integer}
+    TestAttemptQuestion:
+      type: object
+      additionalProperties: false
+      required: [id, kind, prompt, marks, choices, correctChoice, referenceAnswer, answerChoice, answerText, awardedMarks]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [objective, subjective]}
+        prompt: {type: string}
+        marks: {type: integer}
+        choices: {type: array, items: {type: string}}
+        correctChoice: {type: [integer, "null"]}
+        referenceAnswer: {type: string}
+        answerChoice: {type: [integer, "null"]}
+        answerText: {type: [string, "null"]}
+        awardedMarks: {type: [integer, "null"]}
+    TestAttemptDetail:
+      type: object
+      additionalProperties: false
+      required: [attemptId, testId, agentId, agentName, agentEmail, agentStatus, title, number, status, questionCount, totalMarks, score, canReassign, assignedAt, assignedBy, submittedAt, reviewedAt, reviewedBy, questions]
+      properties:
+        attemptId: {type: string, format: uuid}
+        testId: {type: string, format: uuid}
+        agentId: {type: string, format: uuid}
+        agentName: {type: string}
+        agentEmail: {type: string}
+        agentStatus: {type: string, enum: [Active, Inactive]}
+        title: {type: string}
+        number: {type: integer}
+        status: {type: string, enum: [not_started, submitted, passed, failed]}
+        questionCount: {type: integer}
+        totalMarks: {type: integer}
+        canReassign: {type: boolean}
+        score: {type: [integer, "null"]}
+        assignedAt: {type: string, format: date-time}
+        assignedBy: {type: [string, "null"]}
+        submittedAt: {type: [string, "null"], format: date-time}
+        reviewedAt: {type: [string, "null"], format: date-time}
+        reviewedBy: {type: [string, "null"]}
+        questions: {type: array, items: {$ref: "#/components/schemas/TestAttemptQuestion"}}
+    TestMark:
+      type: object
+      additionalProperties: false
+      required: [questionId, marks]
+      properties:
+        questionId: {type: string, format: uuid}
+        marks: {type: integer, minimum: 0, maximum: 1000}
+    TestResultInput:
+      type: object
+      additionalProperties: false
+      required: [result, marks]
+      properties:
+        result: {type: string, enum: [Passed, Failed]}
+        marks: {type: array, maxItems: 200, items: {$ref: "#/components/schemas/TestMark"}}
+    AgentQualificationInput:
+      type: object
+      additionalProperties: false
+      required: [qualified]
+      properties:
+        qualified: {type: boolean}
+    AgentVideoCallInput:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url: {type: string, minLength: 1, maxLength: 500}
+    AgentQualificationDecision:
+      type: object
+      additionalProperties: false
+      required: [id, qualification, decidedBy, decidedAt]
+      properties:
+        id: {type: integer}
+        qualification: {type: string, enum: [Qualified, Not qualified]}
+        decidedBy: {type: [string, "null"]}
+        decidedAt: {type: string, format: date-time}
+    AgentVideoCall:
+      type: object
+      additionalProperties: false
+      required: [id, url, status, addedBy, addedAt, doneBy, doneAt]
+      properties:
+        id: {type: string, format: uuid}
+        url: {type: string}
+        status: {type: string, enum: [open, done, replaced]}
+        addedBy: {type: [string, "null"]}
+        addedAt: {type: string, format: date-time}
+        doneBy: {type: [string, "null"]}
+        doneAt: {type: [string, "null"], format: date-time}
+    AgentReview:
+      type: object
+      additionalProperties: false
+      required: [qualification, eligible, decisions, videoCalls]
+      properties:
+        qualification: {type: [string, "null"], enum: [Qualified, Not qualified, null]}
+        eligible: {type: boolean}
+        decisions: {type: array, items: {$ref: "#/components/schemas/AgentQualificationDecision"}}
+        videoCalls: {type: array, items: {$ref: "#/components/schemas/AgentVideoCall"}}
+    MyTest:
+      type: object
+      additionalProperties: false
+      required: [attemptId, title, number, status, questionCount, assignedAt, submittedAt]
+      properties:
+        attemptId: {type: string, format: uuid}
+        title: {type: string}
+        number: {type: integer}
+        status: {type: string, enum: [not_started, submitted, passed, failed]}
+        questionCount: {type: integer}
+        assignedAt: {type: string, format: date-time}
+        submittedAt: {type: [string, "null"], format: date-time}
+    MyTests:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/MyTest"}}
+    MyTestQuestion:
+      type: object
+      additionalProperties: false
+      required: [id, kind, prompt, choices]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [objective, subjective]}
+        prompt: {type: string}
+        choices: {type: array, items: {type: string}}
+    MyTestDetail:
+      type: object
+      additionalProperties: false
+      required: [attemptId, title, number, status, questionCount, assignedAt, submittedAt, questions]
+      properties:
+        attemptId: {type: string, format: uuid}
+        title: {type: string}
+        number: {type: integer}
+        status: {type: string, enum: [not_started, submitted, passed, failed]}
+        questionCount: {type: integer}
+        assignedAt: {type: string, format: date-time}
+        submittedAt: {type: [string, "null"], format: date-time}
+        questions: {type: array, items: {$ref: "#/components/schemas/MyTestQuestion"}}
+    MyTestAnswer:
+      type: object
+      additionalProperties: false
+      required: [questionId]
+      properties:
+        questionId: {type: string, format: uuid}
+        choice: {type: [integer, "null"]}
+        text: {type: [string, "null"], maxLength: 5000}
+    MyTestAnswersInput:
+      type: object
+      additionalProperties: false
+      required: [answers]
+      properties:
+        answers: {type: array, maxItems: 200, items: {$ref: "#/components/schemas/MyTestAnswer"}}
+    MyListenerStatus:
+      type: object
+      additionalProperties: false
+      required: [qualified, videoCallUrl]
+      properties:
+        qualified: {type: boolean}
+        videoCallUrl: {type: [string, "null"]}
     TemplateEvent:
       type: string
       enum: [waitlist_confirmation, admin_signup_notice, agent_registration, agent_invitation, agent_sign_in_code, listener_verification, agent_verification, caller_sign_in_code, training_assignment]
@@ -2289,8 +2870,9 @@ components:
         status: {type: string, enum: [Active, Inactive]}
     Agent:
       type: object
-      required: [id, name, dateOfBirth, pincode, city, state, country, addressLine1, addressLine2, email, mobileCountry, mobile, about, source, status, createdAt, createdBy, updatedBy, updatedAt, lastInvitedAt, passwordSetAt, invitationExpiresAt, invitationExpired, invitationExpiringSoon]
+      required: [id, name, dateOfBirth, pincode, city, state, country, addressLine1, addressLine2, email, mobileCountry, mobile, about, source, status, createdAt, createdBy, updatedBy, updatedAt, lastInvitedAt, passwordSetAt, invitationExpiresAt, invitationExpired, invitationExpiringSoon, qualification]
       properties:
+        qualification: {type: [string, "null"], enum: [Qualified, Not qualified, null]}
         id: {type: string, format: uuid}
         dateOfBirth: {type: string, format: date}
         name: {type: string}

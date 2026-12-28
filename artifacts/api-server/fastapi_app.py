@@ -29,7 +29,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from admin_auth import (COOKIE as ADMIN_COOKIE, client_details, locked_session, require_intent,
                         router as auth_router, unauthorized)
-from agent_auth import router as agent_auth_router
+from agent_auth import COOKIE as AGENT_COOKIE, router as agent_auth_router
 from agent_profile import router as agent_profile_router
 from agents import public_router as agent_public_router, router as agents_router
 from caller_auth import router as caller_auth_router
@@ -40,6 +40,9 @@ from listeners import (INVALID_BIRTH_DATE, INVALID_EMAIL, INVALID_MOBILE,
                        public_router as listener_public_router, router as listeners_router)
 from issues import router as issues_router
 from system_settings import router as settings_router
+from agent_tests import (MAX_TEST_BODY_BYTES, agent_router as agent_tests_router,
+                         router as tests_router)
+from qualification import agent_router as listener_status_router, router as qualification_router
 from training import (MAX_UPLOAD_BODY_BYTES, TOO_LARGE, UPLOAD_PATH, agent_router as agent_training_router,
                       router as training_router)
 from signup_credit import router as signup_credit_router, validity_router as signup_validity_router
@@ -417,6 +420,10 @@ app.include_router(agent_auth_router)
 app.include_router(agent_profile_router)
 app.include_router(training_router)
 app.include_router(agent_training_router)
+app.include_router(tests_router)
+app.include_router(agent_tests_router)
+app.include_router(qualification_router)
+app.include_router(listener_status_router)
 app.include_router(listeners_router)
 app.include_router(caller_auth_router)
 app.include_router(listener_public_router)
@@ -428,7 +435,11 @@ async def reject_oversized_requests(request: Request, call_next):
     content_length = request.headers.get("content-length")
     path = request.url.path
     upload = bool(UPLOAD_PATH.fullmatch(path)) and request.method in ("POST", "PUT")
+    # Saving a test or submitting its answers carries far more text than other requests.
+    admin_test = path.startswith("/api/auth/training/tests") and request.method in ("POST", "PUT")
+    agent_test = path.startswith("/api/agent/tests/") and path.endswith("/submit")
     limit = (MAX_UPLOAD_BODY_BYTES if upload
+             else MAX_TEST_BODY_BYTES if admin_test or agent_test
              else MAX_AGENT_BODY_BYTES if path.startswith("/api/auth/training/")
              else MAX_TEMPLATE_BODY_BYTES if path.startswith("/api/auth/templates/")
              else MAX_AGENT_BODY_BYTES if path.startswith(("/api/auth/agents", "/api/agents/", "/api/agent/profile", "/api/listeners"))
@@ -436,7 +447,9 @@ async def reject_oversized_requests(request: Request, call_next):
     if content_length and content_length.isdigit() and int(content_length) > limit:
         return JSONResponse(status_code=413, content={"detail": TOO_LARGE if upload else "Request is too large."})
     # A large upload is not read into memory for someone who has not even signed in.
-    if upload and ADMIN_COOKIE not in request.cookies:
+    if (upload or admin_test) and ADMIN_COOKIE not in request.cookies:
+        return unauthorized()
+    if agent_test and AGENT_COOKIE not in request.cookies:
         return unauthorized()
     if request.url.path.startswith(("/api/auth/", "/api/agents/", "/api/agent/", "/api/caller/", "/api/listeners")):
         body = bytearray()
@@ -494,6 +507,10 @@ async def validation_error_handler(
                  if _request.url.path.startswith("/api/auth/settings/sms")
                  else "Check the template: a subject of up to 200 characters, HTML up to 50,000, plain text up to 10,000, and a valid email address."
                  if _request.url.path.startswith("/api/auth/templates")
+                 else "Check the test: a title, and for each question its text, whole marks from 1 to 1,000 and, for objective questions, two to ten choices with one marked correct."
+                 if _request.url.path.startswith("/api/auth/training/tests")
+                 else "Check the marks and choose Pass or Fail."
+                 if _request.url.path.startswith("/api/auth/training/attempts")
                  else "Check your details and try again."
                  if _request.url.path.startswith(("/api/agent/", "/api/caller/"))
                  else "Check the agent details: name, date of birth, pincode, address, email, mobile number and introduction."

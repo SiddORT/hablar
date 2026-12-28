@@ -6,6 +6,7 @@ export * from "./settings";
 export * from "./agents";
 export * from "./listeners";
 export * from "./training";
+export * from "./agent-tests";
 // Export your models here. Add one export per file
 // export * from "./posts";
 //

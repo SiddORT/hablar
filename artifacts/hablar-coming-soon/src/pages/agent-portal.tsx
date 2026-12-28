@@ -21,6 +21,8 @@ import phoneArt from '@/assets/caller-phone-call.webp';
 import { Rainbow } from '@/components/rainbow-text';
 import '@/components/agent-form.css';
 import { AgentTraining } from '@/components/training/agent-training';
+import { AgentTests } from '@/components/training/agent-tests';
+import { ListenerStatus } from '@/components/training/listener-status';
 
 const WRITE = { headers: { 'X-Hablar-Intent': 'agent' }, credentials: 'same-origin' as const };
 const READ = { credentials: 'same-origin' as const };
@@ -443,7 +445,7 @@ export function AgentLoginPage() {
   );
 }
 
-const VIEWS: AgentView[] = ['training', 'sessions', 'profile'];
+const VIEWS: AgentView[] = ['training', 'tests', 'sessions', 'profile'];
 
 export function AgentHomePage() {
   const [, navigate] = useLocation();
@@ -579,6 +581,7 @@ export function AgentHomePage() {
             <h1 id="agent-heading"><Rainbow>{`Welcome, ${session.name}`}</Rainbow></h1>
             <FormError>{error}</FormError>
             <p className="admin-lede" data-testid="text-agent-welcome">You are signed in to the HABLAR agent portal.</p>
+            <ListenerStatus onSignedOut={toSignIn} />
           </>
         ) : (
           <>
@@ -587,6 +590,7 @@ export function AgentHomePage() {
             </Link>
             <FormError>{error}</FormError>
             {view === 'training' && <AgentTraining onSignedOut={toSignIn} />}
+            {view === 'tests' && <AgentTests onSignedOut={toSignIn} />}
             {view === 'sessions' && <AgentSessions onSignedOut={toSignIn} />}
             {view === 'profile' && (
               <AgentProfile onSignedOut={toSignIn}

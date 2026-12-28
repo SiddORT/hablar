@@ -10,6 +10,10 @@ export const STATUS_LABELS = {
   none: 'Nothing assigned', not_started: 'Not started', in_progress: 'In progress', completed: 'Completed',
 } as const;
 
+export const TEST_STATUS_LABELS = {
+  not_started: 'Not started', submitted: 'Submitted', passed: 'Passed', failed: 'Failed',
+} as const;
+
 export function kindLabel(item: { kind: string; provider?: string | null; fileType?: string | null }) {
   if (item.kind === 'document') {
     const type = item.fileType ?? '';

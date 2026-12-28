@@ -5,10 +5,13 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AgentQualification } from './agentQualification';
 import type { AgentSource } from './agentSource';
 import type { AgentStatus } from './agentStatus';
 
 export interface Agent {
+  /** @nullable */
+  qualification: AgentQualification;
   id: string;
   dateOfBirth: Date;
   name: string;

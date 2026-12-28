@@ -369,6 +369,42 @@ class RegistrationSignInTests(unittest.IsolatedAsyncioTestCase):
         status, body, _ = await self.code_login(self.code_from(self.code_send))
         self.assertEqual((status, body["detail"]), (401, caller_auth.BAD_CODE))
 
+    async def test_simultaneous_wrong_caller_codes_still_enforce_attempt_limit(self):
+        await self.register_caller()
+        await self.request_sign_in()
+        code = self.code_from(self.code_send)
+        wrong_code = self.other(code)
+        original_check_code = caller_auth.check_code
+        arrived = 0
+        all_arrived = asyncio.Event()
+
+        async def wait_for_all_before_checking(conn, table, address, digest):
+            nonlocal arrived
+            arrived += 1
+            if arrived == 3:
+                all_arrived.set()
+            await all_arrived.wait()
+            return await original_check_code(conn, table, address, digest)
+
+        # The disposable database pool has three connections, so synchronize
+        # as many incorrect attempts as it can run simultaneously.
+        with patch.object(caller_auth, "check_code", new=wait_for_all_before_checking):
+            simultaneous = await asyncio.gather(
+                *(self.code_login(wrong_code) for _ in range(3)))
+
+        self.assertEqual([result[0] for result in simultaneous], [401] * 3)
+        self.assertEqual((await self.code_login(wrong_code))[:2],
+                         (401, {"detail": caller_auth.BAD_CODE}))
+        self.assertEqual((await self.code_login(wrong_code))[:2],
+                         (429, {"detail": email_codes.LOCKED_CODE}))
+        self.assertEqual(
+            await self.pool.fetchval(
+                "SELECT attempts FROM caller_sign_in_codes WHERE email_lookup_hash=$1",
+                caller_auth.code_address(EMAIL)),
+            email_codes.MAX_ATTEMPTS)
+        self.assertEqual((await self.code_login(code))[:2],
+                         (429, {"detail": email_codes.LOCKED_CODE}))
+
     async def test_expired_caller_code_can_be_replaced(self):
         await self.register_caller()
         with patch.object(caller_auth, "new_code", side_effect=["123456", "654321"]):

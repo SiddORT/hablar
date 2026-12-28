@@ -269,6 +269,38 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
   await page.getByTestId('button-profile-save').click();
   await page.getByTestId('status-profile-saved').waitFor();
 
+  const issueCheckbox = page.getByTestId('section-profile-issues').getByRole('checkbox').first();
+  const issueChoice = page.locator('.ap-issues .aw-choice').first();
+  await page.getByTestId('button-profile-mobile-change').focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await issueCheckbox.evaluate((element) => element === document.activeElement),
+    true, 'Tab should focus the first issue checkbox');
+  assert.ok(await issueCheckbox.evaluate((element) => element.labels?.length),
+    'the checkbox should have a native label for its accessible name');
+  const unselectedStyle = await issueChoice.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { backgroundColor: style.backgroundColor, borderColor: style.borderColor };
+  });
+  await page.keyboard.press('Space');
+  assert.equal(await issueCheckbox.isChecked(), true, 'Space should check the native checkbox');
+  const selectedStyle = await issueChoice.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      backgroundColor: style.backgroundColor,
+      borderColor: style.borderColor,
+      outlineStyle: style.outlineStyle,
+      outlineWidth: style.outlineWidth,
+    };
+  });
+  assert.notEqual(selectedStyle.backgroundColor, unselectedStyle.backgroundColor,
+    'the selected issue should have a visible background');
+  assert.notEqual(selectedStyle.borderColor, unselectedStyle.borderColor,
+    'the selected issue should have a visible border');
+  assert.equal(selectedStyle.outlineStyle, 'solid', 'keyboard focus should be visible');
+  assert.equal(selectedStyle.outlineWidth, '3px', 'keyboard focus should have a clear outline');
+  await page.keyboard.press('Space');
+  assert.equal(await issueCheckbox.isChecked(), false, 'Space should uncheck the native checkbox');
+
   const feelingStuck = page.getByRole('checkbox', { name: 'Feeling stuck' });
   const feelingStuckId = (await feelingStuck.getAttribute('data-testid')).replace('checkbox-profile-issue-', '');
   let issueSaveAttempts = 0;
@@ -297,12 +329,13 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
   assert.deepEqual(retriedIssueIds, [feelingStuckId], 'retry should submit the same selected issue');
   await page.unroute('**/api/agent/profile/issues');
   await page.reload();
-  assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).isChecked(), true);
+  assert.equal(await issueCheckbox.isChecked(), true);
   assert.equal(await page.getByTestId('input-agent-name').inputValue(), 'Asha Rao');
   await page.getByTestId('button-profile-issues-clear').click();
   await page.getByTestId('button-profile-issues-save').click();
   await page.getByTestId('status-profile-issues').waitFor();
   await page.reload();
+  assert.equal(await issueCheckbox.isChecked(), false);
   assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).isChecked(), false);
   await page.getByRole('checkbox', { name: 'Feeling stuck' }).check();
   await page.getByTestId('button-profile-issues-save').click();

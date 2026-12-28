@@ -66,11 +66,13 @@ async def profile(conn, row):
         "SELECT id,name,description FROM issues WHERE status='Active' ORDER BY lower(name),id")
     chosen = {entry["issue_id"] for entry in await conn.fetch(
         "SELECT issue_id FROM agent_issues WHERE agent_id=$1", row["id"])}
+    active_ids = {issue["id"] for issue in issues}
     return {**{field: value or "" for field, value in data.items()},
             "issues": [{"id": str(issue["id"]), "name": issue["name"],
                         "description": issue["description"]} for issue in issues],
             # Only those still offered.
-            "issueIds": [str(issue["id"]) for issue in issues if issue["id"] in chosen]}
+            "issueIds": [str(issue["id"]) for issue in issues if issue["id"] in chosen],
+            "unavailableIssueCount": len(chosen - active_ids)}
 
 
 async def save(conn, row, changes, **keys):

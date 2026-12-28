@@ -3011,6 +3011,10 @@ export const ResendTrainingEmailResponse = zod.object({
 /**
  * @summary The signed-in agent's details and chosen issues
  */
+export const getMyProfileResponseUnavailableIssueCountMin = 0;
+
+
+
 export const GetMyProfileResponse = zod.object({
   "name": zod.string(),
   "dateOfBirth": zod.string(),
@@ -3029,7 +3033,8 @@ export const GetMyProfileResponse = zod.object({
   "name": zod.string(),
   "description": zod.string()
 })),
-  "issueIds": zod.array(zod.string().uuid())
+  "issueIds": zod.array(zod.string().uuid()),
+  "unavailableIssueCount": zod.number().int().min(getMyProfileResponseUnavailableIssueCountMin)
 })
 
 
@@ -3070,6 +3075,10 @@ export const UpdateMyProfileBody = zod.object({
   "about": zod.string().max(updateMyProfileBodyAboutMax)
 })
 
+export const updateMyProfileResponseUnavailableIssueCountMin = 0;
+
+
+
 export const UpdateMyProfileResponse = zod.object({
   "name": zod.string(),
   "dateOfBirth": zod.string(),
@@ -3088,7 +3097,8 @@ export const UpdateMyProfileResponse = zod.object({
   "name": zod.string(),
   "description": zod.string()
 })),
-  "issueIds": zod.array(zod.string().uuid())
+  "issueIds": zod.array(zod.string().uuid()),
+  "unavailableIssueCount": zod.number().int().min(updateMyProfileResponseUnavailableIssueCountMin)
 })
 
 
@@ -3106,6 +3116,10 @@ export const chooseMyIssuesBodyIssueIdsMax = 500;
 export const ChooseMyIssuesBody = zod.object({
   "issueIds": zod.array(zod.string().uuid()).max(chooseMyIssuesBodyIssueIdsMax)
 })
+
+export const chooseMyIssuesResponseUnavailableIssueCountMin = 0;
+
+
 
 export const ChooseMyIssuesResponse = zod.object({
   "name": zod.string(),
@@ -3125,7 +3139,8 @@ export const ChooseMyIssuesResponse = zod.object({
   "name": zod.string(),
   "description": zod.string()
 })),
-  "issueIds": zod.array(zod.string().uuid())
+  "issueIds": zod.array(zod.string().uuid()),
+  "unavailableIssueCount": zod.number().int().min(chooseMyIssuesResponseUnavailableIssueCountMin)
 })
 
 
@@ -3168,6 +3183,10 @@ export const ChangeMyEmailBody = zod.object({
   "code": zod.string().regex(changeMyEmailBodyCodeRegExp)
 })
 
+export const changeMyEmailResponseUnavailableIssueCountMin = 0;
+
+
+
 export const ChangeMyEmailResponse = zod.object({
   "name": zod.string(),
   "dateOfBirth": zod.string(),
@@ -3186,7 +3205,8 @@ export const ChangeMyEmailResponse = zod.object({
   "name": zod.string(),
   "description": zod.string()
 })),
-  "issueIds": zod.array(zod.string().uuid())
+  "issueIds": zod.array(zod.string().uuid()),
+  "unavailableIssueCount": zod.number().int().min(changeMyEmailResponseUnavailableIssueCountMin)
 })
 
 
@@ -3231,6 +3251,10 @@ export const ChangeMyMobileBody = zod.object({
   "code": zod.string().regex(changeMyMobileBodyCodeRegExp)
 })
 
+export const changeMyMobileResponseUnavailableIssueCountMin = 0;
+
+
+
 export const ChangeMyMobileResponse = zod.object({
   "name": zod.string(),
   "dateOfBirth": zod.string(),
@@ -3249,7 +3273,8 @@ export const ChangeMyMobileResponse = zod.object({
   "name": zod.string(),
   "description": zod.string()
 })),
-  "issueIds": zod.array(zod.string().uuid())
+  "issueIds": zod.array(zod.string().uuid()),
+  "unavailableIssueCount": zod.number().int().min(changeMyMobileResponseUnavailableIssueCountMin)
 })
 
 

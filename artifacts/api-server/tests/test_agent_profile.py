@@ -176,11 +176,14 @@ class AgentProfileTests(unittest.IsolatedAsyncioTestCase):
         status, body = await self.agent("PUT", "/issues", {"issueIds": [ids["Anxiety"], ids["Grief"]]})
         self.assertEqual((status, body["issueIds"]), (200, [ids["Anxiety"], ids["Grief"]]))
         await admin("PATCH", f"/api/auth/issues/{ids['Anxiety']}/status", {"status": "Inactive"})
-        self.assertEqual((await self.agent("GET"))[1]["issueIds"], [ids["Grief"]])
+        body = (await self.agent("GET"))[1]
+        self.assertEqual(body["issueIds"], [ids["Grief"]])
+        self.assertEqual(body["unavailableIssueCount"], 1)
         await admin("DELETE", f"/api/auth/issues/{ids['Grief']}")
         body = (await self.agent("GET"))[1]
-        self.assertEqual((body["issues"], body["issueIds"]), ([], []))
-        self.assertEqual((await self.agent("PUT", "/issues", {"issueIds": []}))[1]["issueIds"], [])
+        self.assertEqual((body["issues"], body["issueIds"], body["unavailableIssueCount"]), ([], [], 1))
+        body = (await self.agent("PUT", "/issues", {"issueIds": []}))[1]
+        self.assertEqual((body["issueIds"], body["unavailableIssueCount"]), ([], 0))
 
 
 if __name__ == "__main__":

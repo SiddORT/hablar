@@ -408,8 +408,8 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
   await page.keyboard.press('Space');
   assert.equal(await issueCheckbox.isChecked(), false, 'Space should uncheck the native checkbox');
 
-  const feelingStuck = page.getByRole('checkbox', { name: 'Feeling stuck' });
-  const feelingStuckId = (await feelingStuck.getAttribute('data-testid')).replace('checkbox-profile-issue-', '');
+  const feelingStuckCheckbox = page.getByRole('checkbox', { name: 'Feeling stuck' });
+  const feelingStuckId = (await feelingStuckCheckbox.getAttribute('data-testid')).replace('checkbox-profile-issue-', '');
   let issueSaveAttempts = 0;
   let retriedIssueIds;
   await page.route('**/api/agent/profile/issues', async (route) => {
@@ -425,10 +425,10 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
     }
     return route.continue();
   });
-  await feelingStuck.check();
+  await feelingStuckCheckbox.check();
   await page.getByTestId('button-profile-issues-save').click();
   await page.getByRole('alert').getByText('Service temporarily unavailable.').waitFor();
-  assert.equal(await feelingStuck.isChecked(), true, 'a temporary save failure must preserve the selected issue');
+  assert.equal(await feelingStuckCheckbox.isChecked(), true, 'a temporary save failure must preserve the selected issue');
   assert.equal(await page.getByTestId('button-profile-issues-save').textContent(), 'Try saving again');
   await page.getByTestId('button-profile-issues-save').click();
   await page.getByTestId('status-profile-issues').waitFor();
@@ -436,7 +436,8 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
   assert.deepEqual(retriedIssueIds, [feelingStuckId], 'retry should submit the same selected issue');
   await page.unroute('**/api/agent/profile/issues');
   await page.reload();
-  assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).isChecked(), true);
+  assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).isChecked(), true,
+    'the successfully saved issue remains selected after reload');
   assert.equal(await page.getByTestId('input-agent-name').inputValue(), 'Asha Rao');
   assert.equal(await page.getByTestId('input-agent-about').inputValue(), 'I listen with patience.',
     'the successful retry should persist the edited introduction');
@@ -471,6 +472,35 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
     'a deactivated issue must not remain selectable after the rejected save refreshes the profile');
   assert.equal(await page.getByRole('checkbox', { name: 'Family relationships' }).count(), 1,
     'other active issues remain selectable');
+  const unavailableNotice = page.getByTestId('status-profile-issues-unavailable');
+  await unavailableNotice.waitFor();
+  assert.match(await unavailableNotice.textContent(), /previously selected issue is no longer active and has been removed from your choices/i);
+  assert.equal(await unavailableNotice.getAttribute('role'), 'status',
+    'the unavailable issue notice is announced politely to assistive technology');
+  const activeCatalog = await (await adminContext.request.get(
+    `${appUrl}/api/auth/issues?status=Active&pageSize=100`,
+  )).json();
+  for (const activeIssue of activeCatalog.items) {
+    const deactivatedOther = await adminContext.request.patch(
+      `${appUrl}/api/auth/issues/${activeIssue.id}/status`,
+      { headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { status: 'Inactive' } },
+    );
+    assert.equal(deactivatedOther.status(), 200, await deactivatedOther.text());
+  }
+  await page.reload();
+  await page.getByTestId('text-profile-no-issues').waitFor();
+  assert.equal(await page.locator('[data-testid^="checkbox-profile-issue-"]').count(), 0,
+    'inactive issues are not offered in the empty state');
+  await page.getByTestId('button-profile-issues-save').click();
+  await page.getByTestId('status-profile-issues').waitFor();
+  await unavailableNotice.waitFor({ state: 'detached' });
+  for (const activeIssue of activeCatalog.items) {
+    const restored = await adminContext.request.patch(
+      `${appUrl}/api/auth/issues/${activeIssue.id}/status`,
+      { headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { status: 'Active' } },
+    );
+    assert.equal(restored.status(), 200, await restored.text());
+  }
 
   await page.getByTestId('button-profile-mobile-change').click();
   await page.getByTestId('input-profile-mobile').fill('98123 45678');

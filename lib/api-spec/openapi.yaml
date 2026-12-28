@@ -3036,7 +3036,7 @@ components:
     MyProfile:
       type: object
       additionalProperties: false
-      required: [name, dateOfBirth, country, pincode, city, state, addressLine1, addressLine2, about, email, mobileCountry, mobile, issues, issueIds]
+      required: [name, dateOfBirth, country, pincode, city, state, addressLine1, addressLine2, about, email, mobileCountry, mobile, issues, issueIds, unavailableIssueCount]
       properties:
         name: {type: string}
         dateOfBirth: {type: string}
@@ -3056,6 +3056,9 @@ components:
         issueIds:
           type: array
           items: {type: string, format: uuid}
+        unavailableIssueCount:
+          type: integer
+          minimum: 0
     AgentSignInCodeSent:
       type: object
       required: [message, resendAfterSeconds, expiresInMinutes]

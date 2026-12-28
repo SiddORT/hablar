@@ -222,10 +222,18 @@ function IssueChoices({ profile, onSaved, onSignedOut, reload }: Common & { relo
   return (
     <section className="ap-card" aria-labelledby="profile-issues-heading" data-testid="section-profile-issues">
       <h2 id="profile-issues-heading"><Rainbow>Issues you want to take calls for</Rainbow></h2>
-      {!profile.issues.length ? (
-        <p className="ap-note" data-testid="text-profile-no-issues">There are no issues to choose from yet.</p>
-      ) : (
-        <form onSubmit={save}>
+      {profile.unavailableIssueCount > 0 && (
+        <p className="ap-note" role="status" data-testid="status-profile-issues-unavailable">
+          {profile.unavailableIssueCount === 1
+            ? 'One previously selected issue is no longer active and has been removed from your choices.'
+            : `${profile.unavailableIssueCount} previously selected issues are no longer active and have been removed from your choices.`}{' '}
+          Save your updated choices to clear this notice.
+        </p>
+      )}
+      <form onSubmit={save}>
+        {!profile.issues.length ? (
+          <p className="ap-note" data-testid="text-profile-no-issues">There are no issues to choose from yet.</p>
+        ) : (
           <fieldset className="aw-choices ap-issues" disabled={busy}>
             <legend className="ap-note">Choose one or more.</legend>
             {profile.issues.map((issue) => (
@@ -236,19 +244,19 @@ function IssueChoices({ profile, onSaved, onSignedOut, reload }: Common & { relo
               </label>
             ))}
           </fieldset>
-          {error && <p className="form-status form-status--error" role="alert">{error}</p>}
-          {saved && <p className="form-status form-status--success" role="status" data-testid="status-profile-issues">Your choices have been saved.</p>}
-          <div className="ap-actions">
-            <button type="submit" className="tr-button tr-button--primary" disabled={busy} data-testid="button-profile-issues-save">
-              {busy ? 'Saving…' : error ? 'Try saving again' : 'Save choices'}
-            </button>
-            <button type="button" className="tr-button" disabled={busy || !chosen.length} data-testid="button-profile-issues-clear"
-              onClick={() => { setChosen([]); setError(null); setSaved(false); }}>
-              Clear selection
-            </button>
-          </div>
-        </form>
-      )}
+        )}
+        {error && <p className="form-status form-status--error" role="alert">{error}</p>}
+        {saved && <p className="form-status form-status--success" role="status" data-testid="status-profile-issues">Your choices have been saved.</p>}
+        <div className="ap-actions">
+          <button type="submit" className="tr-button tr-button--primary" disabled={busy} data-testid="button-profile-issues-save">
+            {busy ? 'Saving…' : error ? 'Try saving again' : 'Save choices'}
+          </button>
+          <button type="button" className="tr-button" disabled={busy || !chosen.length} data-testid="button-profile-issues-clear"
+            onClick={() => { setChosen([]); setError(null); setSaved(false); }}>
+            Clear selection
+          </button>
+        </div>
+      </form>
     </section>
   );
 }

@@ -907,6 +907,8 @@ export interface MyProfile {
   mobile: string;
   issues: MyProfileIssue[];
   issueIds: string[];
+  /** @minimum 0 */
+  unavailableIssueCount: number;
 }
 
 export interface AgentSignInCodeSent {

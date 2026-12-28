@@ -21,6 +21,7 @@ let token;
 let viteServer;
 let browser;
 let appUrl;
+const ordinaryNames = ['Feeling stuck', 'Family relationships', 'Work and school', 'Emotional wellbeing'];
 
 async function findFreePort() {
   const server = net.createServer();
@@ -120,7 +121,6 @@ async function assertIssueCardLayout(page, where) {
   await page.getByTestId('section-profile-issues').scrollIntoViewIfNeeded();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(75);
-  const ordinaryNames = ['Feeling stuck', 'Family relationships', 'Work and school', 'Emotional wellbeing'];
   const layout = await page.evaluate((namesToCheck) => {
     const mobile = document.querySelector('[data-testid="section-profile-mobile"]').getBoundingClientRect();
     const issues = document.querySelector('[data-testid="section-profile-issues"]').getBoundingClientRect();
@@ -158,6 +158,75 @@ async function assertIssueCardLayout(page, where) {
   for (const name of ordinaryNames) assert.ok(layout.issueNames.includes(name), `${where}: missing issue choice ${name}`);
   assert.ok(layout.rows.every((count) => count <= 2), `${where}: at most two issue choices per row, got ${layout.rows}`);
   assert.deepEqual(layout.brokenWords, [], `${where}: issue names must not break inside words`);
+}
+
+async function assertIssueReadabilityAtLargeText(page, width, where) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.evaluate(async () => {
+    document.documentElement.style.fontSize = '32px';
+    await document.fonts.ready;
+  });
+  await page.getByTestId('section-profile-issues').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(100);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const layout = await page.evaluate(() => {
+    const root = document.documentElement;
+    const scrollport = document.querySelector('.app-scrollport');
+    const choices = [...document.querySelectorAll('[data-testid="section-profile-issues"] .ap-issues .aw-choice')];
+    const issues = document.querySelector('[data-testid="section-profile-issues"]');
+    return {
+      rootFontSize: getComputedStyle(root).fontSize,
+      pageHasHorizontalOverflow: root.scrollWidth > root.clientWidth + 1
+        || scrollport.scrollWidth > scrollport.clientWidth + 1
+        || issues.scrollWidth > issues.clientWidth + 1,
+      widths: {
+        root: [root.scrollWidth, root.clientWidth],
+        scrollport: [scrollport.scrollWidth, scrollport.clientWidth],
+        issues: [issues.scrollWidth, issues.clientWidth],
+      },
+      choices: choices.map((choice) => {
+        const label = choice.querySelector(':scope > span');
+        const description = label.querySelector('small');
+        const rangeFor = (element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return [...range.getClientRects()].map((rect) => ({
+            left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+          }));
+        };
+        const labelBounds = label.getBoundingClientRect();
+        const descriptionBounds = description?.getBoundingClientRect();
+        const labelRects = rangeFor(label);
+        const descriptionRects = description ? rangeFor(description) : [];
+        return {
+          text: label.firstChild?.textContent.trim(),
+          description: description?.textContent.trim() ?? '',
+          labelFontSize: parseFloat(getComputedStyle(label).fontSize),
+          descriptionFontSize: description ? parseFloat(getComputedStyle(description).fontSize) : 0,
+          labelFits: label.scrollWidth <= label.clientWidth + 1
+            && label.scrollHeight <= label.clientHeight + 1
+            && labelRects.every((rect) => rect.left >= labelBounds.left - 1 && rect.right <= labelBounds.right + 1),
+          descriptionFits: Boolean(description && descriptionBounds.height > 0
+            && description.scrollWidth <= description.clientWidth + 1
+            && description.scrollHeight <= description.clientHeight + 1
+            && descriptionRects.every((rect) => rect.left >= descriptionBounds.left - 1
+              && rect.right <= descriptionBounds.right + 1)),
+        };
+      }),
+    };
+  });
+  assert.equal(layout.rootFontSize, '32px', `${where}: enlarged text setting should be active`);
+  assert.equal(layout.pageHasHorizontalOverflow, false, `${where}: profile must not scroll horizontally: ${JSON.stringify(layout.widths)}`);
+  assert.ok(layout.choices.length >= ordinaryNames.length, `${where}: issue choices should remain visible`);
+  for (let index = 0; index < ordinaryNames.length; index += 1) {
+    const choice = layout.choices.find((item) => item.text === ordinaryNames[index]);
+    assert.ok(choice, `${where}: missing issue choice ${ordinaryNames[index]}`);
+    assert.ok(choice.description, `${where}: ${ordinaryNames[index]} description should remain visible`);
+    assert.ok(choice.labelFontSize >= 32, `${where}: issue name did not enlarge: ${JSON.stringify(choice)}`);
+    assert.ok(choice.descriptionFontSize >= 27, `${where}: description did not enlarge: ${JSON.stringify(choice)}`);
+    assert.ok(choice.labelFits, `${where}: issue name is clipped: ${JSON.stringify(choice)}`);
+    assert.ok(choice.descriptionFits, `${where}: issue description is clipped: ${JSON.stringify(choice)}`);
+  }
 }
 
 const openFromMenu = async (page, item) => {
@@ -240,14 +309,21 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
   const adminContext = await browser.newContext();
   t.after(() => adminContext.close());
   await adminContext.addCookies([{ name: 'hablar_admin', value: token, domain: '127.0.0.1', path: '/api/auth' }]);
+  const descriptions = {
+    'Feeling stuck': 'A steady space to talk through difficult changes and possible next steps.',
+    'Family relationships': 'Support with communication, boundaries, and changing family relationships.',
+    'Work and school': 'Talk through pressure, motivation, and difficult choices at work or school.',
+    'Emotional wellbeing': 'A calm conversation about stress, confidence, and caring for yourself.',
+  };
   const issue = await adminContext.request.post(`${appUrl}/api/auth/issues`, {
-    headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { name: 'Feeling stuck' },
+    headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl },
+    data: { name: 'Feeling stuck', description: descriptions['Feeling stuck'] },
   });
   assert.equal(issue.status(), 201, await issue.text());
   const feelingStuck = await issue.json();
   for (const name of ['Family relationships', 'Work and school', 'Emotional wellbeing']) {
     const created = await adminContext.request.post(`${appUrl}/api/auth/issues`, {
-      headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { name },
+      headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { name, description: descriptions[name] },
     });
     assert.equal(created.status(), 201, await created.text());
   }
@@ -261,6 +337,10 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
   await assertIssueCardLayout(page, 'narrow profile');
   await page.setViewportSize({ width: 1366, height: 800 });
   await assertIssueCardLayout(page, 'wide profile after resize');
+  await assertIssueReadabilityAtLargeText(page, 390, 'phone at enlarged text');
+  await assertIssueReadabilityAtLargeText(page, 960, 'narrow desktop at enlarged text');
+  await page.evaluate(() => { document.documentElement.style.fontSize = '16px'; });
+  await page.setViewportSize({ width: 1366, height: 800 });
   await page.getByTestId('input-agent-name').fill('Asha Rao');
   await page.getByTestId('input-agent-about').fill('');
   await page.getByTestId('button-profile-save').click();

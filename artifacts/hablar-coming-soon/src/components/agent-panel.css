@@ -49,8 +49,8 @@
 .ap-issues legend { grid-column: 1 / -1; }
 .ap-issues .aw-choice { gap: 6px; padding: 8px; }
 .ap-issues .aw-choice input { flex: none; }
-.ap-issues .aw-choice span { min-width: 0; overflow-wrap: normal; word-break: normal; }
-.ap-issues small { display: block; color: var(--theme-muted); font-weight: 400; }
+.ap-issues .aw-choice span { min-width: 0; font-size: 1rem; overflow-wrap: anywhere; word-break: normal; }
+.ap-issues small { display: block; font-size: .875em; line-height: 1.4; color: var(--theme-muted); font-weight: 400; overflow-wrap: anywhere; }
 @media (min-width: 900px) {
   .ap-me-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }

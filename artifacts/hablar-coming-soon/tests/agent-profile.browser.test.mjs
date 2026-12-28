@@ -116,6 +116,50 @@ async function signedIn(t, viewport, email = 'asha@example.com') {
   return { context, page, errors };
 }
 
+async function assertIssueCardLayout(page, where) {
+  await page.getByTestId('section-profile-issues').scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(75);
+  const ordinaryNames = ['Feeling stuck', 'Family relationships', 'Work and school', 'Emotional wellbeing'];
+  const layout = await page.evaluate((namesToCheck) => {
+    const mobile = document.querySelector('[data-testid="section-profile-mobile"]').getBoundingClientRect();
+    const issues = document.querySelector('[data-testid="section-profile-issues"]').getBoundingClientRect();
+    const choices = [...document.querySelectorAll('[data-testid="section-profile-issues"] .ap-issues .aw-choice')];
+    const issueNames = choices.map((choice) => choice.querySelector(':scope > span')?.firstChild?.textContent.trim());
+    const rowTops = [];
+    for (const choice of choices) {
+      const top = choice.getBoundingClientRect().top;
+      const row = rowTops.find((entry) => Math.abs(entry.top - top) <= 1);
+      if (row) row.count += 1;
+      else rowTops.push({ top, count: 1 });
+    }
+    const brokenWords = [];
+    for (const choice of choices) {
+      const name = choice.querySelector(':scope > span')?.firstChild;
+      if (!name || name.nodeType !== Node.TEXT_NODE || !namesToCheck.includes(name.textContent.trim())) continue;
+      for (const match of name.textContent.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(name, match.index);
+        range.setEnd(name, match.index + match[0].length);
+        if (range.getClientRects().length !== 1) brokenWords.push(match[0]);
+      }
+    }
+    return {
+      mobileBottom: mobile.bottom,
+      issuesTop: issues.top,
+      choiceCount: choices.length,
+      issueNames,
+      rows: rowTops.map(({ count }) => count),
+      brokenWords,
+    };
+  }, ordinaryNames);
+  assert.ok(layout.issuesTop >= layout.mobileBottom - 1, `${where}: issues card must sit under Mobile number`);
+  assert.ok(layout.choiceCount >= ordinaryNames.length, `${where}: issue choices should be visible`);
+  for (const name of ordinaryNames) assert.ok(layout.issueNames.includes(name), `${where}: missing issue choice ${name}`);
+  assert.ok(layout.rows.every((count) => count <= 2), `${where}: at most two issue choices per row, got ${layout.rows}`);
+  assert.deepEqual(layout.brokenWords, [], `${where}: issue names must not break inside words`);
+}
+
 const openFromMenu = async (page, item) => {
   await page.getByRole('menu').waitFor({ state: 'detached' });
   await page.getByTestId('button-agent-profile').click();
@@ -200,9 +244,22 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
     headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { name: 'Feeling stuck' },
   });
   assert.equal(issue.status(), 201, await issue.text());
+  for (const name of ['Family relationships', 'Work and school', 'Emotional wellbeing']) {
+    const created = await adminContext.request.post(`${appUrl}/api/auth/issues`, {
+      headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { name },
+    });
+    assert.equal(created.status(), 201, await created.text());
+  }
 
+  // Keep both viewport checks in this signed-in session; repeated sign-ins in one test run can hit the sign-in limit.
   const { page, errors } = await signedIn(t, { width: 1366, height: 800 });
   await openFromMenu(page, 'menu-agent-profile');
+  await page.getByTestId('section-profile-issues').waitFor();
+  await assertIssueCardLayout(page, 'wide profile');
+  await page.setViewportSize({ width: 390, height: 800 });
+  await assertIssueCardLayout(page, 'narrow profile');
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await assertIssueCardLayout(page, 'wide profile after resize');
   await page.getByTestId('input-agent-name').fill('Asha Rao');
   await page.getByTestId('input-agent-about').fill('');
   await page.getByTestId('button-profile-save').click();

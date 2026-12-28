@@ -569,7 +569,7 @@ function Router() {
             <Route path="/portals/agent-set-password" component={AgentSetPasswordPage} />
             <Route path="/portals/agent-reset-password" component={AgentResetPasswordPage} />
             <Route path="/portals/agent-login" component={AgentLoginPage} />
-            <Route path="/portals/agent" component={AgentHomePage} />
+            <Route path="/portals/agent/:view?" component={AgentHomePage} />
             <Route path="/portals/caller-login" component={CallerLoginPage} />
             <Route path="/portals/caller" component={CallerHomePage} />
             <Route path="/admin/masters/languages" component={AdminPage} />

@@ -493,6 +493,19 @@ DEFAULT_TEMPLATES["agent_verification", "email"] = _reworded(
     (("caller registration page", "agent registration page"),))
 
 
+def agent_contact_code_message(recipient: str, kind: str, code: str, minutes: int) -> EmailMessage:
+    """The code confirming an agent's new email address or mobile number. Fixed wording."""
+    what = "new email address" if kind == "email" else "new mobile number"
+    template = _reworded(DEFAULT_TEMPLATES["agent_sign_in_code", "email"], (
+        ("Your HABLAR sign-in code is", "Your HABLAR verification code is"),
+        ("Your sign-in code", "Your verification code"),
+        ("on the agent sign-in page", f"in My profile to confirm your {what}"),
+    ))
+    return templated_message(
+        recipient, Template(subject="Your HABLAR verification code", text=template.text, html=template.html),
+        {"verification_code": code, "expiry_minutes": str(minutes)})
+
+
 def check_template(event: str, channel: str, template: Template) -> str | None:
     """Why this template cannot be used, or None. Never includes the message itself."""
     if not template.text.strip():

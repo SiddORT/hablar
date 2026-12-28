@@ -260,7 +260,6 @@ export function AgentTraining({ onSignedOut }: { onSignedOut: () => void }) {
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<MyTrainingItem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const section = useRef<HTMLElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const signedOut = useRef(onSignedOut);
   signedOut.current = onSignedOut;
@@ -276,12 +275,6 @@ export function AgentTraining({ onSignedOut }: { onSignedOut: () => void }) {
     window.addEventListener('focus', load);
     return () => window.removeEventListener('focus', load);
   }, [load]);
-
-  // The emailed link leads here after sign-in.
-  const loaded = data !== null;
-  useEffect(() => {
-    if (loaded && window.location.hash === '#training') section.current?.scrollIntoView({ block: 'start' });
-  }, [loaded]);
 
   const change = useCallback((next: MyTrainingItem) => setData((current) => {
     if (!current) return current;
@@ -303,8 +296,8 @@ export function AgentTraining({ onSignedOut }: { onSignedOut: () => void }) {
   }
 
   return (
-    <section ref={section} id="training" className="tr-portal" aria-labelledby="tr-heading" data-testid="section-training">
-      <h2 id="tr-heading"><Rainbow>My training</Rainbow></h2>
+    <section className="tr-portal" aria-labelledby="agent-heading" data-testid="section-training">
+      <h1 id="agent-heading"><Rainbow>My training</Rainbow></h1>
       {notice && <p className="tr-muted" role="status">{notice}</p>}
       {failed && (
         <p className="tr-muted" role="alert">

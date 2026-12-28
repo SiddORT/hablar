@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useLocation } from 'wouter';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, Redirect, useLocation, useRoute } from 'wouter';
 import {
-  agentCodeLogin, agentLogin, agentLogout, changeAgentPassword, getAgentSession, getAgentSessions,
-  requestAgentPasswordReset, requestAgentSignInCode, resetAgentPassword, revokeAgentSession, setAgentPassword,
-  type AgentPortalSession, type AgentSession, type AgentSignInCodeSent,
+  agentCodeLogin, agentLogin, agentLogout, changeAgentPassword, getAgentSession,
+  requestAgentPasswordReset, requestAgentSignInCode, resetAgentPassword, setAgentPassword,
+  type AgentSession, type AgentSignInCodeSent,
 } from '@workspace/api-client-react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff, KeyRound, Monitor, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { DialogHeading } from '@/components/admin-dialogs';
-import { AgentPanel } from '@/components/agent-panel';
+import { AGENT_HOME as HOME, AgentPanel, type AgentView } from '@/components/agent-panel';
+import { AgentProfile } from '@/components/agent-profile';
+import { AgentSessions } from '@/components/agent-sessions';
 import { BrandLogo } from '@/components/brand-logo';
 import { CodeInput, holdCodeStatus, type CodeStatus } from '@/components/code-input';
 import { playCodeResult } from '@/components/code-result';
@@ -23,31 +25,10 @@ import { AgentTraining } from '@/components/training/agent-training';
 const WRITE = { headers: { 'X-Hablar-Intent': 'agent' }, credentials: 'same-origin' as const };
 const READ = { credentials: 'same-origin' as const };
 const LOGIN = '/portals/agent-login';
-const HOME = '/portals/agent';
 // The training email links to sign-in with ?next=training.
-const afterSignIn = () => new URLSearchParams(window.location.search).get('next') === 'training' ? `${HOME}#training` : HOME;
+const afterSignIn = () => new URLSearchParams(window.location.search).get('next') === 'training' ? `${HOME}/training` : HOME;
 
 const statusOf = (error: unknown) => (error as { status?: number } | null)?.status;
-
-function formatSessionTime(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
-}
-
-function describeSessionDevice(userAgent: string) {
-  const browser = /Edg(?:e|A|iOS)?\//.test(userAgent) ? 'Microsoft Edge'
-    : /OPR\//.test(userAgent) ? 'Opera'
-      : /(?:Chrome|CriOS)\//.test(userAgent) ? 'Google Chrome'
-        : /(?:Firefox|FxiOS)\//.test(userAgent) ? 'Firefox'
-          : /Safari\//.test(userAgent) ? 'Safari'
-            : 'Browser';
-  const platform = /iPhone|iPad|iPod/.test(userAgent) ? 'iPhone or iPad'
-    : /Android/.test(userAgent) ? 'Android device'
-      : /Windows/.test(userAgent) ? 'Windows'
-        : /Mac OS X|Macintosh/.test(userAgent) ? 'Mac'
-          : /Linux/.test(userAgent) ? 'Linux'
-            : 'device';
-  return `${browser} on ${platform}`;
-}
 
 function problem(error: unknown, fallback: string) {
   const status = statusOf(error);
@@ -462,13 +443,15 @@ export function AgentLoginPage() {
   );
 }
 
+const VIEWS: AgentView[] = ['training', 'sessions', 'profile'];
+
 export function AgentHomePage() {
   const [, navigate] = useLocation();
+  const [, params] = useRoute(`${HOME}/:view`);
+  const requested = params?.view;
+  const view: AgentView = VIEWS.find((name) => name === requested) ?? 'home';
   const [session, setSession] = useState<AgentSession | null>(null);
-  const [portalSessions, setPortalSessions] = useState<AgentPortalSession[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [sessionsError, setSessionsError] = useState<string | null>(null);
-  const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [passwordChanged, setPasswordChanged] = useState(false);
@@ -477,6 +460,22 @@ export function AgentHomePage() {
   const profile = useRef<HTMLButtonElement>(null);
   const signedOut = useRef(false);
   const passwordChangeInProgress = useRef(false);
+
+  /** Someone sent away from training comes back to it after signing in. */
+  const toSignIn = useCallback(() => {
+    if (signedOut.current) return;
+    const training = window.location.pathname.endsWith('/training') || window.location.hash === '#training';
+    navigate(training ? `${LOGIN}?next=training` : LOGIN, { replace: true });
+  }, [navigate]);
+
+  // Training used to be a section of the home page.
+  useEffect(() => {
+    if (view === 'home' && window.location.hash === '#training') navigate(`${HOME}/training`, { replace: true });
+  }, [view, navigate]);
+
+  useEffect(() => {
+    document.querySelector('.app-scrollport')?.scrollTo(0, 0);
+  }, [view]);
 
   // Checked again on return and each minute, so an ended session does not linger on screen.
   useEffect(() => {
@@ -488,21 +487,10 @@ export function AgentHomePage() {
         .catch((err) => {
           if (!current) return;
           if (statusOf(err) === 401) {
-            if (!signedOut.current && !passwordChangeInProgress.current) navigate(LOGIN, { replace: true });
+            if (!passwordChangeInProgress.current) toSignIn();
           } else {
             setError('We could not check your session. Please try again shortly.');
           }
-        });
-      getAgentSessions(READ)
-        .then((result) => {
-          if (current) {
-            setPortalSessions(result.items);
-            setSessionsError(null);
-          }
-        })
-        .catch((err) => {
-          if (!current) return;
-          if (statusOf(err) !== 401) setSessionsError('We could not load your active sessions. Please try again.');
         });
     };
     check();
@@ -515,27 +503,7 @@ export function AgentHomePage() {
       window.removeEventListener('focus', check);
       document.removeEventListener('visibilitychange', check);
     };
-  }, [navigate]);
-
-  async function endSession(target: AgentPortalSession) {
-    if (target.current || revokingSessionId) return;
-    setRevokingSessionId(target.sessionId);
-    setSessionsError(null);
-    try {
-      await revokeAgentSession(target.sessionId, WRITE);
-      setPortalSessions((current) => current?.filter((item) => item.sessionId !== target.sessionId) ?? null);
-    } catch (err) {
-      if (statusOf(err) === 401) {
-        navigate(LOGIN, { replace: true });
-      } else if (statusOf(err) === 404) {
-        setPortalSessions((current) => current?.filter((item) => item.sessionId !== target.sessionId) ?? null);
-      } else {
-        setSessionsError('We could not end that session. Please try again.');
-      }
-    } finally {
-      setRevokingSessionId(null);
-    }
-  }
+  }, [toSignIn]);
 
   async function signOut() {
     if (leaving) return;
@@ -600,51 +568,32 @@ export function AgentHomePage() {
   }
 
   return (
-    <AgentPanel labelledBy="agent-heading" profileRef={profile} signingOut={leaving}
+    <AgentPanel view={view} labelledBy="agent-heading" profileRef={profile} signingOut={leaving}
       onChangePassword={() => { setPasswordError(null); setError(null); setChangingPassword(true); }}
       onSignOut={() => { void signOut(); }}>
-      <section className="admin-card agent-panel-card">
-        <span className="section-kicker">Agent portal</span>
-        <h1 id="agent-heading"><Rainbow>{`Welcome, ${session.name}`}</Rainbow></h1>
-        <FormError>{error}</FormError>
-        <p className="admin-lede" data-testid="text-agent-welcome">You are signed in to the HABLAR agent portal. Review your active sessions below.</p>
-          <AgentTraining onSignedOut={() => { if (!signedOut.current) navigate(`${LOGIN}?next=training`, { replace: true }); }} />
-          <section className="agent-sessions" aria-labelledby="agent-sessions-heading" aria-busy={portalSessions === null}>
-            <h2 id="agent-sessions-heading">Active sessions</h2>
-            <p className="agent-sessions__intro">Review where your agent portal is signed in. Ending a session will not sign you out here.</p>
-            {portalSessions === null && !sessionsError && <p className="agent-sessions__status" role="status">Loading active sessions…</p>}
-            {sessionsError && <p className="agent-sessions__status agent-sessions__status--error" role="alert" data-testid="text-agent-sessions-error">{sessionsError}</p>}
-            {portalSessions?.length === 0 && <p className="agent-sessions__status" role="status">No active sessions were found.</p>}
-            {!!portalSessions?.length && (
-              <ul className="agent-sessions__list" data-testid="list-agent-sessions">
-                {portalSessions.map((item) => (
-                  <li className="agent-sessions__item" key={item.sessionId} data-testid={`item-agent-session-${item.sessionId}`}>
-                    <div className="agent-sessions__icon" aria-hidden="true"><Monitor size={18} /></div>
-                    <div className="agent-sessions__details">
-                      <div className="agent-sessions__title">
-                        <strong>{item.userAgent ? describeSessionDevice(item.userAgent) : 'Browser details unavailable'}</strong>
-                        {item.current && <span className="agent-sessions__current">This session</span>}
-                      </div>
-                      <p>Signed in {formatSessionTime(item.startedAt)}</p>
-                      <p>Last active {formatSessionTime(item.lastActivityAt)}</p>
-                      {item.ip && <p>IP address {item.ip}</p>}
-                    </div>
-                    {!item.current && (
-                      <button className="agent-sessions__revoke" type="button"
-                        aria-label={`End session from ${item.userAgent ? describeSessionDevice(item.userAgent) : 'this browser'}`}
-                        data-testid={`button-agent-end-session-${item.sessionId}`}
-                        disabled={revokingSessionId !== null}
-                        onClick={() => { void endSession(item); }}>
-                        {revokingSessionId === item.sessionId
-                          ? <>Ending…</>
-                          : <><X size={16} aria-hidden="true" /> End session</>}
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+      {requested && view === 'home' && <Redirect to={HOME} replace />}
+      <section className={`admin-card agent-panel-card${view === 'home' ? '' : ' agent-panel-card--view'}`}>
+        {view === 'home' ? (
+          <>
+            <span className="section-kicker">Agent portal</span>
+            <h1 id="agent-heading"><Rainbow>{`Welcome, ${session.name}`}</Rainbow></h1>
+            <FormError>{error}</FormError>
+            <p className="admin-lede" data-testid="text-agent-welcome">You are signed in to the HABLAR agent portal.</p>
+          </>
+        ) : (
+          <>
+            <Link href={HOME} className="admin-back ap-home" data-testid="link-agent-home">
+              <ArrowLeft size={16} aria-hidden="true" /> Back to home
+            </Link>
+            <FormError>{error}</FormError>
+            {view === 'training' && <AgentTraining onSignedOut={toSignIn} />}
+            {view === 'sessions' && <AgentSessions onSignedOut={toSignIn} />}
+            {view === 'profile' && (
+              <AgentProfile onSignedOut={toSignIn}
+                onRenamed={(name) => setSession((current) => current && { ...current, name })} />
             )}
-          </section>
+          </>
+        )}
       </section>
       <DialogPrimitive.Root open={changingPassword} onOpenChange={(open) => { if (!open && !savingPassword) setChangingPassword(false); }}>
         <DialogPrimitive.Portal>

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { check, customType, index, pgTable, smallint, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { boolean, check, customType, index, pgTable, primaryKey, smallint, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 import { usersTable } from "./auth";
+import { issuesTable } from "./issues";
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
@@ -28,6 +29,7 @@ export const agentsTable = pgTable("agents", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   createdBy: uuid("created_by").references(() => usersTable.id, { onDelete: "set null" }),
   updatedBy: uuid("updated_by").references(() => usersTable.id, { onDelete: "set null" }),
+  updatedByAgent: boolean("updated_by_agent").notNull().default(false),
   // Set only by public self-registration.
   consentAt: timestamp("consent_at", { withTimezone: true }),
   privacyNoticeVersion: varchar("privacy_notice_version", { length: 40 }),
@@ -68,4 +70,24 @@ export const agentSignInCodesTable = pgTable("agent_sign_in_codes", {
   sends: smallint("sends").notNull(),
 }, (table) => [
   index("agent_sign_in_codes_agent_idx").on(table.agentId),
+]);
+
+// Email and mobile change codes and their limits. Keyed digests only.
+export const agentProfileCodesTable = pgTable("agent_profile_codes", {
+  emailLookupHash: bytea("email_lookup_hash").primaryKey(),
+  codeDigest: bytea("code_digest"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  attempts: smallint("attempts").notNull().default(0),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  windowStartedAt: timestamp("window_started_at", { withTimezone: true }).notNull(),
+  sends: smallint("sends").notNull(),
+});
+
+// The issues each agent wants to take calls for.
+export const agentIssuesTable = pgTable("agent_issues", {
+  agentId: uuid("agent_id").notNull().references(() => agentsTable.id, { onDelete: "cascade" }),
+  issueId: uuid("issue_id").notNull().references(() => issuesTable.id, { onDelete: "cascade" }),
+}, (table) => [
+  primaryKey({ columns: [table.agentId, table.issueId] }),
+  index("agent_issues_issue_idx").on(table.issueId),
 ]);

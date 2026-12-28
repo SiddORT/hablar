@@ -101,6 +101,13 @@ import type {
   MessageTemplatePreview,
   MessageTemplateTestInput,
   MessageTemplateTestResult,
+  MyEmailChangeInput,
+  MyEmailInput,
+  MyIssueChoicesInput,
+  MyMobileChangeInput,
+  MyMobileInput,
+  MyProfile,
+  MyProfileInput,
   MyTraining,
   MyTrainingItem,
   MyTrainingProgressInput,
@@ -8278,6 +8285,611 @@ export const useResendTrainingEmail = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getResendTrainingEmailMutationOptions(options));
+    }
+
+export const getGetMyProfileUrl = () => {
+
+
+
+
+  return `/api/agent/profile`
+}
+
+/**
+ * @summary The signed-in agent's details and chosen issues
+ */
+export const getMyProfile = async ( options?: Parameters<typeof customFetch>[1]): Promise<MyProfile> => {
+
+  return customFetch<MyProfile>(getGetMyProfileUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyProfileQueryKey = () => {
+    return [
+    `/api/agent/profile`
+    ] as const;
+    }
+
+
+export const getGetMyProfileQueryOptions = <TData = Awaited<ReturnType<typeof getMyProfile>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyProfileQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyProfile>>> = ({ signal }) => getMyProfile({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetMyProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getMyProfile>>>
+export type GetMyProfileQueryError = ErrorType<void>
+
+
+/**
+ * @summary The signed-in agent's details and chosen issues
+ */
+
+export function useGetMyProfile<TData = Awaited<ReturnType<typeof getMyProfile>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetMyProfileQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateMyProfileUrl = () => {
+
+
+
+
+  return `/api/agent/profile`
+}
+
+/**
+ * @summary Change name, date of birth, address and introduction
+ */
+export const updateMyProfile = async (myProfileInput: MyProfileInput, options?: Parameters<typeof customFetch>[1]): Promise<MyProfile> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MyProfile>(getUpdateMyProfileUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(myProfileInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateMyProfileMutationKey = () => ['updateMyProfile'] as const;
+
+export const getUpdateMyProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMyProfile>>, TError,UpdateMyProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMyProfile>>, TError,UpdateMyProfileMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMyProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMyProfile>>, UpdateMyProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateMyProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMyProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateMyProfile>>>
+    export type UpdateMyProfileMutationBody = BodyType<MyProfileInput>
+    export type UpdateMyProfileMutationError = ErrorType<void>
+    export type UpdateMyProfileMutationVariables = {data: BodyType<MyProfileInput>}
+
+    /**
+ * @summary Change name, date of birth, address and introduction
+ */
+export const useUpdateMyProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMyProfile>>, TError,UpdateMyProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateMyProfile>>,
+        TError,
+        UpdateMyProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMyProfileMutationOptions(options));
+    }
+
+export const getChooseMyIssuesUrl = () => {
+
+
+
+
+  return `/api/agent/profile/issues`
+}
+
+/**
+ * @summary Choose the issues to take calls for
+ */
+export const chooseMyIssues = async (myIssueChoicesInput: MyIssueChoicesInput, options?: Parameters<typeof customFetch>[1]): Promise<MyProfile> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MyProfile>(getChooseMyIssuesUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(myIssueChoicesInput)
+  }
+);}
+
+
+
+
+
+export const getChooseMyIssuesMutationKey = () => ['chooseMyIssues'] as const;
+
+export const getChooseMyIssuesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chooseMyIssues>>, TError,ChooseMyIssuesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof chooseMyIssues>>, TError,ChooseMyIssuesMutationVariables, TContext> => {
+
+const mutationKey = getChooseMyIssuesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof chooseMyIssues>>, ChooseMyIssuesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  chooseMyIssues(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChooseMyIssuesMutationResult = NonNullable<Awaited<ReturnType<typeof chooseMyIssues>>>
+    export type ChooseMyIssuesMutationBody = BodyType<MyIssueChoicesInput>
+    export type ChooseMyIssuesMutationError = ErrorType<void>
+    export type ChooseMyIssuesMutationVariables = {data: BodyType<MyIssueChoicesInput>}
+
+    /**
+ * @summary Choose the issues to take calls for
+ */
+export const useChooseMyIssues = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chooseMyIssues>>, TError,ChooseMyIssuesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof chooseMyIssues>>,
+        TError,
+        ChooseMyIssuesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChooseMyIssuesMutationOptions(options));
+    }
+
+export const getRequestMyEmailCodeUrl = () => {
+
+
+
+
+  return `/api/agent/profile/email-code`
+}
+
+/**
+ * @summary Email a code to a new address
+ */
+export const requestMyEmailCode = async (myEmailInput: MyEmailInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentSignInCodeSent> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentSignInCodeSent>(getRequestMyEmailCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(myEmailInput)
+  }
+);}
+
+
+
+
+
+export const getRequestMyEmailCodeMutationKey = () => ['requestMyEmailCode'] as const;
+
+export const getRequestMyEmailCodeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestMyEmailCode>>, TError,RequestMyEmailCodeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestMyEmailCode>>, TError,RequestMyEmailCodeMutationVariables, TContext> => {
+
+const mutationKey = getRequestMyEmailCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestMyEmailCode>>, RequestMyEmailCodeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestMyEmailCode(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestMyEmailCodeMutationResult = NonNullable<Awaited<ReturnType<typeof requestMyEmailCode>>>
+    export type RequestMyEmailCodeMutationBody = BodyType<MyEmailInput>
+    export type RequestMyEmailCodeMutationError = ErrorType<void>
+    export type RequestMyEmailCodeMutationVariables = {data: BodyType<MyEmailInput>}
+
+    /**
+ * @summary Email a code to a new address
+ */
+export const useRequestMyEmailCode = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestMyEmailCode>>, TError,RequestMyEmailCodeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestMyEmailCode>>,
+        TError,
+        RequestMyEmailCodeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestMyEmailCodeMutationOptions(options));
+    }
+
+export const getChangeMyEmailUrl = () => {
+
+
+
+
+  return `/api/agent/profile/email`
+}
+
+/**
+ * @summary Save a new email address with its code
+ */
+export const changeMyEmail = async (myEmailChangeInput: MyEmailChangeInput, options?: Parameters<typeof customFetch>[1]): Promise<MyProfile> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MyProfile>(getChangeMyEmailUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(myEmailChangeInput)
+  }
+);}
+
+
+
+
+
+export const getChangeMyEmailMutationKey = () => ['changeMyEmail'] as const;
+
+export const getChangeMyEmailMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMyEmail>>, TError,ChangeMyEmailMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeMyEmail>>, TError,ChangeMyEmailMutationVariables, TContext> => {
+
+const mutationKey = getChangeMyEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeMyEmail>>, ChangeMyEmailMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  changeMyEmail(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeMyEmailMutationResult = NonNullable<Awaited<ReturnType<typeof changeMyEmail>>>
+    export type ChangeMyEmailMutationBody = BodyType<MyEmailChangeInput>
+    export type ChangeMyEmailMutationError = ErrorType<void>
+    export type ChangeMyEmailMutationVariables = {data: BodyType<MyEmailChangeInput>}
+
+    /**
+ * @summary Save a new email address with its code
+ */
+export const useChangeMyEmail = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMyEmail>>, TError,ChangeMyEmailMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof changeMyEmail>>,
+        TError,
+        ChangeMyEmailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeMyEmailMutationOptions(options));
+    }
+
+export const getRequestMyMobileCodeUrl = () => {
+
+
+
+
+  return `/api/agent/profile/mobile-code`
+}
+
+/**
+ * @summary Email a code to the current address to approve a new mobile number
+ */
+export const requestMyMobileCode = async (myMobileInput: MyMobileInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentSignInCodeSent> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AgentSignInCodeSent>(getRequestMyMobileCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(myMobileInput)
+  }
+);}
+
+
+
+
+
+export const getRequestMyMobileCodeMutationKey = () => ['requestMyMobileCode'] as const;
+
+export const getRequestMyMobileCodeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestMyMobileCode>>, TError,RequestMyMobileCodeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestMyMobileCode>>, TError,RequestMyMobileCodeMutationVariables, TContext> => {
+
+const mutationKey = getRequestMyMobileCodeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestMyMobileCode>>, RequestMyMobileCodeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestMyMobileCode(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestMyMobileCodeMutationResult = NonNullable<Awaited<ReturnType<typeof requestMyMobileCode>>>
+    export type RequestMyMobileCodeMutationBody = BodyType<MyMobileInput>
+    export type RequestMyMobileCodeMutationError = ErrorType<void>
+    export type RequestMyMobileCodeMutationVariables = {data: BodyType<MyMobileInput>}
+
+    /**
+ * @summary Email a code to the current address to approve a new mobile number
+ */
+export const useRequestMyMobileCode = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestMyMobileCode>>, TError,RequestMyMobileCodeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestMyMobileCode>>,
+        TError,
+        RequestMyMobileCodeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestMyMobileCodeMutationOptions(options));
+    }
+
+export const getChangeMyMobileUrl = () => {
+
+
+
+
+  return `/api/agent/profile/mobile`
+}
+
+/**
+ * @summary Save a new mobile number with the emailed code
+ */
+export const changeMyMobile = async (myMobileChangeInput: MyMobileChangeInput, options?: Parameters<typeof customFetch>[1]): Promise<MyProfile> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MyProfile>(getChangeMyMobileUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(myMobileChangeInput)
+  }
+);}
+
+
+
+
+
+export const getChangeMyMobileMutationKey = () => ['changeMyMobile'] as const;
+
+export const getChangeMyMobileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMyMobile>>, TError,ChangeMyMobileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeMyMobile>>, TError,ChangeMyMobileMutationVariables, TContext> => {
+
+const mutationKey = getChangeMyMobileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeMyMobile>>, ChangeMyMobileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  changeMyMobile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeMyMobileMutationResult = NonNullable<Awaited<ReturnType<typeof changeMyMobile>>>
+    export type ChangeMyMobileMutationBody = BodyType<MyMobileChangeInput>
+    export type ChangeMyMobileMutationError = ErrorType<void>
+    export type ChangeMyMobileMutationVariables = {data: BodyType<MyMobileChangeInput>}
+
+    /**
+ * @summary Save a new mobile number with the emailed code
+ */
+export const useChangeMyMobile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMyMobile>>, TError,ChangeMyMobileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof changeMyMobile>>,
+        TError,
+        ChangeMyMobileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeMyMobileMutationOptions(options));
     }
 
 export const getGetMyTrainingUrl = () => {

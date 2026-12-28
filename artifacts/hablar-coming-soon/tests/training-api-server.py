@@ -4,6 +4,7 @@ Usage: training-api-server.py PORT. It stops, and drops the schema, when its inp
 """
 import asyncio
 import os
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -18,6 +19,7 @@ os.environ.update(SMTP_HOST="smtp.invalid", SMTP_PORT="587", SMTP_USERNAME="test
                   SMTP_FROM_EMAIL="test@example.com", PUBLIC_APP_URL="https://hablar.example")
 
 import agent_auth
+import agent_profile
 import agents
 import fastapi_app
 import training
@@ -29,6 +31,11 @@ async def send_email(_config, message):
     # The browser test reads what would have been emailed.
     link = next(word for word in message.get_body(("plain",)).get_content().split() if word.startswith("https://"))
     print(f"EMAIL {message['To']} {link}", flush=True)
+
+
+async def send_code(_config, message):
+    text = message.get_body(("plain",)).get_content()
+    print(f"CODE {message['To']} {re.search(r'[0-9]{6}', text).group(0)}", flush=True)
 
 
 async def main(port):
@@ -47,12 +54,18 @@ async def main(port):
             await settings_tests.CommunicationSettingsTests.sign_in(None, conn)
             verifier = password_hash("a long agent password")
             for number, (name, status) in enumerate((("Asha", "Active"), ("Ravi", "Active"), ("Bea", "Inactive"))):
+                # Asha has a complete record, as registration would leave it.
+                details = {"dateOfBirth": "1990-05-01", "country": "India", "pincode": "560001",
+                           "city": "Bengaluru", "state": "Karnataka", "addressLine1": "1 MG Road",
+                           "about": "I like listening."} if name == "Asha" else {}
                 row = await agents.insert(conn, {"name": name, "email": f"{name.lower()}@example.com",
-                                                 "mobile": f"+91987654321{number}", "mobileCountry": "in"},
+                                                 "mobile": f"+91987654321{number}", "mobileCountry": "in",
+                                                 **details},
                                           "admin", status)
                 await agent_auth.save_password(conn, row["id"], verifier)
         fastapi_app.app.state.db_pool = pool
         training.send_email = send_email
+        agent_profile.send_email = send_code
         print(f"TOKEN {settings_tests.TOKEN}", flush=True)
         server = uvicorn.Server(uvicorn.Config(fastapi_app.app, host="127.0.0.1", port=port, lifespan="off",
                                                log_level="warning", access_log=False))

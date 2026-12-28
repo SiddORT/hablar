@@ -46,10 +46,9 @@
 .tr-section-title { margin: 0 0 10px; font: 700 16px/1.3 'Montserrat', sans-serif; }
 
 /* Agent portal */
-.tr-portal { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--theme-border); text-align: left; scroll-margin-top: 16px; }
-.tr-portal h2 { margin: 0 0 6px; color: var(--theme-text); font: 700 18px/1.25 'Montserrat', sans-serif; }
+.tr-portal { text-align: left; }
 .tr-portal-summary { display: grid; gap: 6px; margin-bottom: 12px; }
-.tr-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tr-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .tr-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px; border: 1px solid var(--theme-border); border-radius: 14px; background: var(--theme-surface); }
 .tr-item-text { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 .tr-item-text strong { display: block; font-size: 14px; color: var(--theme-text); }

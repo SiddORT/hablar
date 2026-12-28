@@ -103,6 +103,10 @@ test('agents can end another session without ending the current session', async 
 
   await page.goto(`${appUrl}/portals/agent`, { waitUntil: 'networkidle' });
   await page.getByRole('heading', { name: 'Welcome, Asha' }).waitFor();
+  assert.equal(await page.getByTestId('list-agent-sessions').count(), 0);
+  await page.getByTestId('button-agent-profile').click();
+  await page.getByTestId('menu-agent-sessions').click();
+  await page.waitForURL(`${appUrl}/portals/agent/sessions`);
   await page.getByText('Microsoft Edge on Windows').waitFor();
   await page.getByText('Safari on Mac').waitFor();
   assert.equal(await page.getByText('This session').count(), 1);
@@ -112,6 +116,7 @@ test('agents can end another session without ending the current session', async 
   await page.getByTestId('item-agent-session-session-other').waitFor({ state: 'detached' });
   assert.equal(revokePath, '/api/agent/sessions/session-other');
   await page.getByTestId('item-agent-session-session-current').waitFor();
+  await page.getByTestId('link-agent-home').click();
   await page.getByRole('heading', { name: 'Welcome, Asha' }).waitFor();
 });
 

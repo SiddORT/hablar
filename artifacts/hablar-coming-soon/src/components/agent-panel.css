@@ -1,18 +1,58 @@
-/* Agent panel: top navigation bar, account menu, content card and password dialog. */
-.ap-bar { position: relative; z-index: 1; width: min(1344px, calc(100% - 24px)); margin: 12px auto 0; }
+/* Agent panel: top navigation bar, account menu, the views and the password dialog. */
+.ap-bar { position: relative; z-index: 1; width: calc(100% - 24px); margin: 12px auto 0; }
 .ap-bar__inner { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 12px 8px 16px; border: 1px solid #fff; border-radius: 28px; background: var(--theme-surface); box-shadow: var(--panel-shadow); }
 /* Negative margins trim the logo artwork's transparent edges. */
-.ap-logo { display: block; width: 92px; margin-right: auto; border-radius: 8px; }
+.ap-logo { display: block; flex: none; width: 92px; border-radius: 8px; }
 .ap-logo .brand-logo { display: block; margin: -13% 0 -21%; }
-.ap-status { color: var(--theme-muted); font-size: 13px; font-weight: 700; }
-.ap-profile { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--panel-pastel); color: var(--theme-text); cursor: pointer; }
-.ap-logo:focus-visible, .ap-profile:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 3px; }
+.ap-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; color: var(--theme-text); font-size: 14px; font-weight: 800; text-decoration: none; }
+.ap-link:hover { background: var(--theme-surface-soft); }
+.ap-link[aria-current="page"] { background: var(--theme-accent); color: #fff; }
+.ap-status { margin-left: auto; color: var(--theme-muted); font-size: 13px; font-weight: 700; }
+.ap-icon { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--theme-surface-soft); color: var(--theme-text); cursor: pointer; }
+.ap-profile { background: var(--panel-pastel); }
+.ap-logo:focus-visible, .ap-link:focus-visible, .ap-icon:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 3px; }
 
 .ap-menu { z-index: 50; min-width: 210px; max-width: calc(100vw - 16px); padding: 6px; background: var(--theme-surface); color: var(--theme-text); border: 1px solid var(--theme-border); border-radius: var(--popup-radius); box-shadow: var(--panel-shadow); }
 .ap-menu .aw-menu-item { min-height: 44px; cursor: pointer; }
+.ap-menu a.aw-menu-item { color: inherit; text-decoration: none; }
+.ap-menu .aw-menu-item[aria-current="page"] { font-weight: 800; box-shadow: inset 3px 0 var(--theme-accent); }
 
-.portal-page--panel .portal-main { padding: 16px 0; }
-.portal-page--panel .agent-panel-card { width: min(100%, 720px); }
+.ap-notifications { z-index: 50; width: min(300px, calc(100vw - 16px)); padding: 16px; background: var(--theme-surface); color: var(--theme-text); border: 1px solid var(--theme-border); border-radius: var(--popup-radius); box-shadow: var(--panel-shadow); }
+.ap-notifications h2 { margin: 0 0 8px; font: 700 16px/1.3 'Montserrat', sans-serif; }
+.ap-notifications p { margin: 0; color: var(--theme-muted); font-size: 14px; }
+
+.portal-page--panel .portal-main { width: calc(100% - 24px); padding: 12px 0; }
+.portal-page--panel .agent-panel-card { width: 100%; }
+/* Home is a greeting; the other views read from the top left. */
+.portal-page--panel .agent-panel-card--view { text-align: left; }
+.agent-panel-card--view h1 { margin: 4px 0 12px; font-size: clamp(24px, 3vw, 32px); }
+.ap-home { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0; }
+
+.portal-page--panel .agent-sessions { margin: 0; padding: 0; border: 0; }
+.portal-page--panel .agent-sessions__list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+.portal-page--panel .agent-sessions__intro { margin: 0 0 14px; color: var(--theme-muted); font-size: 14px; line-height: 1.5; }
+
+/* My profile: details beside contact changes on wide screens, one column on narrow ones. */
+.ap-me-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.ap-me-side { display: grid; gap: 14px; min-width: 0; }
+.ap-card { min-width: 0; padding: 16px; border: 1px solid var(--theme-border); border-radius: 20px; }
+.ap-card h2 { margin: 0 0 8px; font: 700 17px/1.3 'Montserrat', sans-serif; }
+.ap-card--wide { grid-column: 1 / -1; }
+.ap-card .agent-form { margin-top: 0; }
+.ap-card .agent-actions .tr-button { min-width: 160px; }
+.ap-card .form-status { margin: 10px 0 0; }
+.ap-current { margin: 0 0 10px; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.ap-note { margin: 0 0 10px; color: var(--theme-muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.ap-change-form.agent-form { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.ap-change-form .ap-note, .ap-change-form .form-status { margin: 0; }
+.ap-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.ap-issues.aw-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.ap-issues .aw-choice input { flex: none; }
+.ap-issues .aw-choice span { min-width: 0; overflow-wrap: anywhere; }
+.ap-issues small { display: block; color: var(--theme-muted); font-weight: 400; }
+@media (min-width: 900px) {
+  .ap-me-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
 
 .ap-dialog .admin-form { margin-top: 20px; }
 .ap-dialog .admin-password-field { margin-bottom: 12px; }
@@ -20,6 +60,16 @@ html .ap-dialog .contact-input { width: 100%; border: 1px solid #a9a5b1; }
 
 @media (max-width: 600px) {
   .ap-logo { width: 80px; }
+  .ap-bar__inner { gap: 8px; padding-inline: 12px 8px; }
+  .ap-link { padding: 0 12px; }
+  .portal-page--panel .portal-main { width: calc(100% - 16px); }
+  .ap-bar { width: calc(100% - 16px); }
+  .portal-page--panel .admin-card { padding: 16px 14px; border-radius: 24px; }
+  .ap-card { padding: 12px; }
+}
+@media (max-width: 340px) {
+  .ap-logo { width: 68px; }
+  .ap-bar__inner { gap: 4px; }
 }
 
 /* Password toggles and training controls stay neutral, as on the other signed-in screens. The menu and dialogs render on <body>. */

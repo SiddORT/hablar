@@ -1,0 +1,290 @@
+// Agent portal navigation, My profile and layout, against a real API in a throwaway schema.
+// Needs DATABASE_URL.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import net from 'node:net';
+import path from 'node:path';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import { after, before, test } from 'node:test';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+
+const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const workspace = path.resolve(packageDir, '../..');
+const SHOTS = process.env.AGENT_PROFILE_SCREENSHOTS;
+const codes = [];
+let api;
+let apiExit;
+let token;
+let viteServer;
+let browser;
+let appUrl;
+
+async function findFreePort() {
+  const server = net.createServer();
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
+before(async () => {
+  const [apiPort, port] = [await findFreePort(), await findFreePort()];
+  appUrl = `http://127.0.0.1:${port}`;
+  api = spawn('uv', ['run', '--project', workspace, '--locked', 'python',
+    path.join(packageDir, 'tests/training-api-server.py'), String(apiPort)], {
+    env: { ...process.env, AUTH_COOKIE_SECURE: 'false', AUTH_ALLOWED_ORIGINS: appUrl },
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  apiExit = once(api, 'exit');
+  token = await new Promise((resolve, reject) => {
+    createInterface({ input: api.stdout }).on('line', (line) => {
+      if (line.startsWith('TOKEN ')) resolve(line.slice(6));
+      if (line.startsWith('CODE ')) codes.push(line.split(' ').slice(1));
+    });
+    api.once('exit', () => reject(new Error('the test API did not start')));
+  });
+  for (let attempt = 0; ; attempt += 1) {
+    try { await fetch(`http://127.0.0.1:${apiPort}/api/healthz`); break; }
+    catch (error) { if (attempt > 100) throw error; await new Promise((resolve) => setTimeout(resolve, 100)); }
+  }
+  Object.assign(process.env, { PORT: String(port), BASE_PATH: '/', SITE_ORIGIN: 'https://hablar.example' });
+  viteServer = await createServer({
+    configFile: path.resolve(packageDir, 'vite.config.ts'),
+    server: { host: '127.0.0.1', port, strictPort: true, proxy: { '/api': { target: `http://127.0.0.1:${apiPort}` } } },
+  });
+  await viteServer.listen();
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || execFileSync('which', ['chromium'], { encoding: 'utf8' }).trim(),
+    headless: true,
+    args: ['--no-sandbox', '--disable-dev-shm-usage'],
+  });
+}, { timeout: 90_000 });
+
+after(async () => {
+  await browser?.close();
+  await viteServer?.close();
+  if (api) {
+    api.stdin.end();
+    await apiExit;
+  }
+}, { timeout: 30_000 });
+
+/** Nothing scrolls sideways or sticks out of the screen, and no two controls overlap. */
+async function fits(page, where) {
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${where.replaceAll(' ', '-')}.png`), fullPage: true });
+  const problems = await page.evaluate(() => {
+    const found = [];
+    for (const el of [document.documentElement, ...document.querySelectorAll('.app-scrollport, .lm-dialog')]) {
+      if (el.scrollWidth - el.clientWidth > 1) found.push(`sideways scroll in ${el.className}`);
+    }
+    const root = document.querySelector('.lm-dialog') ?? document.querySelector('.portal-page--panel');
+    const controls = [...root.querySelectorAll('a[href], button, input, textarea, select')]
+      .filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'
+        && el.getBoundingClientRect().width > 1 && !el.closest('.code-input') && !el.matches('.admin-password-toggle'));
+    const name = (el) => el.dataset.testid || el.getAttribute('aria-label') || el.textContent.trim().slice(0, 30) || el.id;
+    controls.forEach((el, index) => {
+      const a = el.getBoundingClientRect();
+      if (a.left < -1 || a.right > window.innerWidth + 1) found.push(`${name(el)} is cut off`);
+      for (const other of controls.slice(index + 1)) {
+        if (el.contains(other) || other.contains(el)) continue;
+        const b = other.getBoundingClientRect();
+        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1
+          && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) found.push(`${name(el)} overlaps ${name(other)}`);
+      }
+    });
+    return found;
+  });
+  assert.deepEqual(problems, [], where);
+}
+
+async function signedIn(t, viewport, email = 'asha@example.com') {
+  const context = await browser.newContext({ viewport });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  page.setDefaultTimeout(20_000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(`${appUrl}/portals/agent-login`);
+  await page.getByTestId('input-agent-email').fill(email);
+  await page.getByTestId('input-agent-password').fill('a long agent password');
+  await page.getByTestId('button-agent-login').click();
+  await page.getByTestId('text-agent-welcome').waitFor();
+  return { context, page, errors };
+}
+
+const openFromMenu = async (page, item) => {
+  await page.getByRole('menu').waitFor({ state: 'detached' });
+  await page.getByTestId('button-agent-profile').click();
+  await page.getByTestId(item).click();
+};
+
+const lastCode = async (to) => {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const found = codes.findLast(([recipient]) => recipient === to);
+    if (found) return found[1];
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`no code for ${to}`);
+};
+
+test('signed-out visitors are sent to sign-in from every view', { timeout: 60_000 }, async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  for (const [from, to] of [['', ''], ['/sessions', ''], ['/profile', ''], ['/training', '?next=training'], ['#training', '?next=training']]) {
+    await page.goto(`${appUrl}/portals/agent${from}`);
+    await page.waitForURL(`${appUrl}/portals/agent-login${to}`);
+  }
+});
+
+test('the views are reached from the bar and menu, by mouse or keyboard', { timeout: 90_000 }, async (t) => {
+  const { context, page, errors } = await signedIn(t, { width: 1366, height: 800 });
+  const only = async (present) => {
+    for (const id of ['text-agent-welcome', 'section-training', 'list-agent-sessions', 'section-profile-email']) {
+      await page.getByTestId(id).waitFor({ state: id === present ? 'visible' : 'detached' });
+    }
+  };
+  await only('text-agent-welcome');
+  const training = page.getByTestId('link-agent-training');
+  await training.click();
+  await only('section-training');
+  assert.equal(await training.getAttribute('aria-current'), 'page');
+  await page.reload();
+  await only('section-training');
+  await page.getByTestId('button-agent-profile').focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menu').waitFor();
+  assert.deepEqual((await page.getByRole('menuitem').allTextContents()).map((text) => text.trim()),
+    ['My profile', 'Sessions', 'Change password', 'Sign out']);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(() => document.activeElement.dataset.testid === 'menu-agent-sessions');
+  await page.keyboard.press('Enter');
+  await page.waitForURL(`${appUrl}/portals/agent/sessions`);
+  await only('list-agent-sessions');
+  assert.equal(await training.getAttribute('aria-current'), null);
+  await openFromMenu(page, 'menu-agent-profile');
+  await only('section-profile-email');
+  await page.goBack();
+  await only('list-agent-sessions');
+  await page.goBack();
+  await only('section-training');
+  await page.goForward();
+  await only('list-agent-sessions');
+  await page.getByTestId('link-agent-home').click();
+  await only('text-agent-welcome');
+  // An older link to the section on the home page.
+  await page.goto('about:blank');
+  await page.goto(`${appUrl}/portals/agent#training`);
+  await page.waitForURL(`${appUrl}/portals/agent/training`);
+
+  const bell = page.getByTestId('button-agent-notifications');
+  assert.equal((await bell.textContent()).trim(), '', 'no unread badge');
+  await bell.focus();
+  await page.keyboard.press('Enter');
+  await page.getByTestId('panel-agent-notifications').getByText('No notifications yet').waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('panel-agent-notifications').waitFor({ state: 'detached' });
+  assert.equal(await bell.evaluate((el) => el === document.activeElement), true);
+  assert.deepEqual(errors, []);
+});
+
+test('an agent edits their details, issues, mobile number and email', { timeout: 120_000 }, async (t) => {
+  // Issues are added as the superadmin would.
+  const adminContext = await browser.newContext();
+  t.after(() => adminContext.close());
+  await adminContext.addCookies([{ name: 'hablar_admin', value: token, domain: '127.0.0.1', path: '/api/auth' }]);
+  const issue = await adminContext.request.post(`${appUrl}/api/auth/issues`, {
+    headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { name: 'Feeling stuck' },
+  });
+  assert.equal(issue.status(), 201, await issue.text());
+
+  const { page, errors } = await signedIn(t, { width: 1366, height: 800 });
+  await openFromMenu(page, 'menu-agent-profile');
+  await page.getByTestId('input-agent-name').fill('Asha Rao');
+  await page.getByTestId('input-agent-about').fill('');
+  await page.getByTestId('button-profile-save').click();
+  await page.getByText('Tell us about yourself and why you want to be an agent.', { exact: true }).last().waitFor();
+  await page.getByTestId('input-agent-about').fill('I listen with patience.');
+  await page.getByTestId('button-profile-save').click();
+  await page.getByTestId('status-profile-saved').waitFor();
+
+  await page.getByRole('checkbox', { name: 'Feeling stuck' }).check();
+  await page.getByTestId('button-profile-issues-save').click();
+  await page.getByTestId('status-profile-issues').waitFor();
+  await page.reload();
+  assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).isChecked(), true);
+  assert.equal(await page.getByTestId('input-agent-name').inputValue(), 'Asha Rao');
+  await page.getByTestId('button-profile-issues-clear').click();
+  await page.getByTestId('button-profile-issues-save').click();
+  await page.getByTestId('status-profile-issues').waitFor();
+  await page.reload();
+  assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).isChecked(), false);
+
+  await page.getByTestId('button-profile-mobile-change').click();
+  await page.getByTestId('input-profile-mobile').fill('98123 45678');
+  await page.getByTestId('button-profile-mobile-submit').click();
+  const sent = page.getByTestId('text-profile-mobile-sent');
+  await sent.getByText('to your email address, asha@example.com').waitFor();
+  assert.doesNotMatch(await page.getByTestId('section-profile-mobile').textContent(), /verif/i);
+  const mobileCode = await lastCode('asha@example.com');
+  await page.getByTestId('input-profile-mobile-code').fill(mobileCode === '000000' ? '111111' : '000000');
+  await page.getByTestId('text-profile-mobile-error').getByText('That code is not correct').waitFor();
+  await page.waitForFunction(() => document.querySelector('[data-testid="input-profile-mobile-code"]').value === '');
+  await page.getByTestId('input-profile-mobile-code').fill(mobileCode);
+  await page.getByTestId('status-profile-mobile').waitFor();
+  assert.match(await page.getByTestId('text-profile-mobile').textContent(), /9812345678/);
+
+  await page.getByTestId('button-profile-email-change').click();
+  await page.getByTestId('input-profile-email').fill('asha.rao@example.com');
+  await page.getByTestId('button-profile-email-submit').click();
+  await page.getByTestId('text-profile-email-sent').waitFor();
+  assert.equal(await page.getByTestId('text-profile-email').textContent(), 'asha@example.com');
+  await page.getByTestId('input-profile-email-code').fill(await lastCode('asha.rao@example.com'));
+  await page.getByTestId('status-profile-email').waitFor();
+  assert.equal(await page.getByTestId('text-profile-email').textContent(), 'asha.rao@example.com');
+
+  const listed = await (await adminContext.request.get(`${appUrl}/api/auth/agents`)).json();
+  const asha = listed.items.find((item) => item.email === 'asha.rao@example.com');
+  assert.deepEqual([asha.name, asha.mobile, asha.updatedBy], ['Asha Rao', '+919812345678', 'Agent']);
+  await page.getByTestId('link-agent-home').click();
+  await page.getByRole('heading', { name: 'Welcome, Asha Rao' }).waitFor();
+  assert.deepEqual(errors, []);
+});
+
+for (const [device, width, height] of [['small-phone', 320, 640], ['phone', 390, 800], ['tablet', 820, 1100], ['wide', 1920, 1000]]) {
+  test(`every view fits a ${device} screen and uses its width`, { timeout: 90_000 }, async (t) => {
+    const { page, errors } = await signedIn(t, { width, height }, 'ravi@example.com');
+    const wide = async (where) => {
+      for (const selector of ['.ap-bar', '.agent-panel-card']) {
+        const box = await page.locator(selector).boundingBox();
+        assert.ok(box.width >= width - 40, `${where} ${selector} is ${box.width}px of ${width}px`);
+      }
+      await fits(page, `${device} ${where}`);
+    };
+    await wide('home');
+    await page.getByTestId('link-agent-training').click();
+    await page.getByTestId('section-training').getByRole('heading', { name: 'My training' }).waitFor();
+    await page.getByText('Loading your training…').waitFor({ state: 'detached' });
+    await wide('training');
+    await openFromMenu(page, 'menu-agent-sessions');
+    await page.getByTestId('list-agent-sessions').waitFor();
+    await wide('sessions');
+    await openFromMenu(page, 'menu-agent-profile');
+    await page.getByTestId('section-profile-issues').waitFor();
+    await page.getByTestId('button-profile-email-change').click();
+    await page.getByTestId('button-profile-mobile-change').click();
+    await wide('profile');
+    await openFromMenu(page, 'menu-agent-change-password');
+    await page.getByTestId('dialog-agent-password').waitFor();
+    await page.waitForTimeout(300);
+    await fits(page, `${device} password`);
+    await page.getByTestId('button-agent-cancel-password').click();
+    await page.getByTestId('button-agent-notifications').click();
+    const panel = await page.getByTestId('panel-agent-notifications').boundingBox();
+    assert.ok(panel.x >= 0 && panel.x + panel.width <= width, `${device} notifications panel is cut off`);
+    assert.deepEqual(errors, []);
+  });
+}

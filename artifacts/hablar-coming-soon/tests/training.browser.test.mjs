@@ -211,7 +211,7 @@ for (const [device, viewport, agent] of [['desktop', DESKTOP, 'asha'], ['phone',
     await page.getByTestId('input-agent-email').fill(`${agent}@example.com`);
     await page.getByTestId('input-agent-password').fill('a long agent password');
     await page.getByTestId('button-agent-login').click();
-    await page.waitForURL(`${appUrl}/portals/agent#training`);
+    await page.waitForURL(`${appUrl}/portals/agent/training`);
     await page.getByText('0 of 2 completed').waitFor();
     await shot(page, `${device}-portal`);
 

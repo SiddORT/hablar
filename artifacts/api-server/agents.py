@@ -47,7 +47,34 @@ MISSING_CONSENT = "Please consent to the processing of your personal details to 
 INDIA = timezone(timedelta(hours=5, minutes=30))
 
 
-class AgentInput(BaseModel):
+class AgentEmailInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = Field(max_length=254)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalized_email(cls, value):
+        return value.strip().lower() if isinstance(value, str) else value
+
+
+class AgentMobileInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mobileCountry: str = Field(pattern=r"^[a-z]{2}$")
+    mobile: str = Field(max_length=16)
+
+    @field_validator("mobile")
+    @classmethod
+    def international_mobile(cls, value):
+        if not MOBILE_PATTERN.fullmatch(value) or (value.startswith("+91") and len(value) != 13):
+            raise ValueError("Enter a valid mobile number with its country code.")
+        return value
+
+
+class AgentDetailsInput(BaseModel):
+    """Everything about an agent except how to reach them."""
+
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1, max_length=100)
@@ -60,9 +87,6 @@ class AgentInput(BaseModel):
     state: str = Field(default="", max_length=100)
     addressLine1: str = Field(min_length=1, max_length=200)
     addressLine2: str = Field(default="", max_length=200)
-    email: EmailStr = Field(max_length=254)
-    mobileCountry: str = Field(pattern=r"^[a-z]{2}$")
-    mobile: str = Field(max_length=16)
     # Public registration also requires it; the superadmin may leave it blank.
     about: str = Field(default="", max_length=1000)
 
@@ -71,11 +95,6 @@ class AgentInput(BaseModel):
     @classmethod
     def trimmed(cls, value):
         return value.strip() if isinstance(value, str) else value
-
-    @field_validator("email", mode="before")
-    @classmethod
-    def normalized_email(cls, value):
-        return value.strip().lower() if isinstance(value, str) else value
 
     @field_validator("dateOfBirth")
     @classmethod
@@ -96,12 +115,8 @@ class AgentInput(BaseModel):
             raise ValueError("Enter a six-digit Indian pincode.")
         return self
 
-    @field_validator("mobile")
-    @classmethod
-    def international_mobile(cls, value):
-        if not MOBILE_PATTERN.fullmatch(value) or (value.startswith("+91") and len(value) != 13):
-            raise ValueError("Enter a valid mobile number with its country code.")
-        return value
+class AgentInput(AgentDetailsInput, AgentEmailInput, AgentMobileInput):
+    """A whole agent record, as registration and the superadmin give it."""
 
 
 class AgentRegistrationInput(AgentInput):
@@ -138,7 +153,7 @@ def age_on(born: date, today: date) -> int:
     return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
 
 
-async def resolved(payload: AgentInput) -> dict:
+async def resolved(payload: AgentDetailsInput) -> dict:
     """The fields to store. An Indian pincode is checked and fills a blank city or state."""
     # Birthdays are counted by the date in India, whatever the server's time zone.
     if age_on(payload.dateOfBirth, datetime.now(INDIA).date()) < MINIMUM_AGE:
@@ -162,12 +177,13 @@ def agent(row, names, invited={}, password_set={}, invitation_expiries={}, expir
           expiring_soon_invitations=set()):
     # Admin-added agents from before creators were recorded keep showing "Admin".
     creator = "Self-registered" if row["source"] == "self" else names.get(row["created_by"]) or "Admin"
+    updater = "Agent" if row["updated_by_agent"] else names.get(row["updated_by"])
     changed = row["updated_at"] != row["created_at"]
     data = {field: value for field, value in decrypt("agents", row).items() if value is not None}
     # Agents added before the question existed have no answer.
     return {"id": str(row["id"]), "about": "", **data, "source": row["source"],
             "status": row["status"], "createdAt": row["created_at"].isoformat(),
-            "createdBy": creator, "updatedBy": names.get(row["updated_by"]),
+            "createdBy": creator, "updatedBy": updater,
             "updatedAt": row["updated_at"].isoformat() if changed else None,
             "lastInvitedAt": invited.get(row["id"]),
             "passwordSetAt": password_set.get(row["id"]),
@@ -273,7 +289,8 @@ async def update_agent(id: UUID, request: Request, payload: AgentInput):
         previous = await conn.fetchval("SELECT email_lookup_hash FROM agents WHERE id=$1 FOR UPDATE", id)
         keys = lookups(data)
         # Editing never changes how the agent was added or whether they are active.
-        row = await update_record(conn, "agents", id, data, ",updated_at=now()", **keys, updated_by=actor)
+        row = await update_record(conn, "agents", id, data, ",updated_at=now()", **keys, updated_by=actor,
+                                  updated_by_agent=False)
         # A link sent to the old address must stop working.
         if previous is not None and bytes(previous) != keys["email_lookup_hash"]:
             await invalidate_invitation(conn, id)
@@ -287,7 +304,8 @@ async def set_agent_status(id: UUID, request: Request, payload: AgentStatusInput
     require_intent(request)
     async def write(conn, actor):
         row = await conn.fetchrow(
-            "UPDATE agents SET status=$2,updated_by=$3,updated_at=now() WHERE id=$1 RETURNING *",
+            "UPDATE agents SET status=$2,updated_by=$3,updated_by_agent=false,updated_at=now() "
+            "WHERE id=$1 RETURNING *",
             id, payload.status, actor)
         if row and payload.status == "Inactive":
             await invalidate_invitation(conn, id)

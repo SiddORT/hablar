@@ -1863,6 +1863,149 @@ paths:
         "403": {description: "Same-origin intent required"}
         "404": {description: "Not found"}
         "409": {description: "Inactive agent or nothing assigned"}
+  /agent/profile:
+    get:
+      operationId: getMyProfile
+      tags: [agents]
+      summary: "The signed-in agent's details and chosen issues"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MyProfile"}
+        "401": {description: No active agent session}
+    put:
+      operationId: updateMyProfile
+      tags: [agents]
+      summary: "Change name, date of birth, address and introduction"
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MyProfileInput"}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MyProfile"}
+        "401": {description: No active agent session}
+        "403": {description: Same-origin intent required}
+        "422": {description: "Details not acceptable"}
+  /agent/profile/issues:
+    put:
+      operationId: chooseMyIssues
+      tags: [agents]
+      summary: "Choose the issues to take calls for"
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MyIssueChoicesInput"}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MyProfile"}
+        "401": {description: No active agent session}
+        "403": {description: Same-origin intent required}
+        "422": {description: "An issue is no longer available"}
+  /agent/profile/email-code:
+    post:
+      operationId: requestMyEmailCode
+      tags: [agents]
+      summary: "Email a code to a new address"
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MyEmailInput"}
+      responses:
+        "202":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentSignInCodeSent"}
+        "401": {description: No active agent session}
+        "403": {description: Same-origin intent required}
+        "422": {description: "Not a new value"}
+        "429": {description: "Resend wait or request limit reached"}
+        "503": {description: "The code could not be emailed"}
+  /agent/profile/email:
+    put:
+      operationId: changeMyEmail
+      tags: [agents]
+      summary: "Save a new email address with its code"
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MyEmailChangeInput"}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MyProfile"}
+        "401": {description: No active agent session}
+        "403": {description: Same-origin intent required}
+        "409": {description: "Already registered to another agent"}
+        "422": {description: "Wrong, expired, used or locked code"}
+  /agent/profile/mobile-code:
+    post:
+      operationId: requestMyMobileCode
+      tags: [agents]
+      summary: "Email a code to the current address to approve a new mobile number"
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MyMobileInput"}
+      responses:
+        "202":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentSignInCodeSent"}
+        "401": {description: No active agent session}
+        "403": {description: Same-origin intent required}
+        "422": {description: "Not a new value"}
+        "429": {description: "Resend wait or request limit reached"}
+        "503": {description: "The code could not be emailed"}
+  /agent/profile/mobile:
+    put:
+      operationId: changeMyMobile
+      tags: [agents]
+      summary: "Save a new mobile number with the emailed code"
+      parameters:
+        - $ref: "#/components/parameters/AgentIntent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MyMobileChangeInput"}
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MyProfile"}
+        "401": {description: No active agent session}
+        "403": {description: Same-origin intent required}
+        "409": {description: "Already registered to another agent"}
+        "422": {description: "Wrong, expired, used or locked code"}
   /agent/training:
     get:
       operationId: getMyTraining
@@ -2249,6 +2392,88 @@ components:
       required: [identifier]
       properties:
         identifier: {type: string, minLength: 1, maxLength: 254, description: Email address or mobile number}
+    MyProfileInput:
+      type: object
+      additionalProperties: false
+      required: [name, dateOfBirth, pincode, addressLine1, about]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        dateOfBirth: {type: string, format: date}
+        country: {type: string, maxLength: 100}
+        pincode: {type: string, maxLength: 20}
+        city: {type: string, maxLength: 100}
+        state: {type: string, maxLength: 100}
+        addressLine1: {type: string, minLength: 1, maxLength: 200}
+        addressLine2: {type: string, maxLength: 200}
+        about: {type: string, maxLength: 1000}
+    MyEmailInput:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: {type: string, format: email, maxLength: 254}
+    MyEmailChangeInput:
+      type: object
+      additionalProperties: false
+      required: [email, code]
+      properties:
+        email: {type: string, format: email, maxLength: 254}
+        code: {type: string, pattern: "^[0-9]{6}$"}
+    MyMobileInput:
+      type: object
+      additionalProperties: false
+      required: [mobileCountry, mobile]
+      properties:
+        mobileCountry: {type: string, pattern: "^[a-z]{2}$"}
+        mobile: {type: string, pattern: "^\\+[1-9][0-9]{7,14}$"}
+    MyMobileChangeInput:
+      type: object
+      additionalProperties: false
+      required: [mobileCountry, mobile, code]
+      properties:
+        mobileCountry: {type: string, pattern: "^[a-z]{2}$"}
+        mobile: {type: string, pattern: "^\\+[1-9][0-9]{7,14}$"}
+        code: {type: string, pattern: "^[0-9]{6}$"}
+    MyIssueChoicesInput:
+      type: object
+      additionalProperties: false
+      required: [issueIds]
+      properties:
+        issueIds:
+          maxItems: 500
+          type: array
+          items: {type: string, format: uuid}
+    MyProfileIssue:
+      type: object
+      additionalProperties: false
+      required: [id, name, description]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        description: {type: string}
+    MyProfile:
+      type: object
+      additionalProperties: false
+      required: [name, dateOfBirth, country, pincode, city, state, addressLine1, addressLine2, about, email, mobileCountry, mobile, issues, issueIds]
+      properties:
+        name: {type: string}
+        dateOfBirth: {type: string}
+        country: {type: string}
+        pincode: {type: string}
+        city: {type: string}
+        state: {type: string}
+        addressLine1: {type: string}
+        addressLine2: {type: string}
+        about: {type: string}
+        email: {type: string}
+        mobileCountry: {type: string}
+        mobile: {type: string}
+        issues:
+          type: array
+          items: {$ref: "#/components/schemas/MyProfileIssue"}
+        issueIds:
+          type: array
+          items: {type: string, format: uuid}
     AgentSignInCodeSent:
       type: object
       required: [message, resendAfterSeconds, expiresInMinutes]

@@ -419,6 +419,88 @@ export interface AgentSignInCodeRequestInput {
   identifier: string;
 }
 
+export interface MyProfileInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  dateOfBirth: string;
+  /** @maxLength 100 */
+  country?: string;
+  /** @maxLength 20 */
+  pincode: string;
+  /** @maxLength 100 */
+  city?: string;
+  /** @maxLength 100 */
+  state?: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  addressLine1: string;
+  /** @maxLength 200 */
+  addressLine2?: string;
+  /** @maxLength 1000 */
+  about: string;
+}
+
+export interface MyEmailInput {
+  /** @maxLength 254 */
+  email: string;
+}
+
+export interface MyEmailChangeInput {
+  /** @maxLength 254 */
+  email: string;
+  /** @pattern ^[0-9]{6}$ */
+  code: string;
+}
+
+export interface MyMobileInput {
+  /** @pattern ^[a-z]{2}$ */
+  mobileCountry: string;
+  /** @pattern ^\+[1-9][0-9]{7,14}$ */
+  mobile: string;
+}
+
+export interface MyMobileChangeInput {
+  /** @pattern ^[a-z]{2}$ */
+  mobileCountry: string;
+  /** @pattern ^\+[1-9][0-9]{7,14}$ */
+  mobile: string;
+  /** @pattern ^[0-9]{6}$ */
+  code: string;
+}
+
+export interface MyIssueChoicesInput {
+  /** @maxItems 500 */
+  issueIds: string[];
+}
+
+export interface MyProfileIssue {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface MyProfile {
+  name: string;
+  dateOfBirth: string;
+  country: string;
+  pincode: string;
+  city: string;
+  state: string;
+  addressLine1: string;
+  addressLine2: string;
+  about: string;
+  email: string;
+  mobileCountry: string;
+  mobile: string;
+  issues: MyProfileIssue[];
+  issueIds: string[];
+}
+
 export interface AgentSignInCodeSent {
   message: string;
   resendAfterSeconds: number;

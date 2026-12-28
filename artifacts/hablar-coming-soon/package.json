@@ -11,6 +11,7 @@
     "test:seo": "node --test tests/seo.test.mjs",
     "test:agent-registration": "node --test tests/agent-registration.browser.test.mjs",
     "test:agent-sessions": "node --test tests/agent-sessions.browser.test.mjs",
+    "test:agent-profile": "node --test tests/agent-profile.browser.test.mjs",
     "test:listener-registration": "node --test tests/listener-registration.browser.test.mjs",
     "test:training": "node --test tests/training.browser.test.mjs",
     "test:caller-sign-in": "node --test tests/caller-sign-in.browser.test.mjs",

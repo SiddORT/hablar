@@ -3005,6 +3005,251 @@ export const ResendTrainingEmailResponse = zod.object({
 
 
 /**
+ * @summary The signed-in agent's details and chosen issues
+ */
+export const GetMyProfileResponse = zod.object({
+  "name": zod.string(),
+  "dateOfBirth": zod.string(),
+  "country": zod.string(),
+  "pincode": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "addressLine1": zod.string(),
+  "addressLine2": zod.string(),
+  "about": zod.string(),
+  "email": zod.string(),
+  "mobileCountry": zod.string(),
+  "mobile": zod.string(),
+  "issues": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "description": zod.string()
+})),
+  "issueIds": zod.array(zod.string().uuid())
+})
+
+
+/**
+ * @summary Change name, date of birth, address and introduction
+ */
+export const UpdateMyProfileHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const updateMyProfileBodyNameMax = 100;
+
+export const updateMyProfileBodyCountryMax = 100;
+
+export const updateMyProfileBodyPincodeMax = 20;
+
+export const updateMyProfileBodyCityMax = 100;
+
+export const updateMyProfileBodyStateMax = 100;
+
+export const updateMyProfileBodyAddressLine1Max = 200;
+
+export const updateMyProfileBodyAddressLine2Max = 200;
+
+export const updateMyProfileBodyAboutMax = 1000;
+
+
+
+export const UpdateMyProfileBody = zod.object({
+  "name": zod.string().min(1).max(updateMyProfileBodyNameMax),
+  "dateOfBirth": zod.coerce.date(),
+  "country": zod.string().max(updateMyProfileBodyCountryMax).optional(),
+  "pincode": zod.string().max(updateMyProfileBodyPincodeMax),
+  "city": zod.string().max(updateMyProfileBodyCityMax).optional(),
+  "state": zod.string().max(updateMyProfileBodyStateMax).optional(),
+  "addressLine1": zod.string().min(1).max(updateMyProfileBodyAddressLine1Max),
+  "addressLine2": zod.string().max(updateMyProfileBodyAddressLine2Max).optional(),
+  "about": zod.string().max(updateMyProfileBodyAboutMax)
+})
+
+export const UpdateMyProfileResponse = zod.object({
+  "name": zod.string(),
+  "dateOfBirth": zod.string(),
+  "country": zod.string(),
+  "pincode": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "addressLine1": zod.string(),
+  "addressLine2": zod.string(),
+  "about": zod.string(),
+  "email": zod.string(),
+  "mobileCountry": zod.string(),
+  "mobile": zod.string(),
+  "issues": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "description": zod.string()
+})),
+  "issueIds": zod.array(zod.string().uuid())
+})
+
+
+/**
+ * @summary Choose the issues to take calls for
+ */
+export const ChooseMyIssuesHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const chooseMyIssuesBodyIssueIdsMax = 500;
+
+
+
+export const ChooseMyIssuesBody = zod.object({
+  "issueIds": zod.array(zod.string().uuid()).max(chooseMyIssuesBodyIssueIdsMax)
+})
+
+export const ChooseMyIssuesResponse = zod.object({
+  "name": zod.string(),
+  "dateOfBirth": zod.string(),
+  "country": zod.string(),
+  "pincode": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "addressLine1": zod.string(),
+  "addressLine2": zod.string(),
+  "about": zod.string(),
+  "email": zod.string(),
+  "mobileCountry": zod.string(),
+  "mobile": zod.string(),
+  "issues": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "description": zod.string()
+})),
+  "issueIds": zod.array(zod.string().uuid())
+})
+
+
+/**
+ * @summary Email a code to a new address
+ */
+export const RequestMyEmailCodeHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const requestMyEmailCodeBodyEmailMax = 254;
+
+
+
+export const RequestMyEmailCodeBody = zod.object({
+  "email": zod.string().email().max(requestMyEmailCodeBodyEmailMax)
+})
+
+export const RequestMyEmailCodeResponse = zod.object({
+  "message": zod.string(),
+  "resendAfterSeconds": zod.number().int(),
+  "expiresInMinutes": zod.number().int()
+})
+
+
+/**
+ * @summary Save a new email address with its code
+ */
+export const ChangeMyEmailHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const changeMyEmailBodyEmailMax = 254;
+
+export const changeMyEmailBodyCodeRegExp = new RegExp('^[0-9]{6}$');
+
+
+export const ChangeMyEmailBody = zod.object({
+  "email": zod.string().email().max(changeMyEmailBodyEmailMax),
+  "code": zod.string().regex(changeMyEmailBodyCodeRegExp)
+})
+
+export const ChangeMyEmailResponse = zod.object({
+  "name": zod.string(),
+  "dateOfBirth": zod.string(),
+  "country": zod.string(),
+  "pincode": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "addressLine1": zod.string(),
+  "addressLine2": zod.string(),
+  "about": zod.string(),
+  "email": zod.string(),
+  "mobileCountry": zod.string(),
+  "mobile": zod.string(),
+  "issues": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "description": zod.string()
+})),
+  "issueIds": zod.array(zod.string().uuid())
+})
+
+
+/**
+ * @summary Email a code to the current address to approve a new mobile number
+ */
+export const RequestMyMobileCodeHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const requestMyMobileCodeBodyMobileCountryRegExp = new RegExp('^[a-z]{2}$');
+export const requestMyMobileCodeBodyMobileRegExp = new RegExp('^\\+[1-9][0-9]{7,14}$');
+
+
+export const RequestMyMobileCodeBody = zod.object({
+  "mobileCountry": zod.string().regex(requestMyMobileCodeBodyMobileCountryRegExp),
+  "mobile": zod.string().regex(requestMyMobileCodeBodyMobileRegExp)
+})
+
+export const RequestMyMobileCodeResponse = zod.object({
+  "message": zod.string(),
+  "resendAfterSeconds": zod.number().int(),
+  "expiresInMinutes": zod.number().int()
+})
+
+
+/**
+ * @summary Save a new mobile number with the emailed code
+ */
+export const ChangeMyMobileHeader = zod.object({
+  "X-Hablar-Intent": zod.enum(['agent'])
+})
+
+export const changeMyMobileBodyMobileCountryRegExp = new RegExp('^[a-z]{2}$');
+export const changeMyMobileBodyMobileRegExp = new RegExp('^\\+[1-9][0-9]{7,14}$');
+export const changeMyMobileBodyCodeRegExp = new RegExp('^[0-9]{6}$');
+
+
+export const ChangeMyMobileBody = zod.object({
+  "mobileCountry": zod.string().regex(changeMyMobileBodyMobileCountryRegExp),
+  "mobile": zod.string().regex(changeMyMobileBodyMobileRegExp),
+  "code": zod.string().regex(changeMyMobileBodyCodeRegExp)
+})
+
+export const ChangeMyMobileResponse = zod.object({
+  "name": zod.string(),
+  "dateOfBirth": zod.string(),
+  "country": zod.string(),
+  "pincode": zod.string(),
+  "city": zod.string(),
+  "state": zod.string(),
+  "addressLine1": zod.string(),
+  "addressLine2": zod.string(),
+  "about": zod.string(),
+  "email": zod.string(),
+  "mobileCountry": zod.string(),
+  "mobile": zod.string(),
+  "issues": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "description": zod.string()
+})),
+  "issueIds": zod.array(zod.string().uuid())
+})
+
+
+/**
  * @summary The signed-in agent’s assigned training
  */
 export const GetMyTrainingResponse = zod.object({

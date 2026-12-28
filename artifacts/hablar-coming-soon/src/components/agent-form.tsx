@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { getPincode, type Agent, type AgentInput } from '@workspace/api-client-react';
+import { getPincode, type AgentInput } from '@workspace/api-client-react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { CountryPicker, phoneCountries } from '@/components/country-picker';
 import { FormStepHeading, useFormSteps } from '@/components/form-steps';
@@ -32,6 +32,23 @@ export function formatMobile(mobile: string, iso2: string) {
   return national === mobile ? mobile : `+${dialCode(iso2)} ${national}`;
 }
 
+/** The typed number with its country code. */
+export function fullMobile(value: string, iso2: string) {
+  const typed = value.trim();
+  const digits = typed.replace(/\D/g, '');
+  return typed.startsWith('+') ? `+${digits}` : `+${dialCode(iso2)}${digits}`;
+}
+
+/** Why the typed mobile number cannot be accepted, or null. */
+export function mobileProblem(value: string, iso2: string) {
+  const dial = dialCode(iso2);
+  const mobile = fullMobile(value, iso2);
+  if (!/^[\d\s().+-]+$/.test(value.trim()) || !/^\+[1-9]\d{7,14}$/.test(mobile) || !mobile.startsWith(`+${dial}`)) {
+    return 'Enter a valid mobile number for the chosen country code.';
+  }
+  return dial === '91' && mobile.length !== 13 ? 'Enter a 10-digit Indian mobile number.' : null;
+}
+
 export function today() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -45,7 +62,9 @@ export function ageFrom(dateOfBirth: string): number | null {
 }
 
 type Props = {
-  agent?: Agent;
+  agent?: AgentInput;
+  /** An agent's own profile: email and mobile are changed elsewhere, each with a code. */
+  hideContact?: boolean;
   /** Resolves to a message to show, or null when nothing needs to be shown. */
   onSubmit: (input: AgentInput, password: string) => Promise<string | null>;
   actions: (saving: boolean) => ReactNode;
@@ -62,7 +81,7 @@ type Props = {
 const STEPS = ['About you', 'Address'];
 
 /** The one set of agent fields, shared by public registration and the admin workspace. */
-export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, choosePassword, twoStep }: Props) {
+export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, choosePassword, twoStep, hideContact }: Props) {
   const [values, setValues] = useState(() => ({
     name: agent?.name ?? '',
     dateOfBirth: agent?.dateOfBirth ?? '',
@@ -191,12 +210,6 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   const text = (value: string) => value.trim();
   const problem = (field: string, message: string): Invalid => ({ field, message });
 
-  function mobileNumber() {
-    const typed = text(values.mobile);
-    const digits = typed.replace(/\D/g, '');
-    return typed.startsWith('+') ? `+${digits}` : `+${dialCode(values.mobileCountry)}${digits}`;
-  }
-
   function identityProblem() {
     if (!text(values.name)) return problem('name', 'Enter the full name.');
     const years = ageFrom(values.dateOfBirth);
@@ -222,13 +235,11 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
   }
 
   function contactProblem() {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text(values.email))) return problem('email', 'Enter a valid email address.');
-    const dial = dialCode(values.mobileCountry);
-    const mobile = mobileNumber();
-    if (!/^[\d\s().+-]+$/.test(text(values.mobile)) || !/^\+[1-9]\d{7,14}$/.test(mobile) || !mobile.startsWith(`+${dial}`)) {
-      return problem('mobile', 'Enter a valid mobile number for the chosen country code.');
+    if (!hideContact) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text(values.email))) return problem('email', 'Enter a valid email address.');
+      const wrong = mobileProblem(values.mobile, values.mobileCountry);
+      if (wrong) return problem('mobile', wrong);
     }
-    if (dial === '91' && mobile.length !== 13) return problem('mobile', 'Enter a 10-digit Indian mobile number.');
     if (!inDialog && !text(values.about)) return problem('about', 'Tell us about yourself and why you want to be an agent.');
     return null;
   }
@@ -248,7 +259,7 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
     name: text(values.name), dateOfBirth: values.dateOfBirth, country: values.country, pincode: text(values.pincode),
     city: text(values.city), state: text(values.state),
     addressLine1: text(values.addressLine1), addressLine2: text(values.addressLine2),
-    email: text(values.email), mobileCountry: values.mobileCountry, mobile: mobileNumber(),
+    email: text(values.email), mobileCountry: values.mobileCountry, mobile: fullMobile(values.mobile, values.mobileCountry),
     about: text(values.about),
   });
 
@@ -381,6 +392,7 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
 
   const contactFields = (
     <>
+      {!hideContact && <>
       <div className="agent-field agent-field--wide agent-field--email">
         <label htmlFor="agent-email">Email</label>
         <input {...typed('email')} type="email" maxLength={254} autoComplete={inDialog ? 'off' : 'email'} required />
@@ -392,6 +404,7 @@ export function AgentForm({ agent, onSubmit, actions, inDialog, requireConsent, 
           <input {...typed('mobile')} type="tel" maxLength={24} autoComplete={inDialog ? 'off' : 'tel-national'} required />
         </div>
       </div>
+      </>}
       <div className="agent-field agent-field--wide">
         <label htmlFor="agent-about">Tell us about yourself and why you want to be an agent{inDialog && <span> (optional)</span>}</label>
         <textarea {...typed('about')} rows={twoStep ? 3 : 5} maxLength={ABOUT_LIMIT} required={!inDialog}

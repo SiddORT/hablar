@@ -133,9 +133,19 @@ async def mark_sent(conn, agent_id):
 
 
 async def invalidate_invitation(conn, agent_id):
-    """Cancel anything already emailed that could still be used: the link and any sign-in code."""
+    """Cancel anything already emailed that could still be used: the link and every code."""
     await conn.execute("UPDATE agent_invitations SET token_hash=NULL WHERE id=$1", agent_id)
     await clear_sign_in_codes(conn, agent_id)
+    # The rows stay, so cancelling a code does not reset the resend limits.
+    await conn.execute(
+        "UPDATE agent_profile_codes SET code_digest=NULL,expires_at=NULL "
+        "WHERE email_lookup_hash=ANY($1::bytea[])",
+        [profile_code_address(kind, agent_id) for kind in ("email", "mobile")])
+
+
+def profile_code_address(kind, agent_id):
+    """The row holding an agent's code and limits for changing their email or mobile."""
+    return lookup("agent-profile-code-request", f"{kind}:{agent_id}")
 
 
 async def clear_sign_in_codes(conn, agent_id):

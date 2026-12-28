@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/auth/settings/coin-design", tags=["auth"])
 public_router = APIRouter(prefix="/api/coin-design", tags=["coin"])
 logger = logging.getLogger("hablar.settings")
 DEFAULT_DESIGN = "gold"
-Design = Literal["gold", "rainbow-ring", "petals", "glass"]
+Design = Literal["gold", "rainbow-ring", "petals", "glass", "rainbow-arrow"]
 
 
 class CoinDesignInput(BaseModel):

@@ -309,12 +309,13 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 .aw-coin-picker { display: grid; gap: 12px; min-width: 0; container-type: inline-size; }
 .aw-coin-picker fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .aw-coin-picker legend { margin-bottom: 10px; padding: 0; font-size: 13px; font-weight: 700; }
-.aw-coin-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.aw-coin-option { display: grid; justify-items: center; align-content: start; gap: 10px; min-width: 0; padding: 14px 6px; border: 2px solid var(--theme-border); border-radius: 18px; background: var(--theme-surface); text-align: center; cursor: pointer; }
+/* Wraps as five, three or two across; a short last row stays centred. */
+.aw-coin-options { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.aw-coin-option { flex: 0 0 calc((100% - 40px) / 5); display: grid; justify-items: center; align-content: start; gap: 10px; min-width: 0; padding: 14px 2px; border: 2px solid var(--theme-border); border-radius: 18px; background: var(--theme-surface); text-align: center; cursor: pointer; }
 .aw-coin-option:has(input:checked) { border-color: var(--theme-accent); background: var(--theme-accent-soft); }
 .aw-coin-option:has(input:checked) .cm-badge { background: var(--theme-surface); }
 .aw-coin-option:has(input:focus-visible) { outline: 3px solid var(--theme-focus); outline-offset: 2px; }
-.aw-coin-option-name { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 700; line-height: 1.35; }
+.aw-coin-option-name { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 13px; font-weight: 700; line-height: 1.35; }
 .aw-coin-option-name input { flex: none; margin: 0; accent-color: var(--theme-accent); }
 .aw-coin-picker > .aw-btn { justify-self: start; min-height: 44px; padding-inline: 20px; }
 .aw-coin-preview-dialog { width: min(520px, calc(100vw - 24px)); }
@@ -323,8 +324,11 @@ html .portal-page--admin .admin-card .contact-input[aria-invalid="true"] { borde
 .aw-coin-preview-stage .welcome__coins { margin-top: 4px; }
 .aw-coin-preview-note { margin: 12px 0 18px; text-align: center; }
 .aw-coin-preview-dialog .lm-dialog-actions { margin-top: 0; }
-@container (max-width: 520px) {
-  .aw-coin-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 680px) {
+  .aw-coin-option { flex-basis: calc((100% - 20px) / 3); }
+}
+@container (max-width: 420px) {
+  .aw-coin-option { flex-basis: calc((100% - 10px) / 2); }
 }
 .aw-settings-card-form { display: grid; gap: 16px; min-width: 0; }
 .aw-settings-card-form > .aw-muted { margin-top: -10px; }

@@ -834,7 +834,7 @@ test('the coin design picker marks the saved design, reports save results and ke
   await page.goto(`${appUrl}/admin/settings/signup-credit`, { waitUntil: 'networkidle' });
   await inUse('gold');
   assert.deepEqual((await page.getByRole('group', { name: 'Coin design' }).locator('.aw-coin-option-name').allInnerTexts()).map((text) => text.trim()),
-    ['Current Gold', 'Rainbow Ring', 'Colour Petals', 'Glass Token']);
+    ['Current Gold', 'Rainbow Ring', 'Colour Petals', 'Glass Token', 'Rainbow Arrow']);
 
   await page.getByRole('radio', { name: /Colour Petals/ }).check();
   await page.getByTestId('button-preview-coin-design').click();
@@ -865,13 +865,34 @@ test('the coin design picker marks the saved design, reports save results and ke
   await inUse('rainbow-ring');
   assert.ok(await page.getByRole('radio', { name: /Rainbow Ring/ }).isChecked());
 
+  await page.getByRole('radio', { name: /Rainbow Arrow/ }).check();
+  await page.getByTestId('button-preview-coin-design').click();
+  await preview.waitFor();
+  await preview.locator('[data-testid="hablar-coin"][data-design="rainbow-arrow"] svg image').waitFor();
+  await page.getByTestId('button-close-coin-preview').click();
+  await preview.waitFor({ state: 'detached' });
+  await inUse('rainbow-ring');
+  await page.getByTestId('button-save-coin-design').click();
+  await inUse('rainbow-arrow');
+  assert.deepEqual(sent.at(-1), { body: { design: 'rainbow-arrow' }, intent: 'admin' });
+  await page.reload({ waitUntil: 'networkidle' });
+  await inUse('rainbow-arrow');
+
+  const arrow = page.getByTestId('option-coin-rainbow-arrow');
+  const motion = () => arrow.evaluate((card) => ['.hablar-coin', 'svg', '.hablar-coin__shine', '.hablar-coin__sparkle']
+    .map((selector) => getComputedStyle(card.querySelector(selector)).animationName));
+  assert.deepEqual(await motion(), ['coin-flip', 'coin-float', 'coin-shine', 'coin-sparkle']);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.deepEqual(await motion(), ['none', 'none', 'none', 'none']);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
   for (const width of [1280, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const fit = await page.evaluate(() => ({
       page: document.documentElement.scrollWidth <= innerWidth,
       cards: [...document.querySelectorAll('.aw-coin-option')].every((card) => card.scrollWidth <= card.clientWidth),
     }));
-    assert.deepEqual(fit, { page: true, cards: true }, `the four designs fit at ${width}px`);
+    assert.deepEqual(fit, { page: true, cards: true }, `the five designs fit at ${width}px`);
     if (process.env.SCREENSHOT_DIR) {
       await page.waitForTimeout(1500);
       await page.locator('.aw-coin-picker').screenshot({ path: path.join(process.env.SCREENSHOT_DIR, `coins-${width}.png`) });

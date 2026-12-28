@@ -1409,13 +1409,13 @@ export const UpdateSystemSettingsResponse = zod.object({
  * @summary The chosen coin design and whether the saved value could be read
  */
 export const GetCoinDesignResponse = zod.object({
-  "design": zod.enum(['gold', 'rainbow-ring', 'petals', 'glass']),
+  "design": zod.enum(['gold', 'rainbow-ring', 'petals', 'glass', 'rainbow-arrow']),
   "available": zod.boolean()
 })
 
 
 export const GetCoinDesignSettingResponse = zod.object({
-  "design": zod.enum(['gold', 'rainbow-ring', 'petals', 'glass'])
+  "design": zod.enum(['gold', 'rainbow-ring', 'petals', 'glass', 'rainbow-arrow'])
 })
 
 
@@ -1424,11 +1424,11 @@ export const UpdateCoinDesignSettingHeader = zod.object({
 })
 
 export const UpdateCoinDesignSettingBody = zod.object({
-  "design": zod.enum(['gold', 'rainbow-ring', 'petals', 'glass'])
+  "design": zod.enum(['gold', 'rainbow-ring', 'petals', 'glass', 'rainbow-arrow'])
 })
 
 export const UpdateCoinDesignSettingResponse = zod.object({
-  "design": zod.enum(['gold', 'rainbow-ring', 'petals', 'glass']),
+  "design": zod.enum(['gold', 'rainbow-ring', 'petals', 'glass', 'rainbow-arrow']),
   "changed": zod.boolean()
 })
 

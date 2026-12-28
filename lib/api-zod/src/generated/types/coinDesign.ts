@@ -14,4 +14,5 @@ export const CoinDesign = {
   'rainbow-ring': 'rainbow-ring',
   petals: 'petals',
   glass: 'glass',
+  'rainbow-arrow': 'rainbow-arrow',
 } as const;

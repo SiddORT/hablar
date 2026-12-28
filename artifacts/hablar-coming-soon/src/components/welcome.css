@@ -14,12 +14,20 @@
 .hablar-coin-slot { display: inline-block; flex: none; }
 .hablar-coin svg { display: block; }
 .hablar-coin__shine { animation: coin-shine 3.2s 1.2s ease-in-out infinite; }
+/* The angled coin floats and tilts after its entrance; transforms only, so nothing around it moves. */
+.hablar-coin[data-design="rainbow-arrow"] svg { animation: coin-float 4.2s 1.2s ease-in-out infinite; }
+.hablar-coin__sparkle { opacity: 0; animation: coin-sparkle 2.8s 1.2s ease-in-out infinite; }
+.hablar-coin g:nth-of-type(3) > .hablar-coin__sparkle { animation-delay: 1.9s; }
+.hablar-coin g:nth-of-type(4) > .hablar-coin__sparkle { animation-delay: 2.6s; }
+.hablar-coin g:nth-of-type(5) > .hablar-coin__sparkle { animation-delay: 3.3s; }
+@keyframes coin-float { 0%, 100% { transform: none; } 50% { transform: perspective(600px) translateY(-4%) rotateY(-16deg) rotate(2deg); } }
+@keyframes coin-sparkle { 0%, 60%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 30% { opacity: 1; transform: scale(1) rotate(45deg); } }
 @keyframes welcome-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 @keyframes welcome-fall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(320px) rotate(540deg); } }
 @keyframes coin-flip { from { transform: rotateY(720deg) scale(.3); } to { transform: none; } }
 @keyframes coin-shine { 0%, 55% { translate: 0 0; } 100% { translate: 300px 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .welcome, .hablar-coin, .hablar-coin__shine { animation: none; }
+  .welcome, .hablar-coin, .hablar-coin__shine, .hablar-coin__sparkle, .hablar-coin[data-design="rainbow-arrow"] svg { animation: none; }
   .welcome__confetti { display: none; }
 }
 .caller-coins { display: grid; gap: 14px; margin-bottom: 14px; }

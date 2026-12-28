@@ -2705,7 +2705,7 @@ components:
           items: {type: string}
     CoinDesign:
       type: string
-      enum: [gold, rainbow-ring, petals, glass]
+      enum: [gold, rainbow-ring, petals, glass, rainbow-arrow]
     PublicCoinDesign:
       type: object
       additionalProperties: false

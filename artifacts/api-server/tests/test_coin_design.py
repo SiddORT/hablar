@@ -40,7 +40,7 @@ class CoinDesignTests(unittest.IsolatedAsyncioTestCase):
             for filename in ("0001_admin_auth.sql", "0002_languages.sql", "0003_issues.sql",
                             "0004_optional_issue_description.sql", "0007_agents.sql", "0008_audit_details.sql",
                             "0009_encrypted_columns.sql",
-                            "0027_coin_design.sql"):
+                            "0027_coin_design.sql", "0028_coin_design_rainbow_arrow.sql"):
                 await conn.execute((ROOT / "lib/db/drizzle" / filename).read_text())
                 if filename in CONVERSIONS:
                     await CONVERSIONS[filename](conn)
@@ -113,7 +113,7 @@ class CoinDesignTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.public(), (200, {"design": "gold", "available": True}))
         self.assertEqual(await self.request(), (200, {"design": "gold"}))
         self.assertEqual(await self.save("gold"), (200, {"design": "gold", "changed": False}))
-        for design in ("rainbow-ring", "petals", "glass", "gold"):
+        for design in ("rainbow-ring", "petals", "glass", "rainbow-arrow", "gold"):
             self.assertEqual(await self.save(design), (200, {"design": design, "changed": True}))
             self.assertEqual(await self.public(), (200, {"design": design, "available": True}))
             self.assertEqual(await self.request(), (200, {"design": design}))

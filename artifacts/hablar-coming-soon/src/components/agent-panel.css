@@ -45,18 +45,15 @@
 .ap-change-form.agent-form { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .ap-change-form .ap-note, .ap-change-form .form-status { margin: 0; }
 .ap-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-.ap-issues.aw-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ap-issues.aw-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .ap-issues legend { grid-column: 1 / -1; }
+.ap-issues .aw-choice { gap: 6px; padding: 8px; }
 .ap-issues .aw-choice input { flex: none; }
 .ap-issues .aw-choice span { min-width: 0; overflow-wrap: normal; word-break: normal; }
 .ap-issues small { display: block; color: var(--theme-muted); font-weight: 400; }
 @media (min-width: 900px) {
   .ap-me-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
-@media (max-width: 560px) {
-  .ap-issues.aw-choices { grid-template-columns: minmax(0, 1fr); }
-}
-
 .ap-dialog .admin-form { margin-top: 20px; }
 .ap-dialog .admin-password-field { margin-bottom: 12px; }
 html .ap-dialog .contact-input { width: 100%; border: 1px solid #a9a5b1; }
@@ -69,6 +66,9 @@ html .ap-dialog .contact-input { width: 100%; border: 1px solid #a9a5b1; }
   .ap-bar { width: calc(100% - 16px); }
   .portal-page--panel .admin-card { padding: 16px 14px; border-radius: 24px; }
   .ap-card { padding: 12px; }
+}
+@media (max-width: 359px) {
+  .ap-issues.aw-choices { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 340px) {
   .ap-logo { width: 68px; }

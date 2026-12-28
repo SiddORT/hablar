@@ -311,7 +311,7 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
   assert.deepEqual(errors, []);
 });
 
-for (const [device, width, height] of [['small-phone', 320, 640], ['phone', 390, 800], ['tablet', 820, 1100], ['wide', 1920, 1000]]) {
+for (const [device, width, height] of [['small-phone', 320, 640], ['phone', 390, 800], ['tablet', 820, 1100], ['desktop-narrow', 960, 1000], ['wide', 1920, 1000]]) {
   test(`every view fits a ${device} screen and uses its width`, { timeout: 90_000 }, async (t) => {
     const { page, errors } = await signedIn(t, { width, height }, 'ravi@example.com');
     const wide = async (where) => {
@@ -331,6 +331,16 @@ for (const [device, width, height] of [['small-phone', 320, 640], ['phone', 390,
     await wide('sessions');
     await openFromMenu(page, 'menu-agent-profile');
     await page.getByTestId('section-profile-issues').waitFor();
+    const issueLayout = await page.locator('.ap-issues').evaluate((fieldset) => {
+      const choices = [...fieldset.querySelectorAll('.aw-choice')];
+      const span = choices.find((choice) => choice.textContent.includes('Relationships'))?.querySelector('span');
+      return {
+        columns: new Set(choices.map((choice) => Math.round(choice.getBoundingClientRect().left))).size,
+        relationshipsFits: span ? span.scrollWidth <= span.clientWidth + 1 : false,
+      };
+    });
+    assert.equal(issueLayout.columns, width < 360 ? 1 : 2, `${device} issue choices should use the intended column count`);
+    assert.equal(issueLayout.relationshipsFits, true, `${device} “Relationships” label should fit without clipping`);
     await page.getByTestId('button-profile-email-change').click();
     await page.getByTestId('button-profile-mobile-change').click();
     await wide('profile');

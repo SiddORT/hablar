@@ -4,6 +4,7 @@ import { registerAgent, sendAgentCode, type AgentInput } from '@workspace/api-cl
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { AgentForm } from '@/components/agent-form';
 import { BrandLogo } from '@/components/brand-logo';
+import { CodeInput, holdCodeStatus, isCodeRejection, type CodeStatus } from '@/components/code-input';
 import { playCodeResult } from '@/components/code-result';
 import { PortalShell } from '@/components/portal-shell';
 import { WelcomeCelebration } from '@/components/welcome-celebration';
@@ -25,6 +26,7 @@ export default function AgentRegisterPage() {
   /** What the form last submitted; sent again with the code. */
   const [submitted, setSubmitted] = useState<{ input: AgentInput; password: string } | null>(null);
   const [code, setCode] = useState('');
+  const [codeStatus, setCodeStatus] = useState<CodeStatus>('idle');
   /** The address a usable code was last sent to. */
   const [sentTo, setSentTo] = useState('');
   const [minutes, setMinutes] = useState(10);
@@ -101,14 +103,15 @@ export default function AgentRegisterPage() {
     pending.current = false; setBusy('');
   }
 
-  async function verify(event: FormEvent) {
-    event.preventDefault();
+  async function verify(entered = code) {
     if (pending.current || !submitted) return;
-    if (!/^\d{6}$/.test(code)) { setError('Enter the six-digit code from the email.'); return; }
-    pending.current = true; setBusy('verify'); setError(''); setNotice('');
+    if (!/^\d{6}$/.test(entered)) { setError('Enter the six-digit code from the email.'); return; }
+    pending.current = true; setBusy('verify'); setError(''); setNotice(''); setCodeStatus('checking');
     try {
-      const result = await registerAgent({ ...submitted.input, consent: true, code, password: submitted.password });
+      const result = await registerAgent({ ...submitted.input, consent: true, code: entered, password: submitted.password });
       setConfirmation(result.message);
+      setCodeStatus('correct');
+      await holdCodeStatus();
       playCodeResult('success');
       go('done');
     } catch (failure) {
@@ -118,12 +121,16 @@ export default function AgentRegisterPage() {
         // The code is used up: go back so the details can be changed.
         setSentTo(''); setCode(''); setResendAt(0);
         go('details');
-      } else if (status === 422 && /\bcode\b/i.test(message)) {
-        playCodeResult('error');
       }
       setError(message);
+      if (status === 422 && isCodeRejection(message)) {
+        setCodeStatus('wrong');
+        await holdCodeStatus();
+        playCodeResult('error');
+        setCode('');
+      }
     } finally {
-      pending.current = false; setBusy('');
+      pending.current = false; setBusy(''); setCodeStatus('idle');
     }
   }
 
@@ -164,12 +171,12 @@ export default function AgentRegisterPage() {
                 )} />
               </div>
               {stage === 'code' && (
-                <form className="agent-form" onSubmit={verify} noValidate>
+                <form className="agent-form" onSubmit={(event) => { event.preventDefault(); void verify(); }} noValidate>
                   <div className="agent-field agent-field--wide">
                     <label htmlFor="agent-code">Verification code</label>
-                    <input id="agent-code" className="agent-input listener-code" value={code} inputMode="numeric" autoComplete="one-time-code" required
+                    <CodeInput id="agent-code" required value={code} status={codeStatus} busy={!!busy}
                       data-testid="input-agent-code" aria-invalid={!!error} aria-describedby={error ? 'agent-code-error' : undefined}
-                      onChange={(event) => { setCode(event.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }} />
+                      onChange={(next) => { setCode(next); setError(''); }} onComplete={(entered) => { void verify(entered); }} />
                   </div>
                   {error && <p id="agent-code-error" className="form-status form-status--error agent-field--wide" role="alert" data-testid="text-agent-form-error">{error}</p>}
                   <p className="agent-hint agent-field--wide" role="status" data-testid="text-agent-notice">{notice}</p>

@@ -43,6 +43,7 @@ after(async () => {
   await viteServer?.close();
 });
 
+const emptied = (page, testId) => page.waitForFunction((id) => document.querySelector(`[data-testid="${id}"]`)?.value === '', testId);
 const json = (body, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 test('caller sign-in artwork stays visible and within phone and tablet viewports', async (t) => {
@@ -128,11 +129,10 @@ test('a caller signs in with an emailed code, sees the balance and signs out', a
   await page.getByTestId('input-caller-email').fill('asha@example.com');
   await page.getByTestId('button-caller-code-submit').click();
   await page.getByTestId('input-caller-code').fill('000000');
-  await page.getByTestId('button-caller-code-submit').click();
   await page.getByTestId('animation-code-error').waitFor({ state: 'attached' });
   assert.equal(await page.getByTestId('text-code-result').innerText(), 'Wrong code.');
+  await emptied(page, 'input-caller-code');
   await page.getByTestId('input-caller-code').fill('123456');
-  await page.getByTestId('button-caller-code-submit').click();
   await page.getByRole('heading', { name: 'Welcome, Asha Rao' }).waitFor();
   await page.getByTestId('animation-code-success').waitFor({ state: 'attached' });
   assert.match(await page.getByTestId('text-caller-balance').innerText(), /50\s+HABLAR coins/);
@@ -176,11 +176,10 @@ test('a caller can request a replacement after a sign-in code expires', async (t
   await page.getByTestId('input-caller-email').fill('asha@example.com');
   await page.getByTestId('button-caller-code-submit').click();
   await page.getByTestId('input-caller-code').fill('123456');
-  await page.getByTestId('button-caller-code-submit').click();
 
   const rejection = page.getByRole('alert').getByText('That code is incorrect or has expired. Request a new code to continue.');
   await rejection.waitFor();
-  assert.equal(await page.getByTestId('input-caller-code').inputValue(), '');
+  await emptied(page, 'input-caller-code');
   const replacementButton = page.getByTestId('button-caller-code-resend');
   await page.waitForFunction(() => {
     const button = document.querySelector('[data-testid="button-caller-code-resend"]');
@@ -202,7 +201,6 @@ test('a caller can request a replacement after a sign-in code expires', async (t
   assert.equal(codeRequestAttempts, 3);
 
   await page.getByTestId('input-caller-code').fill('654321');
-  await page.getByTestId('button-caller-code-submit').click();
   await page.getByRole('heading', { name: 'Welcome, Asha Rao' }).waitFor();
   assert.equal(new URL(page.url()).pathname, '/portals/caller');
 });
@@ -390,7 +388,6 @@ test('a caller can retry code sign-in after a temporary server failure', async (
   await page.getByTestId('input-caller-email').fill('asha@example.com');
   await page.getByTestId('button-caller-code-submit').click();
   await page.getByTestId('input-caller-code').fill('123456');
-  await page.getByTestId('button-caller-code-submit').click();
   await page.getByRole('alert').getByText('We could not sign you in just now. Please try again.').waitFor();
 
   assert.equal(new URL(page.url()).pathname, '/portals/caller-login');
@@ -505,4 +502,88 @@ test('the caller portal refreshes its coin on tab return and keeps it if the ref
   });
   assert.equal((await unavailableRefresh).status(), 200);
   assert.equal(await page.locator('[data-testid="hablar-coin"]').getAttribute('data-design'), 'petals');
+});
+
+test('the six code boxes take digits and pastes, check once, and colour only the server answer', async (t) => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 700 } });
+  t.after(() => page.close());
+  const attempts = [];
+  let reply;
+  const session = {
+    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50, batches: [], expired: [],
+    idleExpiresAt: '2030-01-01T00:00:00Z', absoluteExpiresAt: '2030-01-01T00:00:00Z',
+  };
+  let signedIn = false;
+  await page.route('**/api/caller/session', (route) => route.fulfill(
+    signedIn ? json(session) : json({ detail: 'Sign in to continue.' }, 401)));
+  await page.route('**/api/caller/sign-in-code-requests', (route) => route.fulfill(
+    json({ message: 'Code sent.', resendAfterSeconds: 60, expiresInMinutes: 10 }, 202)));
+  await page.route('**/api/caller/code-login', (route) => {
+    attempts.push(route.request().postDataJSON().code);
+    if (reply.status === 200) signedIn = true;
+    return route.fulfill(reply);
+  });
+  await page.goto(`${appUrl}/portals/caller-login`);
+  await page.getByTestId('button-caller-method-otp').click();
+  await page.getByTestId('input-caller-email').fill('asha@example.com');
+  await page.getByTestId('button-caller-code-submit').click();
+
+  const input = page.getByLabel('Six-digit code');
+  const boxes = page.locator('.code-input');
+  const slots = page.locator('.code-input__slot');
+  await input.waitFor();
+  assert.equal(await slots.count(), 6);
+  assert.equal(await input.getAttribute('inputmode'), 'numeric');
+  assert.equal(await input.getAttribute('autocomplete'), 'one-time-code');
+  const fits = await slots.evaluateAll((items) => items.every((item) => {
+    const box = item.getBoundingClientRect();
+    const card = item.closest('.agent-card').getBoundingClientRect();
+    return box.width >= 30 && box.left >= card.left && box.right <= card.right;
+  }));
+  assert.ok(fits, 'six boxes fit a 320px phone');
+
+  // Typing: letters are ignored, backspace removes a digit, and nothing is sent before the sixth.
+  await input.pressSequentially('12a3');
+  assert.equal(await input.inputValue(), '123');
+  await input.press('Backspace');
+  assert.equal(await input.inputValue(), '12');
+  assert.equal(attempts.length, 0);
+
+  const paste = (text) => input.evaluate((element, value) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', value);
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, text);
+
+  // A rate limit shows neither colour, keeps the digits and is not retried on its own.
+  reply = json({ detail: 'Too many attempts. Please wait a little.' }, 429);
+  await paste('111 222');
+  await page.getByRole('alert').getByText('Too many attempts').waitFor();
+  assert.equal(await boxes.getAttribute('data-status'), 'idle');
+  await page.waitForTimeout(1000);
+  assert.deepEqual(attempts, ['111222']);
+  assert.equal(await input.inputValue(), '111222');
+  assert.equal(await page.getByTestId('animation-code-error').count(), 0);
+
+  // A wrong code: red before the cross, then cleared with the first box active.
+  reply = json({ detail: 'Wrong.' }, 401);
+  await paste('333444');
+  await page.locator('.code-input[data-status="wrong"]').waitFor();
+  assert.equal(await page.getByTestId('animation-code-error').count(), 0);
+  await page.getByRole('alert').getByText('That code is incorrect or has expired.').waitFor();
+  await page.locator('.code-input[data-status="idle"]').waitFor();
+  assert.equal(await input.inputValue(), '');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'input-caller-code'
+    && document.querySelector('.code-input__slot').classList.contains('ring-1'));
+
+  // A correct code: green before the checkmark and the next page. Enter does not send it twice.
+  reply = json(session);
+  await input.pressSequentially('555666');
+  await input.press('Enter');
+  await page.locator('.code-input[data-status="correct"]').waitFor();
+  assert.equal(await page.getByTestId('animation-code-success').count(), 0);
+  assert.equal(new URL(page.url()).pathname, '/portals/caller-login');
+  await page.getByTestId('animation-code-success').waitFor({ state: 'attached' });
+  await page.getByRole('heading', { name: 'Welcome, Asha Rao' }).waitFor();
+  assert.deepEqual(attempts, ['111222', '333444', '555666']);
 });

@@ -5,6 +5,7 @@ import {
   type CallerSession, type ListenerCodeSent,
 } from '@workspace/api-client-react';
 import { ArrowUpRight } from 'lucide-react';
+import { CodeInput, holdCodeStatus, type CodeStatus } from '@/components/code-input';
 import { playCodeResult } from '@/components/code-result';
 import { HablarCoin } from '@/components/hablar-coin';
 import { Rainbow } from '@/components/rainbow-text';
@@ -32,6 +33,8 @@ export function CallerLoginPage() {
   const [method, setMethod] = useState<'password' | 'otp'>('password');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
+  const [codeStatus, setCodeStatus] = useState<CodeStatus>('idle');
+  const verifying = useRef(false);
   /** Set once a code has been asked for: the reply to show while it is entered. */
   const [sent, setSent] = useState<ListenerCodeSent | null>(null);
   const [resendAt, setResendAt] = useState(0);
@@ -79,23 +82,31 @@ export function CallerLoginPage() {
     }
   }
 
-  async function verifyCode() {
-    if (submitting) return;
-    if (!/^\d{6}$/.test(code)) { setError('Enter the six-digit code from the email.'); return; }
-    setError(null); setNotice(''); setSubmitting(true);
+  async function verifyCode(entered = code) {
+    if (submitting || verifying.current) return;
+    if (!/^\d{6}$/.test(entered)) { setError('Enter the six-digit code from the email.'); return; }
+    verifying.current = true;
+    setError(null); setNotice(''); setSubmitting(true); setCodeStatus('checking');
     try {
-      await callerCodeLogin({ email: email.trim(), code }, WRITE);
+      await callerCodeLogin({ email: email.trim(), code: entered }, WRITE);
+      setCodeStatus('correct');
+      await holdCodeStatus();
       playCodeResult('success');
       navigate(HOME);
     } catch (err) {
-      const status = (err as Failure).status;
-      if (status === 401) {
-        setCode('');
-        playCodeResult('error');
-      }
-      setError(status === 401 ? 'That code is incorrect or has expired. Request a new code to continue.'
+      const wrong = (err as Failure).status === 401;
+      setError(wrong ? 'That code is incorrect or has expired. Request a new code to continue.'
         : problem(err, 'We could not sign you in just now. Please try again.'));
+      if (wrong) {
+        setCodeStatus('wrong');
+        await holdCodeStatus();
+        playCodeResult('error');
+        setCode('');
+      }
+      setCodeStatus('idle');
       setSubmitting(false);
+    } finally {
+      verifying.current = false;
     }
   }
 
@@ -165,9 +176,9 @@ export function CallerLoginPage() {
             {sent ? (
               <>
                 <label className="form-label" htmlFor="caller-code">Six-digit code <span aria-hidden="true">*</span></label>
-                <input className="contact-input" id="caller-code" name="code" autoComplete="one-time-code" inputMode="numeric"
-                  required maxLength={6} autoFocus value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
-                  disabled={submitting} data-testid="input-caller-code" />
+                <CodeInput id="caller-code" required autoFocus value={code} status={codeStatus} busy={submitting}
+                  aria-invalid={codeStatus === 'wrong'} onChange={setCode} onComplete={(entered) => { void verifyCode(entered); }}
+                  data-testid="input-caller-code" />
               </>
             ) : emailField}
             <button className="button-primary form-submit" type="submit" disabled={submitting || (!sent && wait > 0)} data-testid="button-caller-code-submit">

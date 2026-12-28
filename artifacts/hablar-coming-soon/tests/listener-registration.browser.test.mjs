@@ -118,7 +118,6 @@ async function registerWithCredit(t, signupCoins, { designReply = json({ design:
   await fillAccount(page);
   await page.getByTestId('button-listener-send').click();
   await page.getByTestId('input-listener-code').fill('123456');
-  await page.getByTestId('button-listener-verify').click();
   await page.getByTestId('text-listener-confirmation').waitFor({ state: 'visible' });
   await page.getByTestId('animation-code-success').waitFor({ state: 'attached' });
   assert.equal(await page.getByTestId('hablar-coin').count(), signupCoins > 0 ? 1 : 0, 'a coin only when coins were credited');
@@ -232,7 +231,6 @@ test('a step 1 problem found later returns to step 1 and focuses the field', asy
     await page.getByTestId('button-listener-send').click();
     if (field !== 'dateOfBirth') {
       await page.getByTestId('input-listener-code').fill('123456');
-      await page.getByTestId('button-listener-verify').click();
     }
     await onStep(page, 1);
     await focused(page, `input-listener-${field}`);
@@ -291,7 +289,6 @@ test('a birth-date refusal during registration returns to step 1 and focuses Dat
   await fillAccount(page);
   await page.getByTestId('button-listener-send').click();
   await page.getByTestId('input-listener-code').fill('123456');
-  await page.getByTestId('button-listener-verify').click();
 
   await onStep(page, 1);
   await focused(page, 'input-listener-dateOfBirth');
@@ -397,10 +394,33 @@ test('both steps and the code screen need no scrolling', async (t) => {
     await page.getByTestId('input-listener-code').waitFor();
     await check('code');
     await page.getByTestId('input-listener-code').fill('123456');
-    await page.getByTestId('button-listener-verify').click();
     await page.getByTestId('text-listener-form-error').waitFor();
     await check('code error');
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/code-${width}x${height}.png` });
   }));
   assert.deepEqual(problems.sort(), []);
+});
+
+test('only a code refusal turns the registration boxes red', async (t) => {
+  const { page } = await openForm(t, { replies: { register: [
+    json({ detail: 'That language is not open for country code registrations.' }, 422),
+    json({ detail: 'Too many wrong attempts. Request a new code.' }, 422),
+  ] } });
+  await fillAbout(page);
+  await page.getByTestId('button-listener-next').click();
+  await fillAccount(page);
+  await page.getByTestId('button-listener-send').click();
+  const input = page.getByTestId('input-listener-code');
+  await input.fill('123456');
+  await page.getByText('country code registrations').waitFor();
+  assert.equal(await page.locator('.code-input').getAttribute('data-status'), 'idle');
+  assert.equal(await input.inputValue(), '123456');
+  assert.equal(await page.getByTestId('animation-code-error').count(), 0);
+
+  await page.getByTestId('button-listener-verify').click();
+  await page.locator('.code-input[data-status="wrong"]').waitFor();
+  await focused(page, 'input-listener-code');
+  await page.locator('.code-input[data-status="idle"]').waitFor();
+  assert.equal(await input.inputValue(), '');
+  assert.equal(await page.getByTestId('text-listener-form-error').innerText(), 'Too many wrong attempts. Request a new code.');
 });

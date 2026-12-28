@@ -1,0 +1,26 @@
+.code-input { width: 100%; min-width: 0; }
+.code-input .code-input__container { width: 100%; justify-content: center; }
+.code-input .code-input__group { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 336px; }
+.code-input .code-input__slot { width: auto; height: 44px; border: 1.5px solid var(--theme-border); border-radius: 12px; background: var(--theme-surface); box-shadow: none; color: var(--theme-text); font-size: 22px; font-weight: 800; transition: background-color .2s, border-color .2s, color .2s; }
+.code-input .code-input__slot.ring-1 { outline: 3px solid var(--theme-focus); outline-offset: 1px; }
+.code-input[data-status="checking"] .code-input__slot { animation: code-input-wait .9s ease-in-out calc(var(--i) * 80ms) infinite; }
+.code-input[data-status="correct"] .code-input__slot { border-color: #126b55; background: #126b55; color: #fff; outline: none; animation: code-input-bounce .35s ease calc(var(--i) * 40ms) both; }
+.code-input[data-status="wrong"] .code-input__slot { border-color: #b3261e; background: #b3261e; color: #fff; outline: none; }
+.code-input[data-status="wrong"] .code-input__group { animation: code-input-shake .5s ease both; }
+@keyframes code-input-wait { 50% { opacity: .55; } }
+@keyframes code-input-bounce { 50% { transform: translateY(-7px) scale(1.06); } }
+@keyframes code-input-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+/* Matches the other fields where the registration form is tightened to fit. */
+@media (min-width: 901px) and (max-height: 800px) {
+  .listener-card .code-input .code-input__slot { height: 38px; }
+}
+@media (max-width: 560px) and (max-height: 760px) {
+  .listener-card .code-input .code-input__slot { height: 36px; }
+}
+@media (max-width: 380px) {
+  .code-input .code-input__group { gap: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .code-input .code-input__slot, .code-input .code-input__group { transition: none; animation: none !important; }
+  .code-input .code-input__slot * { animation: none; }
+}

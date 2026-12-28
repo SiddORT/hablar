@@ -114,3 +114,42 @@ test('agents can end another session without ending the current session', async 
   await page.getByTestId('item-agent-session-session-current').waitFor();
   await page.getByRole('heading', { name: 'Welcome, Asha' }).waitFor();
 });
+
+test('agent code sign-in sends Remember me with the automatic check', async (t) => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  const attempts = [];
+  const json = (body, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  await page.route('**/api/agent/**', (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === '/api/agent/sign-in-code-requests') {
+      return route.fulfill(json({ message: 'Code sent.', resendAfterSeconds: 60, expiresInMinutes: 10 }, 202));
+    }
+    if (pathname === '/api/agent/code-login') {
+      attempts.push(route.request().postDataJSON());
+      return route.fulfill(attempts.length === 1 ? json({ detail: 'Server error.' }, 500) : json({ detail: 'Wrong.' }, 401));
+    }
+    return route.fulfill(json({ detail: 'Sign in to continue.' }, 401));
+  });
+  await page.goto(`${appUrl}/portals/agent-login`);
+  await page.getByTestId('button-agent-method-otp').click();
+  await page.getByTestId('input-agent-identifier').fill('agent@example.com');
+  await page.getByTestId('button-agent-code-submit').click();
+
+  const input = page.getByTestId('input-agent-code');
+  const remember = page.getByTestId('checkbox-agent-remember');
+  await input.waitFor();
+  assert.ok((await remember.boundingBox()).y < (await page.locator('.code-input').boundingBox()).y);
+  await remember.check();
+  await input.fill('123456');
+  await page.getByRole('alert').getByText('We could not sign you in just now.').waitFor();
+  assert.equal(attempts.length, 1);
+  assert.equal(attempts[0].remember, true);
+  assert.equal(await input.inputValue(), '123456');
+  assert.equal(await page.locator('.code-input').getAttribute('data-status'), 'idle');
+
+  await page.getByTestId('button-agent-code-submit').click();
+  await page.locator('.code-input[data-status="wrong"]').waitFor();
+  await page.waitForFunction(() => document.querySelector('[data-testid="input-agent-code"]').value === '');
+  assert.equal(attempts.length, 2);
+});

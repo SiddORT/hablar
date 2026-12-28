@@ -7,6 +7,7 @@ import {
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { ageFrom, dialCode, today } from '@/components/agent-form';
 import { BrandLogo } from '@/components/brand-logo';
+import { CodeInput, holdCodeStatus, isCodeRejection, type CodeStatus } from '@/components/code-input';
 import { playCodeResult } from '@/components/code-result';
 import { NewPasswordFields } from '@/components/new-password-fields';
 import { CountryPicker } from '@/components/country-picker';
@@ -51,6 +52,7 @@ export default function ListenerRegisterPage() {
   const [languages, setLanguages] = useState<Languages>('loading');
   const [stage, setStage] = useState<'details' | 'code' | 'done'>('details');
   const [code, setCode] = useState('');
+  const [codeStatus, setCodeStatus] = useState<CodeStatus>('idle');
   /** The address a usable code was last sent to. */
   const [sentTo, setSentTo] = useState('');
   const [minutes, setMinutes] = useState(10);
@@ -239,20 +241,22 @@ export default function ListenerRegisterPage() {
     goTo(2);
   }
 
-  async function verify() {
+  async function verify(entered = code) {
     if (pending.current) return;
-    if (!/^\d{6}$/.test(code)) {
+    if (!/^\d{6}$/.test(entered)) {
       setProblem({ field: 'code', message: 'Enter the six-digit code from the email.' });
       document.getElementById('listener-code')?.focus();
       return;
     }
-    pending.current = true; setBusy('verify'); setProblem(null); setNotice('');
+    pending.current = true; setBusy('verify'); setProblem(null); setNotice(''); setCodeStatus('checking');
     try {
-      const result = await registerListener({ ...input(), code, password: passwords.password });
+      const result = await registerListener({ ...input(), code: entered, password: passwords.password });
       setCoins(result.signupCoins);
       setConfirmation(result.signupCoins > 0
         ? `${result.message} ${result.signupCoins} HABLAR ${result.signupCoins === 1 ? 'coin has' : 'coins have'} been added to your wallet.`
         : result.message);
+      setCodeStatus('correct');
+      await holdCodeStatus();
       playCodeResult('success');
       go('done');
     } catch (error) {
@@ -265,14 +269,19 @@ export default function ListenerRegisterPage() {
       } else if (status === 422 && await languageWithdrawn()) {
         go('details');
       }
-      const wrongCode = status === 422 && /\bcode\b/i.test(message);
-      if (wrongCode) playCodeResult('error');
+      const wrongCode = status === 422 && isCodeRejection(message);
       const field = refusedField(status, message);
       if (field) go('details');
       if (field) reject({ field, message }, 1);
       else setProblem({ field: wrongCode ? 'code' : '', message });
+      if (wrongCode) {
+        setCodeStatus('wrong');
+        await holdCodeStatus();
+        playCodeResult('error');
+        setCode('');
+      }
     } finally {
-      pending.current = false; setBusy('');
+      pending.current = false; setBusy(''); setCodeStatus('idle');
     }
   }
 
@@ -413,8 +422,8 @@ export default function ListenerRegisterPage() {
                 <>
                   <div className="agent-field agent-field--wide">
                     <label htmlFor="listener-code">Verification code</label>
-                    <input {...attributes('code')} className="agent-input listener-code" value={code} inputMode="numeric" autoComplete="one-time-code" required
-                      onChange={(event) => { setCode(event.target.value.replace(/\D/g, '').slice(0, 6)); setProblem(null); }} />
+                    <CodeInput {...attributes('code')} required value={code} status={codeStatus} busy={!!busy}
+                      onChange={(next) => { setCode(next); setProblem(null); }} onComplete={(entered) => { void verify(entered); }} />
                   </div>
                   {error}
                   <p className="agent-hint agent-field--wide" role="status" data-testid="text-listener-notice">{notice}</p>

@@ -66,7 +66,6 @@ const codeSent = (route) => route.fulfill(json({ message: 'Code sent.', resendAf
 const choosePassword = (page) => page.getByTestId('button-agent-generate-password').click();
 async function enterCode(page) {
   await page.getByTestId('input-agent-code').fill('123456');
-  await page.getByTestId('button-agent-verify').click();
 }
 
 before(async () => {
@@ -221,10 +220,9 @@ test('repeated Enter while agent registration is pending sends one request', asy
   releaseRegistration();
   await page.getByTestId('input-agent-code').fill('000000');
   assert.equal(registrationRequests[0].password, undefined, 'the password is not sent until the code is');
-  await page.getByTestId('button-agent-verify').click();
   await page.getByTestId('animation-code-error').waitFor({ state: 'attached' });
+  await page.waitForFunction(() => document.querySelector('[data-testid="input-agent-code"]')?.value === '');
   await page.getByTestId('input-agent-code').fill('123456');
-  await page.getByTestId('button-agent-verify').click();
   await page.getByTestId('animation-code-success').waitFor({ state: 'attached' });
   assert.equal(codes.at(-1).password, password);
   assert.equal(await page.getByTestId('hablar-coin').count(), 0, 'agents get no coins');

@@ -10,6 +10,7 @@ import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff, KeyRound, Monitor, X } fro
 import { DialogHeading } from '@/components/admin-dialogs';
 import { AgentPanel } from '@/components/agent-panel';
 import { BrandLogo } from '@/components/brand-logo';
+import { CodeInput, holdCodeStatus, type CodeStatus } from '@/components/code-input';
 import { playCodeResult } from '@/components/code-result';
 import { passwordProblem } from '@/lib/password';
 import { PortalShell } from '@/components/portal-shell';
@@ -221,6 +222,8 @@ export function AgentLoginPage() {
   /** Set once a code has been asked for: the reply to show while it is entered. */
   const [sent, setSent] = useState<AgentSignInCodeSent | null>(null);
   const [code, setCode] = useState('');
+  const [codeStatus, setCodeStatus] = useState<CodeStatus>('idle');
+  const verifying = useRef(false);
   const [resendAt, setResendAt] = useState(0);
   const [wait, setWait] = useState(0);
   const [notice, setNotice] = useState('');
@@ -267,21 +270,33 @@ export function AgentLoginPage() {
     }
   }
 
-  async function verifyCode() {
-    if (submitting) return;
-    if (!/^\d{6}$/.test(code)) { setError('Enter the six-digit code from the email.'); return; }
+  async function verifyCode(entered = code) {
+    if (submitting || verifying.current) return;
+    if (!/^\d{6}$/.test(entered)) { setError('Enter the six-digit code from the email.'); return; }
     setError(null); setNotice('');
+    verifying.current = true;
     setSubmitting(true);
+    setCodeStatus('checking');
     try {
-      await agentCodeLogin({ identifier: identifier.trim(), code, remember }, WRITE);
+      await agentCodeLogin({ identifier: identifier.trim(), code: entered, remember }, WRITE);
+      setCodeStatus('correct');
+      await holdCodeStatus();
       playCodeResult('success');
       navigate(afterSignIn());
     } catch (err) {
-      setCode('');
-      if (statusOf(err) === 401) playCodeResult('error');
-      setError(statusOf(err) === 401 ? 'That code is not correct or has expired. Check your email or request a new code.'
+      const wrong = statusOf(err) === 401;
+      setError(wrong ? 'That code is not correct or has expired. Check your email or request a new code.'
         : problem(err, 'We could not sign you in just now. Please try again.'));
+      if (wrong) {
+        setCodeStatus('wrong');
+        await holdCodeStatus();
+        playCodeResult('error');
+        setCode('');
+      }
+      setCodeStatus('idle');
       setSubmitting(false);
+    } finally {
+      verifying.current = false;
     }
   }
 
@@ -396,10 +411,12 @@ export function AgentLoginPage() {
               <form key="otp" className="admin-form" onSubmit={submitOtp} noValidate>
                 {sent ? (
                   <>
+                    {/* Chosen before the boxes: the sixth digit signs in straight away. */}
+                    <RememberMe checked={remember} onChange={setRemember} disabled={submitting} />
                     <label className="form-label" htmlFor="agent-code">Six-digit code <span aria-hidden="true">*</span></label>
-                    <input className="contact-input" id="agent-code" name="code" autoComplete="one-time-code" inputMode="numeric"
-                      required maxLength={6} autoFocus value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
-                      disabled={submitting} data-testid="input-agent-code" />
+                    <CodeInput id="agent-code" required autoFocus value={code} status={codeStatus} busy={submitting}
+                      aria-invalid={codeStatus === 'wrong'} onChange={setCode} onComplete={(entered) => { void verifyCode(entered); }}
+                      data-testid="input-agent-code" />
                   </>
                 ) : (
                   <>
@@ -409,7 +426,7 @@ export function AgentLoginPage() {
                       disabled={submitting} data-testid="input-agent-identifier" />
                   </>
                 )}
-                <RememberMe checked={remember} onChange={setRemember} disabled={submitting} />
+                {!sent && <RememberMe checked={remember} onChange={setRemember} disabled={submitting} />}
                 <button className="button-primary form-submit" type="submit" disabled={submitting || (!sent && wait > 0)} data-testid="button-agent-code-submit">
                   {submitting ? 'Please wait…' : sent ? 'Sign in' : wait > 0 ? `Send code in ${wait}s` : 'Send code'} <ArrowUpRight size={17} aria-hidden="true" />
                 </button>

@@ -325,7 +325,7 @@
   .ag-table .aw-audit .aw-sub { white-space: normal; overflow-wrap: anywhere; }
 }
 
-.aw-shell .aw-table.cp-table { min-width: 1160px; }
+.aw-shell .aw-table.cp-table { min-width: 1236px; }
 .aw-shell .cp-table th { padding-inline: 8px; white-space: normal; }
 .aw-shell .cp-table td { padding-inline: 8px; }
 .cp-col-order { width: 80px; }

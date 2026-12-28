@@ -74,6 +74,7 @@ export function WalletCreditsDrawer({ callerId, callerName, onAuthLost, when }: 
               <table className="aw-table aw-contacts" data-testid={`table-wallet-history-${callerId}`}>
                 <thead>
                   <tr>
+                    <th scope="col" className="lm-sr">Sr. No.</th>
                     <th scope="col">Amount</th>
                     <th scope="col">Type</th>
                     <th scope="col">Date</th>
@@ -83,6 +84,7 @@ export function WalletCreditsDrawer({ callerId, callerName, onAuthLost, when }: 
                 <tbody>
                   {credits.map((credit, index) => (
                     <tr key={`${credit.createdAt}-${index}`} data-testid={`row-wallet-credit-${callerId}-${index}`}>
+                      <td className="lm-sr">{index + 1}</td>
                       <td data-testid={`text-wallet-credit-amount-${callerId}-${index}`}>
                         {credit.kind === 'expiry' ? '−' : ''}{credit.coins.toLocaleString('en-US')} coins
                       </td>

@@ -204,6 +204,8 @@ export function ProgressView({ onAuthLost, when, version, onAssign }: Props & { 
   const data = list.data;
   const items = data?.items ?? [];
 
+  const startRow = ((data?.page ?? page) - 1) * (data?.pageSize ?? pageSize);
+
   return (
     <>
       <div className="lm-toolbar">
@@ -235,19 +237,20 @@ export function ProgressView({ onAuthLost, when, version, onAssign }: Props & { 
         {items.length > 0 && (
           <div className={`aw-table-wrap${list.loading ? ' lm-stale' : ''}`} role="region" aria-label="Agent progress table" tabIndex={0}>
             <table className="aw-table lm-table mt-table tr-agents">
-              <colgroup><col className="tr-col-agent" /><col className="tr-col-progress" /><col /><col /><col /><col /><col className="mt-action" /></colgroup>
+              <colgroup><col className="mt-sr" /><col className="tr-col-agent" /><col className="tr-col-progress" /><col /><col /><col /><col /><col className="mt-action" /></colgroup>
               <thead><tr>
-                <th scope="col">Agent</th><th scope="col">Progress</th><th scope="col">Status</th><th scope="col">Time spent</th>
+                <th scope="col" className="lm-sr">Sr. No.</th><th scope="col">Agent</th><th scope="col">Progress</th><th scope="col">Status</th><th scope="col">Time spent</th>
                 <th scope="col">Last activity</th><th scope="col">Email</th><th scope="col" className="lm-act-h">Action</th>
               </tr></thead>
               <tbody>
-                {items.map((agent) => (
+                {items.map((agent, i) => (
                   <tr key={agent.agentId} data-testid={`row-progress-${agent.agentId}`}
                     onClick={(event) => {
                       // Controls in the row, and the menu portaled from it, keep their own action.
                       const target = event.target as HTMLElement;
                       if (event.currentTarget.contains(target) && !target.closest('button')) show(agent.agentId, event.currentTarget.querySelector('button')!);
                     }}>
+                    <td className="lm-sr">{startRow + i + 1}</td>
                     <td className="lm-name">
                       <button type="button" className="tr-name" onClick={(event) => show(agent.agentId, event.currentTarget)}
                         data-testid={`button-progress-${agent.agentId}`}>{agent.name}</button>

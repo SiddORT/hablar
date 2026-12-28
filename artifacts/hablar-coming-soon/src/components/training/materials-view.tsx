@@ -59,6 +59,8 @@ export function MaterialsView({ onAuthLost, when, adding, onAdded }: Props & { a
   const data = list.data;
   const items = data?.items ?? [];
 
+  const startRow = ((data?.page ?? page) - 1) * (data?.pageSize ?? pageSize);
+
   async function changeStatus() {
     if (!confirming || saving) return;
     const next = confirming.status === 'Active' ? 'Inactive' : 'Active';
@@ -110,15 +112,16 @@ export function MaterialsView({ onAuthLost, when, adding, onAdded }: Props & { a
         {items.length > 0 && (
           <div className={`aw-table-wrap${list.loading ? ' lm-stale' : ''}`} role="region" aria-label="Materials table" tabIndex={0}>
             <table className="aw-table lm-table mt-table tr-materials">
-              <colgroup><col className="tr-col-title" /><col className="tr-col-type" /><col className="mt-audit" /><col className="mt-audit" /><col className="mt-status" /><col className="mt-action" /></colgroup>
+              <colgroup><col className="mt-sr" /><col className="tr-col-title" /><col className="tr-col-type" /><col className="mt-audit" /><col className="mt-audit" /><col className="mt-status" /><col className="mt-action" /></colgroup>
               <thead><tr>
-                <th scope="col">Material</th><th scope="col">Type</th>
+                <th scope="col" className="lm-sr">Sr. No.</th><th scope="col">Material</th><th scope="col">Type</th>
                 <th scope="col" className="aw-audit-h">Created details</th><th scope="col" className="aw-audit-h">Updated details</th>
                 <th scope="col">Status</th><th scope="col" className="lm-act-h">Action</th>
               </tr></thead>
               <tbody>
-                {items.map((material) => (
+                {items.map((material, i) => (
                   <tr key={material.id} data-testid={`row-material-${material.id}`}>
+                    <td className="lm-sr">{startRow + i + 1}</td>
                     <td className="lm-name">{material.title}<span className="aw-sub">{material.fileName ?? material.url}</span></td>
                     <td>{kindLabel(material)}{material.selfConfirmed && <span className="aw-sub">Self-confirmed, not measured</span>}</td>
                     <AuditCell by={material.createdBy} at={material.createdAt} when={when} />

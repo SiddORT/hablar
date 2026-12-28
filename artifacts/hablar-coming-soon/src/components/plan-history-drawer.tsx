@@ -75,14 +75,16 @@ export function PlanHistoryDrawer({ plan, onAuthLost, when }: Props) {
                 <table className="aw-table aw-contacts">
                   <thead>
                     <tr>
+                      <th scope="col" className="lm-sr">Sr. No.</th>
                       <th scope="col">Date and time</th>
                       <th scope="col">Changed by</th>
                       <th scope="col">What changed</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.items.map((change) => (
+                    {data.items.map((change, i) => (
                       <tr key={change.id} data-testid={`row-plan-change-${change.id}`}>
+                        <td className="lm-sr">{(data.page - 1) * data.pageSize + i + 1}</td>
                         <td>{when(change.changedAt)}</td>
                         <td>{change.changedBy ?? <span className="aw-muted">Not recorded</span>}</td>
                         <td>

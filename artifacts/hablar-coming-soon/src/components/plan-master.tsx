@@ -211,6 +211,8 @@ export function PlanMaster({ onAuthLost, when }: Props) {
   const curPage = data?.page ?? page;
   const totalPages = Math.max(1, data?.totalPages ?? 1);
 
+  const startRow = (curPage - 1) * (data?.pageSize ?? pageSize);
+
   const emptyText = search
     ? `No ${filter === 'All' ? '' : `${filter.toLowerCase()} `}plans match "${search}".`
     : filter === 'All' ? 'No plans yet. Add the first one.' : `No ${filter.toLowerCase()} plans.`;
@@ -284,6 +286,7 @@ export function PlanMaster({ onAuthLost, when }: Props) {
           <div className={`aw-table-wrap${loading ? ' lm-stale' : ''}`} role="region" aria-label="Coin plans table" tabIndex={0}>
             <table className="aw-table lm-table mt-table cp-table">
               <colgroup>
+                <col className="mt-sr" />
                 <col className="cp-col-order" />
                 <col />
                 <col className="cp-col-number" />
@@ -297,6 +300,7 @@ export function PlanMaster({ onAuthLost, when }: Props) {
               </colgroup>
               <thead>
                 <tr>
+                  <th scope="col" className="lm-sr">Sr. No.</th>
                   <th scope="col">Display order</th>
                   <th scope="col">Plan name</th>
                   <th scope="col">Price</th>
@@ -311,9 +315,10 @@ export function PlanMaster({ onAuthLost, when }: Props) {
               </thead>
               <tbody>
                 {showSkeleton
-                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 10 }, (_, j) => <td key={j}><i /></td>)}</tr>)
-                  : items.map((plan) => (
+                  ? [0, 1, 2, 3, 4].map((i) => <tr key={i} className="aw-skel-row" aria-hidden="true">{Array.from({ length: 11 }, (_, j) => <td key={j}><i /></td>)}</tr>)
+                  : items.map((plan, i) => (
                     <tr key={plan.id} data-testid={`row-plan-${plan.id}`}>
+                      <td className="lm-sr">{startRow + i + 1}</td>
                       <td>{count(plan.displayOrder)}</td>
                       <td className="lm-name">{plan.name}</td>
                       <td>₹{count(plan.priceRupees)}</td>

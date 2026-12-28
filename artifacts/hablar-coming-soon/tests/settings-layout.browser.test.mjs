@@ -532,7 +532,7 @@ test('change history drawers page, retry, keep typing, and close', async (t) => 
     const input = page.getByTestId(`input-${id}`);
     await input.fill('999');
     await openHistory(page, id);
-    assert.match(await page.getByTestId(`row-${id}-1`).textContent(), new RegExp(`^${previous}7${unit}Not recorded`));
+    assert.match(await page.getByTestId(`row-${id}-1`).textContent(), new RegExp(`^1${previous}7${unit}Not recorded`));
 
     held = new Promise((resolve) => { release = resolve; });
     await page.getByTestId(`button-next-${id}`).click();
@@ -662,9 +662,9 @@ test('signup credit validates, saves, lists history, and fits a phone', async (t
   assert.deepEqual(expirySaves, [{ value: 30, unit: 'days' }, { value: 1, unit: 'months' }, { value: null, unit: 'months' }]);
   assert.deepEqual(saves, [{ coins: 250 }], 'untouched coins are not sent');
   await openHistory(page, 'signup-validity');
-  assert.match(await page.getByTestId('row-signup-validity-1').textContent(), /^No expiry30 daysSuperadmin/);
-  assert.match(await page.getByTestId('row-signup-validity-2').textContent(), /^30 days1 monthSuperadmin/);
-  assert.match(await page.getByTestId('row-signup-validity-3').textContent(), /^1 monthNo expirySuperadmin/);
+  assert.match(await page.getByTestId('row-signup-validity-1').textContent(), /^3No expiry30 daysSuperadmin/);
+  assert.match(await page.getByTestId('row-signup-validity-2').textContent(), /^230 days1 monthSuperadmin/);
+  assert.match(await page.getByTestId('row-signup-validity-3').textContent(), /^11 monthNo expirySuperadmin/);
   await closeHistory(page, 'signup-validity', 'button');
 
   failExpiry = true;

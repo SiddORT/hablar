@@ -20,8 +20,8 @@
 /* Admin */
 .tr-views { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .tr-views .lm-seg-btn { min-height: 40px; padding-inline: 18px; }
-.aw-shell .aw-table.tr-materials { min-width: 1100px; }
-.aw-shell .aw-table.tr-agents { min-width: 1080px; }
+.aw-shell .aw-table.tr-materials { min-width: 1150px; }
+.aw-shell .aw-table.tr-agents { min-width: 1150px; }
 .tr-materials .tr-col-title { width: 24%; }
 .tr-materials .tr-col-type { width: 160px; }
 .tr-agents .tr-col-agent { width: 21%; }

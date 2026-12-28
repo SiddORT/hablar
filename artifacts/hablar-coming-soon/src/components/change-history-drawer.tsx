@@ -16,7 +16,7 @@ type Props<V> = {
   label: string;
   /** Set when one card has more than one history. */
   buttonLabel?: string;
-  data: { items: Change<V>[]; total: number; page: number; totalPages: number };
+  data: { items: Change<V>[]; total: number; page: number; pageSize: number; totalPages: number };
   loading: boolean;
   loadError: boolean;
   request: Request;
@@ -58,6 +58,7 @@ export function ChangeHistoryDrawer<V>({ id, setting, label, buttonLabel = 'Chan
                 <table className="aw-table aw-contacts">
                   <thead>
                     <tr>
+                      <th scope="col" className="lm-sr">Sr. No.</th>
                       <th scope="col">Previous value</th>
                       <th scope="col">New value</th>
                       <th scope="col">Changed by</th>
@@ -65,8 +66,9 @@ export function ChangeHistoryDrawer<V>({ id, setting, label, buttonLabel = 'Chan
                     </tr>
                   </thead>
                   <tbody>
-                    {data.items.map((change) => (
+                    {data.items.map((change, i) => (
                       <tr key={change.id} data-testid={`row-${id}-${change.id}`}>
+                        <td className="lm-sr">{(data.page - 1) * data.pageSize + i + 1}</td>
                         <td>{formatValue(change.previousValue)}</td>
                         <td>{formatValue(change.newValue)}</td>
                         <td>{change.changedBy ?? <span className="aw-muted">Not recorded</span>}</td>

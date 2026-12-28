@@ -244,6 +244,7 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
     headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { name: 'Feeling stuck' },
   });
   assert.equal(issue.status(), 201, await issue.text());
+  const feelingStuck = await issue.json();
   for (const name of ['Family relationships', 'Work and school', 'Emotional wellbeing']) {
     const created = await adminContext.request.post(`${appUrl}/api/auth/issues`, {
       headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { name },
@@ -279,6 +280,23 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
   await page.getByTestId('status-profile-issues').waitFor();
   await page.reload();
   assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).isChecked(), false);
+  await page.getByRole('checkbox', { name: 'Feeling stuck' }).check();
+  await page.getByTestId('button-profile-issues-save').click();
+  await page.getByTestId('status-profile-issues').waitFor();
+  await page.reload();
+  assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).isChecked(), true);
+  const deactivated = await adminContext.request.patch(
+    `${appUrl}/api/auth/issues/${feelingStuck.id}/status`,
+    { headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { status: 'Inactive' } },
+  );
+  assert.equal(deactivated.status(), 200, await deactivated.text());
+  assert.equal((await deactivated.json()).status, 'Inactive');
+  await page.reload();
+  await page.getByRole('checkbox', { name: 'Family relationships' }).waitFor();
+  assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).count(), 0,
+    'a deactivated issue must not remain selectable after the profile reloads');
+  assert.equal(await page.getByRole('checkbox', { name: 'Family relationships' }).count(), 1,
+    'other active issues remain selectable');
 
   await page.getByTestId('button-profile-mobile-change').click();
   await page.getByTestId('input-profile-mobile').fill('98123 45678');

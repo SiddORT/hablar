@@ -210,6 +210,98 @@ test('a caller can request a replacement after a sign-in code expires', async (t
   assert.equal(new URL(page.url()).pathname, '/portals/caller');
 });
 
+test('a caller can replace a locked code after the resend cooldown and sign in', async (t) => {
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  t.after(() => page.close());
+  const rejectedCodes = [];
+  let codeRequestAttempts = 0;
+  let signedIn = false;
+  const session = {
+    authenticated: true, role: 'caller', name: 'Asha Rao', coins: 50, batches: [], expired: [],
+    idleExpiresAt: '2030-01-01T00:00:00Z', absoluteExpiresAt: '2030-01-01T00:00:00Z',
+  };
+  await page.route('**/api/caller/session', (route) => route.fulfill(
+    signedIn ? json(session) : json({ detail: 'Sign in to continue.' }, 401)));
+  await page.route('**/api/caller/sign-in-code-requests', async (route) => {
+    codeRequestAttempts += 1;
+    if (codeRequestAttempts === 1) {
+      await page.evaluate(() => {
+        const start = Date.now();
+        let offset = 0;
+        Date.now = () => start + offset;
+        window.setCallerResendClockOffset = (nextOffset) => { offset = nextOffset; };
+      });
+    }
+    return route.fulfill(json({
+      message: 'Code sent.', resendAfterSeconds: codeRequestAttempts === 1 ? 30 : 60, expiresInMinutes: 10,
+    }, 202));
+  });
+  await page.route('**/api/caller/code-login', (route) => {
+    const { code } = route.request().postDataJSON();
+    rejectedCodes.push(code);
+    if (rejectedCodes.length < 5) {
+      return route.fulfill(json({ detail: 'That code is not correct or has expired.' }, 401));
+    }
+    if (rejectedCodes.length === 5) {
+      return route.fulfill(json({ detail: 'Too many wrong attempts. Request a new code.' }, 429));
+    }
+    if (code !== '654321') {
+      return route.fulfill(json({ detail: 'That code is not correct or has expired.' }, 401));
+    }
+    signedIn = true;
+    return route.fulfill(json(session));
+  });
+
+  await page.goto(`${appUrl}/portals/caller-login`);
+  await page.getByTestId('button-caller-method-otp').click();
+  await page.getByTestId('input-caller-email').fill('asha@example.com');
+  await page.getByTestId('button-caller-code-submit').click();
+
+  const codeInput = page.getByTestId('input-caller-code');
+  const wrongCodeError = 'That code may be incorrect or expired. Try entering it again, or request a new code if it has expired.';
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    await codeInput.fill('123456');
+    if (attempt < 5) {
+      await page.getByRole('alert').getByText(wrongCodeError).waitFor();
+      await emptied(page, 'input-caller-code');
+    } else {
+      await page.getByRole('alert').getByText('Too many wrong attempts. Request a new code.').waitFor();
+    }
+  }
+  assert.deepEqual(rejectedCodes, Array(5).fill('123456'));
+
+  const replacementButton = page.getByTestId('button-caller-code-resend');
+  await page.waitForFunction(() => {
+    const button = document.querySelector('[data-testid="button-caller-code-resend"]');
+    return button instanceof HTMLButtonElement && button.disabled
+      && button.innerText === 'Request a new code in 30s';
+  });
+  await page.evaluate(() => window.setCallerResendClockOffset(29_000));
+  await page.waitForFunction(() => {
+    const button = document.querySelector('[data-testid="button-caller-code-resend"]');
+    return button instanceof HTMLButtonElement && button.disabled
+      && button.innerText === 'Request a new code in 1s';
+  });
+  assert.equal(codeRequestAttempts, 1);
+
+  await page.evaluate(() => window.setCallerResendClockOffset(30_000));
+  await page.waitForFunction(() => {
+    const button = document.querySelector('[data-testid="button-caller-code-resend"]');
+    return button instanceof HTMLButtonElement && !button.disabled;
+  });
+  assert.equal(await replacementButton.innerText(), 'Request a new code');
+  await replacementButton.click();
+  await page.getByRole('status').getByText(
+    'New code requested. If one was emailed, earlier codes no longer work.',
+  ).waitFor();
+  assert.equal(codeRequestAttempts, 2);
+
+  await codeInput.fill('654321');
+  await page.getByRole('heading', { name: 'Welcome, Asha Rao' }).waitFor();
+  assert.equal(new URL(page.url()).pathname, '/portals/caller');
+  assert.deepEqual(rejectedCodes, [...Array(5).fill('123456'), '654321']);
+});
+
 test('a caller cannot retry a replacement code until the hourly limit expires', async (t) => {
   const page = await browser.newPage({ reducedMotion: 'reduce' });
   t.after(() => page.close());

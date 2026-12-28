@@ -449,53 +449,94 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
   await page.getByTestId('status-profile-issues').waitFor();
   await page.reload();
   assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).isChecked(), true);
-  const selectedIssue = page.getByRole('checkbox', { name: 'Feeling stuck' });
-  assert.equal(await selectedIssue.isChecked(), true, 'the active issue is selected before the concurrent change');
-  const deactivated = await adminContext.request.patch(
-    `${appUrl}/api/auth/issues/${createdFeelingStuck.id}/status`,
-    { headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { status: 'Inactive' } },
-  );
+  // A selected issue cannot be deactivated, and Issue Master says why.
+  const adminWrite = { 'X-Hablar-Intent': 'admin', Origin: appUrl };
+  const setStatus = (master, id, status) => adminContext.request.patch(
+    `${appUrl}/api/auth/${master}/${id}/status`, { headers: adminWrite, data: { status } });
+  const adminPage = await adminContext.newPage();
+  adminPage.setDefaultTimeout(20_000);
+  const assertRefused = async (master, noun, record, message) => {
+    await adminPage.goto(`${appUrl}/admin/masters/${master}`);
+    await adminPage.getByTestId(`input-search-${master}`).fill(record.name);
+    await adminPage.getByTestId(`button-toggle-${noun}-${record.id}`).click();
+    await adminPage.getByTestId('button-confirm-status').click();
+    await adminPage.getByText(message, { exact: true }).first().waitFor();
+    await adminPage.getByTestId('dialog-status').waitFor({ state: 'detached' });
+    assert.equal(await adminPage.getByTestId(`status-${noun}-${record.id}`).textContent(), 'Active');
+  };
+  await assertRefused('issues', 'issue', createdFeelingStuck,
+    'This issue cannot be deactivated because an agent has selected it.');
+
+  // So does Language Master, once a caller has registered with a language.
+  const addedLanguage = await adminContext.request.post(`${appUrl}/api/auth/languages`,
+    { headers: adminWrite, data: { name: 'Hindi' } });
+  assert.equal(addedLanguage.status(), 201, await addedLanguage.text());
+  const language = await addedLanguage.json();
+  const caller = {
+    firstName: 'Meena', lastName: 'Rao', email: 'meena@example.com', gender: 'Female',
+    dateOfBirth: '1990-05-20', languageId: language.id, consent: true,
+  };
+  const asked = await adminContext.request.post(`${appUrl}/api/listeners/verification`,
+    { headers: { Origin: appUrl }, data: caller });
+  assert.equal(asked.status(), 202, await asked.text());
+  const registered = await adminContext.request.post(`${appUrl}/api/listeners`, {
+    headers: { Origin: appUrl },
+    data: { ...caller, code: await lastCode(caller.email), password: 'a long caller password' },
+  });
+  assert.equal(registered.status(), 201, await registered.text());
+  await assertRefused('languages', 'language', language,
+    'This language cannot be deactivated because a caller has selected it.');
+  await adminPage.close();
+
+  // An issue ticked but not yet saved can still be deactivated, leaving a stale choice.
+  const staleIssue = page.getByRole('checkbox', { name: 'Family relationships' });
+  await staleIssue.check();
+  const activeCatalog = await (await adminContext.request.get(
+    `${appUrl}/api/auth/issues?status=Active&pageSize=100`,
+  )).json();
+  const family = activeCatalog.items.find((item) => item.name === 'Family relationships');
+  const deactivated = await setStatus('issues', family.id, 'Inactive');
   assert.equal(deactivated.status(), 200, await deactivated.text());
-  assert.equal((await deactivated.json()).status, 'Inactive');
-  assert.equal(await selectedIssue.isChecked(), true, 'the open profile still holds the now-stale choice');
+  assert.equal(await staleIssue.isChecked(), true, 'the open profile still holds the now-stale choice');
   await page.getByTestId('button-profile-issues-save').click();
   const issueError = page.getByTestId('section-profile-issues').getByRole('alert');
   await issueError.waitFor();
   assert.equal(await issueError.textContent(),
     'One of the chosen issues is no longer available. Check your choices and save again.');
-  await selectedIssue.waitFor({ state: 'detached' });
-  await page.getByRole('checkbox', { name: 'Family relationships' }).waitFor();
-  assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).count(), 0,
-    'a deactivated issue must not remain selectable after the rejected save refreshes the profile');
-  assert.equal(await page.getByRole('checkbox', { name: 'Family relationships' }).count(), 1,
+  await staleIssue.waitFor({ state: 'detached' });
+  assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).count(), 1,
     'other active issues remain selectable');
+  assert.equal((await setStatus('issues', family.id, 'Active')).status(), 200);
+
+  // A saved choice can only be inactive if it was deactivated before this rule, so report one.
+  await page.route('**/api/agent/profile', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const response = await route.fetch();
+    return route.fulfill({ response, json: { ...await response.json(), unavailableIssueCount: 1 } });
+  });
+  await page.reload();
   const unavailableNotice = page.getByTestId('status-profile-issues-unavailable');
   await unavailableNotice.waitFor();
   assert.match(await unavailableNotice.textContent(), /previously selected issue is no longer active and has been removed from your choices/i);
   assert.equal(await unavailableNotice.getAttribute('role'), 'status',
     'the unavailable issue notice is announced politely to assistive technology');
-  const activeCatalog = await (await adminContext.request.get(
-    `${appUrl}/api/auth/issues?status=Active&pageSize=100`,
-  )).json();
+  await page.unroute('**/api/agent/profile');
+  await page.getByTestId('button-profile-issues-clear').click();
+  await page.getByTestId('button-profile-issues-save').click();
+  await page.getByTestId('status-profile-issues').waitFor();
+  await unavailableNotice.waitFor({ state: 'detached' });
+
+  // With no choices saved, every issue can be deactivated.
   for (const activeIssue of activeCatalog.items) {
-    const deactivatedOther = await adminContext.request.patch(
-      `${appUrl}/api/auth/issues/${activeIssue.id}/status`,
-      { headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { status: 'Inactive' } },
-    );
-    assert.equal(deactivatedOther.status(), 200, await deactivatedOther.text());
+    const response = await setStatus('issues', activeIssue.id, 'Inactive');
+    assert.equal(response.status(), 200, await response.text());
   }
   await page.reload();
   await page.getByTestId('text-profile-no-issues').waitFor();
   assert.equal(await page.locator('[data-testid^="checkbox-profile-issue-"]').count(), 0,
     'inactive issues are not offered in the empty state');
-  await page.getByTestId('button-profile-issues-save').click();
-  await page.getByTestId('status-profile-issues').waitFor();
-  await unavailableNotice.waitFor({ state: 'detached' });
   for (const activeIssue of activeCatalog.items) {
-    const restored = await adminContext.request.patch(
-      `${appUrl}/api/auth/issues/${activeIssue.id}/status`,
-      { headers: { 'X-Hablar-Intent': 'admin', Origin: appUrl }, data: { status: 'Active' } },
-    );
+    const restored = await setStatus('issues', activeIssue.id, 'Active');
     assert.equal(restored.status(), 200, await restored.text());
   }
 

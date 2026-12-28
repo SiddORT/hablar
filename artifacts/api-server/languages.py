@@ -8,9 +8,11 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from admin_auth import actor_names, locked_session, require_intent, unauthorized
+from listeners import language_chosen
 
 router = APIRouter(prefix="/api/auth/languages", tags=["auth"])
 Status = Literal["Active", "Inactive"]
+SELECTED = "This language cannot be deactivated because a caller has selected it."
 
 
 class LanguageInput(BaseModel):
@@ -74,14 +76,19 @@ async def list_languages(
             "pageSize": pageSize, "totalPages": rows[0]["pages"]}
 
 
-async def mutate(request, query, *args, record_actor=True):
-    """Unless told otherwise, the signed-in admin's id is the query's last parameter."""
+async def mutate(request, query, *args, record_actor=True, guard=None):
+    """Unless told otherwise, the signed-in admin's id is the query's last parameter.
+
+    A guard may refuse the change, inside the transaction that would make it.
+    """
     require_intent(request)
     try:
         async with request.app.state.db_pool.acquire() as conn, conn.transaction():
             current, _ = await locked_session(conn, request)
             if not current:
                 return unauthorized()
+            if guard:
+                await guard(conn)
             if record_actor:
                 args = (*args, current["user_id"])
             row = await conn.fetchrow(query, *args)
@@ -103,9 +110,19 @@ async def update_language(id: UUID, request: Request, payload: LanguageInput):
     return await mutate(request, "UPDATE languages SET name=$2,updated_by=$3,updated_at=now() WHERE id=$1 RETURNING *", id, payload.name)
 
 
+async def refuse_if_selected(conn, id: UUID):
+    """An Active language that any caller has chosen must stay Active."""
+    # Lock first: a registering caller holds a shared lock, so the check then sees that caller.
+    status = await conn.fetchval("SELECT status FROM languages WHERE id=$1 FOR UPDATE", id)
+    if status == "Active" and await language_chosen(conn, id):
+        raise HTTPException(409, SELECTED)
+
+
 @router.patch("/{id}/status")
 async def set_language_status(id: UUID, request: Request, payload: LanguageStatusInput):
-    return await mutate(request, "UPDATE languages SET status=$2,updated_by=$3,updated_at=now() WHERE id=$1 RETURNING *", id, payload.status)
+    guard = (lambda conn: refuse_if_selected(conn, id)) if payload.status == "Inactive" else None
+    return await mutate(request, "UPDATE languages SET status=$2,updated_by=$3,updated_at=now() WHERE id=$1 RETURNING *",
+                        id, payload.status, guard=guard)
 
 
 @router.delete("/{id}", status_code=204)

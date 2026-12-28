@@ -1,4 +1,5 @@
 """Exercise issue catalog SQL against an isolated PostgreSQL schema."""
+import asyncio
 import os
 import unittest
 import uuid
@@ -10,6 +11,7 @@ import asyncpg
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+import agents
 import issues
 from migrate import CONVERSIONS
 from auth_crypto import lookup
@@ -55,15 +57,16 @@ class IssueDatabaseTests(unittest.IsolatedAsyncioTestCase):
         args = _database_connection_args(os.environ["DATABASE_URL"])
         self.admin = await asyncpg.connect(**args)
         await self.admin.execute(f'CREATE SCHEMA "{self.schema}"')
-        args["server_settings"]["search_path"] = f"{self.schema},public"
+        # No "public" on the path: a missing table must never reach real records.
+        args["server_settings"]["search_path"] = self.schema
         self.pool = await asyncpg.create_pool(**args, min_size=1, max_size=2)
         async with self.pool.acquire() as conn:
-            for filename in ("0001_admin_auth.sql", "0002_languages.sql", "0003_issues.sql",
-                            "0004_optional_issue_description.sql", "0007_agents.sql", "0008_audit_details.sql",
-                            "0009_encrypted_columns.sql"):
-                await conn.execute((Path(__file__).resolve().parents[3] / "lib/db/drizzle" / filename).read_text())
-                if filename in CONVERSIONS:
-                    await CONVERSIONS[filename](conn)
+            for path in sorted((Path(__file__).resolve().parents[3] / "lib/db/drizzle").glob("*.sql")):
+                await conn.execute(path.read_text())
+                if path.name in CONVERSIONS:
+                    await CONVERSIONS[path.name](conn)
+            # Start empty, without the issues the migrations seed.
+            await conn.execute("DELETE FROM issues")
             self.user = await add_admin(conn, "Meera")
         self.request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(db_pool=self.pool)))
         self.auth = patch.object(issues, "locked_session", AsyncMock(return_value=({"user_id": self.user}, {})))
@@ -117,6 +120,58 @@ class IssueDatabaseTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HTTPException) as missing:
             await issues.delete_issue(uuid.UUID(first["id"]), self.request)
         self.assertEqual(missing.exception.status_code, 404)
+
+    async def add_agent(self, status, number):
+        async with self.pool.acquire() as conn, conn.transaction():
+            row = await agents.insert(conn, {
+                "name": "Asha", "email": f"agent{number}@example.com",
+                "mobile": f"+91987654321{number}", "mobileCountry": "in"}, "admin", status)
+        return row["id"]
+
+    async def set_status(self, id, status):
+        return await issues.set_issue_status(uuid.UUID(id), self.request,
+                                             issues.IssueStatusInput(status=status))
+
+    async def stored_status(self, id):
+        return await self.pool.fetchval("SELECT status FROM issues WHERE id=$1", uuid.UUID(id))
+
+    async def test_a_selected_issue_cannot_be_deactivated(self):
+        unused = await issues.create_issue(self.request, issues.IssueInput(name="Unused"))
+        for number, status in enumerate(("Active", "Inactive")):
+            with self.subTest(agent=status):
+                chosen = await issues.create_issue(self.request, issues.IssueInput(name=f"{status} agent's"))
+                agent = await self.add_agent(status, number)
+                await self.pool.execute("INSERT INTO agent_issues(agent_id,issue_id) VALUES($1,$2)",
+                                        agent, uuid.UUID(chosen["id"]))
+                with self.assertRaises(HTTPException) as refused:
+                    await self.set_status(chosen["id"], "Inactive")
+                self.assertEqual((refused.exception.status_code, refused.exception.detail),
+                                 (409, issues.SELECTED))
+                self.assertEqual(await self.stored_status(chosen["id"]), "Active")
+                # Editing and activating work as before.
+                renamed = await issues.update_issue(uuid.UUID(chosen["id"]), self.request,
+                                                    issues.IssueInput(name=f"{status} renamed"))
+                self.assertEqual(renamed["status"], "Active")
+                self.assertEqual((await self.set_status(chosen["id"], "Active"))["status"], "Active")
+        self.assertEqual((await self.set_status(unused["id"], "Inactive"))["status"], "Inactive")
+        self.assertEqual((await self.set_status(unused["id"], "Active"))["status"], "Active")
+
+    async def test_deactivation_waits_for_an_agent_saving_the_issue(self):
+        chosen = await issues.create_issue(self.request, issues.IssueInput(name="Sleep"))
+        agent = await self.add_agent("Active", 0)
+        async with self.pool.acquire() as conn, conn.transaction():
+            # As saving choices does: a shared lock, then the choice.
+            await conn.fetch("SELECT id FROM issues WHERE id=$1 AND status='Active' FOR SHARE",
+                             uuid.UUID(chosen["id"]))
+            await conn.execute("INSERT INTO agent_issues(agent_id,issue_id) VALUES($1,$2)",
+                               agent, uuid.UUID(chosen["id"]))
+            deactivation = asyncio.create_task(self.set_status(chosen["id"], "Inactive"))
+            done, _ = await asyncio.wait({deactivation}, timeout=1)
+            self.assertFalse(done)
+        with self.assertRaises(HTTPException) as refused:
+            await deactivation
+        self.assertEqual(refused.exception.status_code, 409)
+        self.assertEqual(await self.stored_status(chosen["id"]), "Active")
 
     async def test_unauthorized_and_write_intent(self):
         with patch.object(issues, "locked_session", AsyncMock(return_value=(None, None))):

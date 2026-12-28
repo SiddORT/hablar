@@ -11,6 +11,7 @@ from admin_auth import actor_names, locked_session, require_intent, unauthorized
 
 router = APIRouter(prefix="/api/auth/issues", tags=["auth"])
 Status = Literal["Active", "Inactive"]
+SELECTED = "This issue cannot be deactivated because an agent has selected it."
 
 
 class IssueInput(BaseModel):
@@ -74,14 +75,19 @@ async def list_issues(
             "pageSize": pageSize, "totalPages": rows[0]["pages"]}
 
 
-async def mutate(request, query, *args, record_actor=True):
-    """Unless told otherwise, the signed-in admin's id is the query's last parameter."""
+async def mutate(request, query, *args, record_actor=True, guard=None):
+    """Unless told otherwise, the signed-in admin's id is the query's last parameter.
+
+    A guard may refuse the change, inside the transaction that would make it.
+    """
     require_intent(request)
     try:
         async with request.app.state.db_pool.acquire() as conn, conn.transaction():
             current, _ = await locked_session(conn, request)
             if not current:
                 return unauthorized()
+            if guard:
+                await guard(conn)
             if record_actor:
                 args = (*args, current["user_id"])
             row = await conn.fetchrow(query, *args)
@@ -106,9 +112,20 @@ async def update_issue(id: UUID, request: Request, payload: IssueInput):
                         id, payload.name, payload.description)
 
 
+async def refuse_if_selected(conn, id: UUID):
+    """An Active issue that any agent has selected must stay Active."""
+    # Lock first: an agent saving this issue holds a shared lock, so the check then sees that choice.
+    status = await conn.fetchval("SELECT status FROM issues WHERE id=$1 FOR UPDATE", id)
+    if status == "Active" and await conn.fetchval(
+            "SELECT 1 FROM agent_issues WHERE issue_id=$1 LIMIT 1", id):
+        raise HTTPException(409, SELECTED)
+
+
 @router.patch("/{id}/status")
 async def set_issue_status(id: UUID, request: Request, payload: IssueStatusInput):
-    return await mutate(request, "UPDATE issues SET status=$2,updated_by=$3,updated_at=now() WHERE id=$1 RETURNING *", id, payload.status)
+    guard = (lambda conn: refuse_if_selected(conn, id)) if payload.status == "Inactive" else None
+    return await mutate(request, "UPDATE issues SET status=$2,updated_by=$3,updated_at=now() WHERE id=$1 RETURNING *",
+                        id, payload.status, guard=guard)
 
 
 @router.delete("/{id}", status_code=204)

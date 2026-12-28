@@ -18,7 +18,7 @@ from slowapi import Limiter
 from admin_auth import client_details, locked_session, new_verifier, unauthorized
 from agent_auth import check_new_password
 from agents import INDIA, MOBILE_PATTERN, age_on
-from auth_crypto import decrypt, lookup
+from auth_crypto import decrypt, decrypt_value, lookup
 from auth_store import insert_record
 from coin_wallet import grant_coins, settle_expired
 # The limits and refusals are re-exported for the tests that describe caller registration.
@@ -120,11 +120,19 @@ async def checked_language(conn, payload: ListenerInput) -> str:
         raise HTTPException(422, MISSING_CONSENT)
     if age_on(payload.dateOfBirth, today()) < MINIMUM_AGE:
         raise HTTPException(422, UNDER_AGE)
+    # The shared lock stops the language being deactivated while a caller who chose it is saved.
     name = await conn.fetchval(
-        "SELECT name FROM languages WHERE id=$1 AND status='Active'", payload.languageId)
+        "SELECT name FROM languages WHERE id=$1 AND status='Active' FOR SHARE", payload.languageId)
     if name is None:
         raise HTTPException(422, UNKNOWN_LANGUAGE)
     return name
+
+
+async def language_chosen(conn, language_id: UUID) -> bool:
+    """Whether any registered caller chose this language. The choice is encrypted, so each is read."""
+    rows = await conn.fetch("SELECT id,language_id,key_version FROM listeners")
+    return any(decrypt_value("listeners", row["id"], "language_id", row["language_id"],
+                             row["key_version"]) == str(language_id) for row in rows)
 
 
 def email_hash(email: str) -> bytes:

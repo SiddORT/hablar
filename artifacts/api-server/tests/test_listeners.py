@@ -1,4 +1,5 @@
 """Listener registration and list in an isolated PostgreSQL schema. No email is sent."""
+import asyncio
 import os
 import re
 import smtplib
@@ -11,6 +12,7 @@ import asyncpg
 
 os.environ.setdefault("SESSION_SECRET", "test-only-session-secret-32-bytes-long")
 
+import languages
 import listeners
 import message_templates
 import test_communication_settings as settings_tests
@@ -208,6 +210,58 @@ class ListenerTests(unittest.IsolatedAsyncioTestCase):
         self.send.assert_not_awaited()
         code = await self.request_code(dateOfBirth=born(18), mobile="")
         self.assertEqual((await self.register(code, dateOfBirth=born(18), mobile=""))[0], 201)
+
+    async def set_language_status(self, id, status):
+        return await call("PATCH", f"/api/auth/languages/{id}/status", {"status": status})
+
+    async def language_status(self):
+        return await self.pool.fetchval("SELECT status FROM languages WHERE id=$1", self.hindi)
+
+    async def test_a_chosen_language_cannot_be_deactivated(self):
+        unused = await self.pool.fetchval("INSERT INTO languages(name) VALUES('Tamil') RETURNING id")
+        # Asking for a code does not yet choose a language.
+        code = await self.request_code()
+        self.assertEqual((await self.set_language_status(self.hindi, "Inactive"))[0], 200)
+        self.assertEqual((await self.set_language_status(self.hindi, "Active"))[0], 200)
+        self.assertEqual(await self.register(code), (201, None))
+        status, body = await self.set_language_status(self.hindi, "Inactive")
+        self.assertEqual((status, body["detail"]), (409, languages.SELECTED))
+        self.assertEqual(await self.language_status(), "Active")
+        status, body = await call("PUT", f"/api/auth/languages/{self.hindi}", {"name": "Hindustani"})
+        self.assertEqual((status, body["status"]), (200, "Active"))
+        self.assertEqual((await self.set_language_status(self.hindi, "Active"))[0], 200)
+        self.assertEqual((await self.set_language_status(unused, "Inactive"))[0], 200)
+
+    async def test_deactivation_waits_for_a_registering_caller(self):
+        code = await self.request_code()
+        saving, release = asyncio.Event(), asyncio.Event()
+        open_wallet = listeners.open_wallet
+
+        async def paused(conn, listener_id):
+            saving.set()
+            await release.wait()
+            return await open_wallet(conn, listener_id)
+
+        with patch.object(listeners, "open_wallet", paused):
+            registration = asyncio.create_task(self.register(code))
+            await asyncio.wait_for(saving.wait(), 10)
+            deactivation = asyncio.create_task(self.set_language_status(self.hindi, "Inactive"))
+            done, _ = await asyncio.wait({deactivation}, timeout=1)
+            release.set()
+            self.assertFalse(done)
+            self.assertEqual(await registration, (201, None))
+        self.assertEqual((await deactivation)[0], 409)
+        self.assertEqual(await self.language_status(), "Active")
+
+    async def test_a_language_being_deactivated_cannot_be_newly_chosen(self):
+        code = await self.request_code()
+        async with self.pool.acquire() as conn, conn.transaction():
+            await conn.execute("UPDATE languages SET status='Inactive' WHERE id=$1", self.hindi)
+            registration = asyncio.create_task(self.register(code))
+            done, _ = await asyncio.wait({registration}, timeout=1)
+            self.assertFalse(done)
+        self.assertEqual(await registration, (422, listeners.UNKNOWN_LANGUAGE))
+        self.assertEqual(await self.count(), 0)
 
     async def test_languages_list_has_only_active_ones(self):
         await self.pool.execute("INSERT INTO languages(name,status) VALUES('Tamil','Inactive')")

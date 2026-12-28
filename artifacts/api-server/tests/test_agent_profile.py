@@ -1,7 +1,9 @@
 """An agent's own profile, in an isolated PostgreSQL schema. No email is sent."""
+import asyncio
 import os
 import re
 import unittest
+import uuid
 from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
@@ -10,6 +12,7 @@ os.environ.setdefault("SESSION_SECRET", "test-only-session-secret-32-bytes-long"
 import agent_auth
 import agent_profile
 import agents
+import issues
 import test_agent_sign_in as sign_in
 import test_communication_settings as settings_tests
 from auth_crypto import password_hash
@@ -162,6 +165,17 @@ class AgentProfileTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.agent("POST", "/email-code", {"email": NEW_EMAIL}))[0], 503)
         self.assertIsNone(await self.pool.fetchval("SELECT code_digest FROM agent_profile_codes"))
 
+    async def test_an_issue_being_deactivated_cannot_be_newly_selected(self):
+        status, issue = await admin("POST", "/api/auth/issues", {"name": "Loneliness"})
+        self.assertEqual(status, 201, issue)
+        async with self.pool.acquire() as conn, conn.transaction():
+            await conn.execute("UPDATE issues SET status='Inactive' WHERE id=$1", uuid.UUID(issue["id"]))
+            saving = asyncio.create_task(self.agent("PUT", "/issues", {"issueIds": [issue["id"]]}))
+            done, _ = await asyncio.wait({saving}, timeout=1)
+            self.assertFalse(done)
+        self.assertEqual((await saving)[0], 422)
+        self.assertEqual(await self.pool.fetchval("SELECT count(*) FROM agent_issues"), 0)
+
     async def test_only_active_issues_are_offered_and_saved(self):
         await self.pool.execute("DELETE FROM issues")
         ids = {}
@@ -175,7 +189,10 @@ class AgentProfileTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.agent("PUT", "/issues", {"issueIds": [ids["Stress"]]}))[0], 422)
         status, body = await self.agent("PUT", "/issues", {"issueIds": [ids["Anxiety"], ids["Grief"]]})
         self.assertEqual((status, body["issueIds"]), (200, [ids["Anxiety"], ids["Grief"]]))
-        await admin("PATCH", f"/api/auth/issues/{ids['Anxiety']}/status", {"status": "Inactive"})
+        status, refused = await admin("PATCH", f"/api/auth/issues/{ids['Anxiety']}/status", {"status": "Inactive"})
+        self.assertEqual((status, refused["detail"]), (409, issues.SELECTED))
+        # A choice made Inactive before that rule existed.
+        await self.pool.execute("UPDATE issues SET status='Inactive' WHERE id=$1", uuid.UUID(ids["Anxiety"]))
         body = (await self.agent("GET"))[1]
         self.assertEqual(body["issueIds"], [ids["Grief"]])
         self.assertEqual(body["unavailableIssueCount"], 1)

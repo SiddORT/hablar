@@ -636,6 +636,7 @@ paths:
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
         "404": {description: Issue not found}
+        "409": {description: "Cannot deactivate: an agent has selected it; the detail says why"}
         "422": {description: Invalid status}
   /auth/languages:
     get:
@@ -731,6 +732,7 @@ paths:
         "401": {description: No active superadmin session}
         "403": {description: Same-origin intent required}
         "404": {description: Language not found}
+        "409": {description: "Cannot deactivate: a caller has selected it; the detail says why"}
         "422": {description: Invalid status}
   /auth/templates:
     get:

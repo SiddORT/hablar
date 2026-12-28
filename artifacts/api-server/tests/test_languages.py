@@ -29,18 +29,16 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
         args = _database_connection_args(os.environ["DATABASE_URL"])
         self.admin = await asyncpg.connect(**args)
         await self.admin.execute(f'CREATE SCHEMA "{self.schema}"')
-        args["server_settings"]["search_path"] = f"{self.schema},public"
+        # No "public" on the path: a missing table must never reach real records.
+        args["server_settings"]["search_path"] = self.schema
         self.pool = await asyncpg.create_pool(**args, min_size=1, max_size=2)
         self.previous_pool = getattr(app.state, "db_pool", None)
         app.state.db_pool = self.pool
         async with self.pool.acquire() as conn:
-            # 0008 alters all three tables; each must exist here, never fall through to public.
-            for filename in ("0001_admin_auth.sql", "0002_languages.sql", "0003_issues.sql",
-                            "0004_optional_issue_description.sql", "0007_agents.sql", "0008_audit_details.sql",
-                            "0009_encrypted_columns.sql"):
-                await conn.execute((ROOT / "lib/db/drizzle" / filename).read_text())
-                if filename in CONVERSIONS:
-                    await CONVERSIONS[filename](conn)
+            for path in sorted((ROOT / "lib/db/drizzle").glob("*.sql")):
+                await conn.execute(path.read_text())
+                if path.name in CONVERSIONS:
+                    await CONVERSIONS[path.name](conn)
             self.role, self.user, self.sid = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
             self.token = secrets.token_urlsafe(32)
             await insert_record(conn, "roles", self.role, {"label": "superadmin"},

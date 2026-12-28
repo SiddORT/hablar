@@ -167,7 +167,10 @@ export function IssueMaster({ onAuthLost, when }: Props) {
       if (!mounted.current) return;
       notify('success', `${issue.name} is now ${next}.`);
     } catch (err) {
-      const msg = await explain(err, 'The status could not be changed.');
+      // A refused deactivation says why; other conflicts here are not about the name.
+      const detail = (err as { data?: { detail?: unknown } } | null)?.data?.detail;
+      const msg = statusOf(err) === 409 && typeof detail === 'string' ? detail
+        : await explain(err, 'The status could not be changed.');
       if (!mounted.current) return;
       if (msg) notify('error', msg);
     } finally {

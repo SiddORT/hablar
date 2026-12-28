@@ -22,6 +22,7 @@ import agent_auth
 import agent_profile
 import agents
 import fastapi_app
+import listeners
 import training
 import test_communication_settings as settings_tests
 from auth_crypto import password_hash
@@ -66,6 +67,7 @@ async def main(port):
         fastapi_app.app.state.db_pool = pool
         training.send_email = send_email
         agent_profile.send_email = send_code
+        listeners.send_email = send_code
         print(f"TOKEN {settings_tests.TOKEN}", flush=True)
         server = uvicorn.Server(uvicorn.Config(fastapi_app.app, host="127.0.0.1", port=port, lifespan="off",
                                                log_level="warning", access_log=False))

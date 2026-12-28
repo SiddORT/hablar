@@ -430,7 +430,8 @@ function ActivityLogs({ onAuthLost, when }: Pick<Props, 'onAuthLost'> & { when: 
 type SidebarProps = Pick<Props, 'onLogout' | 'loggingOut'> & { open: boolean; onClose: () => void; path: string; collapsed: boolean; onCollapse: () => void };
 
 function Sidebar({ open, onClose, path, collapsed, onCollapse, onLogout, loggingOut }: SidebarProps) {
-  const inMasters = path.startsWith('/admin/masters');
+  // Coin Plan Master keeps its address under /admin/masters but is a main menu item.
+  const inMasters = path.startsWith('/admin/masters') && path !== '/admin/masters/coin-plans';
   const [mastersOpen, setMastersOpen] = useState(inMasters);
   useEffect(() => { if (inMasters) setMastersOpen(true); }, [inMasters]);
   const close = useRef<HTMLButtonElement>(null);
@@ -476,14 +477,14 @@ function Sidebar({ open, onClose, path, collapsed, onCollapse, onLogout, logging
                     <ClipboardList size={15} aria-hidden="true" /> <span className="aw-side-text">Issue Master</span>
                   </Link>
                 </li>
-                <li>
-                  <Link href="/admin/masters/coin-plans" onClick={onClose}
-                    className={`aw-side-link${path === '/admin/masters/coin-plans' ? ' is-active' : ''}`}
-                    aria-current={path === '/admin/masters/coin-plans' ? 'page' : undefined} title="Coin Plan Master" data-testid="link-nav-coin-plans">
-                    <IndianRupee size={15} aria-hidden="true" /> <span className="aw-side-text">Coin Plan Master</span>
-                  </Link>
-                </li>
               </ul>
+            </li>
+            <li>
+              <Link href="/admin/masters/coin-plans" onClick={onClose}
+                className={`aw-side-item${path === '/admin/masters/coin-plans' ? ' is-active' : ''}`}
+                aria-current={path === '/admin/masters/coin-plans' ? 'page' : undefined} title="Coin Plan Master" data-testid="link-nav-coin-plans">
+                <IndianRupee size={17} aria-hidden="true" /> <span className="aw-side-text">Coin Plan Master</span>
+              </Link>
             </li>
             <li>
               <Link href="/admin/agents" onClick={onClose}

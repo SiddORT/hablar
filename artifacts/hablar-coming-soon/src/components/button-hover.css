@@ -12,7 +12,7 @@ html[data-theme="blue-green"] { --hover-primary: linear-gradient(90deg, #245bc1,
 html[data-theme="soft-lavender"] { --hover-primary: linear-gradient(90deg, #5b30ad, #7834ac 45%, #a13768); }
 html[data-theme="yellow-orange"] { --hover-primary: linear-gradient(90deg, #a3360b, #b9430b 45%, #7a5b00); }
 /* Portals, sign-in and workspaces do not follow the public theme. */
-html .portal-page, html body:has(.aw-shell), html .hb-toasts { --hover-primary: linear-gradient(90deg, #bc175b, #7834ac 55%, #245bc1); }
+html .portal-page, html body:has(.aw-shell), html body:has(.portal-page--panel), html .hb-toasts { --hover-primary: linear-gradient(90deg, #bc175b, #7834ac 55%, #245bc1); }
 
 /* Text-like buttons get room around their words without moving anything. */
 button.admin-back { padding-inline: 12px; margin-inline: -12px; border-radius: 999px; }
@@ -23,7 +23,7 @@ button.admin-back { padding-inline: 12px; margin-inline: -12px; border-radius: 9
   .aw-btn, .lm-seg-btn, .aw-profile-trigger, .aw-side-toggle, .aw-side-collapse, .aw-side-close, .aw-side-item, .aw-side-link,
   .aw-settings-nav-link, .aw-template-tab, .cm-tab, .cm-card-actions button, .aw-switch,
   .lm-x, .lm-close, .im-search-clear, .hb-toast-close, .aw-drawer > button,
-  .themed-select, .phone-country-select, .admin-password-toggle, button.admin-back, .agent-back,
+  .themed-select, .phone-country-select, .admin-password-toggle, .ap-profile, button.admin-back, .agent-back,
   .return-top-button, .instagram-sticky-cta, .hero-instagram-cta, .pm-cue
 ):where(:not(:disabled, [aria-disabled="true"])):hover {
   background-image: var(--hover-soft) !important;

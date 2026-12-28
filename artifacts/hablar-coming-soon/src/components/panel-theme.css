@@ -1,7 +1,7 @@
 /* Soft dashboard theme for the Portals page and the signed-in admin panel.
    Dialogs and drawers render on <body>, so they take the same tokens through :has().
    Toasts also show on the sign-in page, so they carry the tokens themselves. */
-html .portal-page:not(.portal-page--admin), html .aw-shell, html body:has(.aw-shell), html .hb-toasts {
+html .portal-page:not(.portal-page--admin), html .aw-shell, html body:has(.aw-shell), html body:has(.portal-page--panel), html .hb-toasts {
   --theme-page: #f1f0f3;
   --theme-text: #151417;
   --theme-muted: #66636b;
@@ -19,7 +19,7 @@ html .portal-page:not(.portal-page--admin), html .aw-shell, html body:has(.aw-sh
 }
 
 /* Dropdown and menu highlights: the pastels of the table headers and sidebar hover. */
-html body:has(.aw-shell) { --popup-highlight: linear-gradient(90deg, #ffe6c7, #ffd9e7 28%, #eadcff 52%, #d8e8ff 76%, #d2f4ea); --popup-highlight-text: var(--theme-text); }
+html body:has(.aw-shell), html body:has(.portal-page--panel) { --popup-highlight: linear-gradient(90deg, #ffe6c7, #ffd9e7 28%, #eadcff 52%, #d8e8ff 76%, #d2f4ea); --popup-highlight-text: var(--theme-text); }
 
 /* Portals page */
 .portal-page:not(.portal-page--admin)::before { background: var(--panel-pastel); opacity: .7; filter: blur(60px); }

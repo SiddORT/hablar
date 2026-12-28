@@ -1,0 +1,26 @@
+/* Agent panel: top navigation bar, account menu, content card and password dialog. */
+.ap-bar { position: relative; z-index: 1; width: min(1344px, calc(100% - 24px)); margin: 12px auto 0; }
+.ap-bar__inner { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 12px 8px 16px; border: 1px solid #fff; border-radius: 28px; background: var(--theme-surface); box-shadow: var(--panel-shadow); }
+/* Negative margins trim the logo artwork's transparent edges. */
+.ap-logo { display: block; width: 92px; margin-right: auto; border-radius: 8px; }
+.ap-logo .brand-logo { display: block; margin: -13% 0 -21%; }
+.ap-status { color: var(--theme-muted); font-size: 13px; font-weight: 700; }
+.ap-profile { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--panel-pastel); color: var(--theme-text); cursor: pointer; }
+.ap-logo:focus-visible, .ap-profile:focus-visible { outline: 3px solid var(--theme-focus); outline-offset: 3px; }
+
+.ap-menu { z-index: 50; min-width: 210px; max-width: calc(100vw - 16px); padding: 6px; background: var(--theme-surface); color: var(--theme-text); border: 1px solid var(--theme-border); border-radius: var(--popup-radius); box-shadow: var(--panel-shadow); }
+.ap-menu .aw-menu-item { min-height: 44px; cursor: pointer; }
+
+.portal-page--panel .portal-main { padding: 16px 0; }
+.portal-page--panel .agent-panel-card { width: min(100%, 720px); }
+
+.ap-dialog .admin-form { margin-top: 20px; }
+.ap-dialog .admin-password-field { margin-bottom: 12px; }
+html .ap-dialog .contact-input { width: 100%; border: 1px solid #a9a5b1; }
+
+@media (max-width: 600px) {
+  .ap-logo { width: 80px; }
+}
+
+/* Password toggles and training controls stay neutral, as on the other signed-in screens. The menu and dialogs render on <body>. */
+html .portal-page--panel, html body:has(.portal-page--panel) { --theme-secondary: #151417; }

@@ -5,7 +5,10 @@ import {
   requestAgentPasswordReset, requestAgentSignInCode, resetAgentPassword, revokeAgentSession, setAgentPassword,
   type AgentPortalSession, type AgentSession, type AgentSignInCodeSent,
 } from '@workspace/api-client-react';
-import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff, Monitor, X } from 'lucide-react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { ArrowLeft, ArrowUpRight, Check, Eye, EyeOff, KeyRound, Monitor, X } from 'lucide-react';
+import { DialogHeading } from '@/components/admin-dialogs';
+import { AgentPanel } from '@/components/agent-panel';
 import { BrandLogo } from '@/components/brand-logo';
 import { playCodeResult } from '@/components/code-result';
 import { passwordProblem } from '@/lib/password';
@@ -452,6 +455,9 @@ export function AgentHomePage() {
   const [leaving, setLeaving] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [passwordChanged, setPasswordChanged] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const profile = useRef<HTMLButtonElement>(null);
   const signedOut = useRef(false);
   const passwordChangeInProgress = useRef(false);
 
@@ -515,6 +521,7 @@ export function AgentHomePage() {
   }
 
   async function signOut() {
+    if (leaving) return;
     setLeaving(true);
     try {
       await agentLogout(WRITE);
@@ -537,13 +544,13 @@ export function AgentHomePage() {
     const data = new FormData(form);
     const currentPassword = String(data.get('currentPassword') || '');
     const newPassword = String(data.get('newPassword') || '');
-    if (!currentPassword) { setError('Enter your current password.'); return; }
+    if (!currentPassword) { setPasswordError('Enter your current password.'); return; }
     const weak = passwordProblem(newPassword);
-    if (weak) { setError(weak); return; }
-    if (newPassword !== data.get('confirmPassword')) { setError('The two new passwords do not match.'); return; }
+    if (weak) { setPasswordError(weak); return; }
+    if (newPassword !== data.get('confirmPassword')) { setPasswordError('The two new passwords do not match.'); return; }
 
-    setError(null);
-    setLeaving(true);
+    setPasswordError(null);
+    setSavingPassword(true);
     passwordChangeInProgress.current = true;
     try {
       await changeAgentPassword({ currentPassword, newPassword }, WRITE);
@@ -551,26 +558,39 @@ export function AgentHomePage() {
       setPasswordChanged(true);
       setChangingPassword(false);
     } catch (err) {
-      setError(problem(err, 'Your password could not be changed. Please try again.'));
+      setPasswordError(problem(err, 'Your password could not be changed. Please try again.'));
     } finally {
       passwordChangeInProgress.current = false;
-      setLeaving(false);
+      setSavingPassword(false);
     }
   }
 
+  if (passwordChanged || !session) {
+    return (
+      <AgentCard busy={!session}>
+        <h1 id="agent-heading"><Rainbow>{passwordChanged ? 'Password updated' : 'One moment'}</Rainbow></h1>
+        {passwordChanged ? (
+          <div role="status" data-testid="status-agent-password-changed">
+            <p className="admin-lede">Your password has been changed. All agent sessions have been signed out. Sign in again with your new password.</p>
+            <button type="button" className="button-primary form-submit" onClick={() => navigate(LOGIN, { replace: true })} data-testid="button-agent-sign-in-again">
+              Sign in again <ArrowUpRight size={17} aria-hidden="true" />
+            </button>
+          </div>
+        ) : !error && <p className="admin-lede" role="status">Checking your session…</p>}
+        <FormError>{error}</FormError>
+      </AgentCard>
+    );
+  }
+
   return (
-    <AgentCard busy={!session}>
-      <h1 id="agent-heading"><Rainbow>{passwordChanged ? 'Password updated' : session ? `Welcome, ${session.name}` : 'One moment'}</Rainbow></h1>
-      {passwordChanged ? (
-        <div role="status" data-testid="status-agent-password-changed">
-          <p className="admin-lede">Your password has been changed. All agent sessions have been signed out. Sign in again with your new password.</p>
-          <button type="button" className="button-primary form-submit" onClick={() => navigate(LOGIN, { replace: true })} data-testid="button-agent-sign-in-again">
-            Sign in again <ArrowUpRight size={17} aria-hidden="true" />
-          </button>
-        </div>
-      ) : session ? (
-        <>
-          <p className="admin-lede" data-testid="text-agent-welcome">You are signed in to the HABLAR agent portal. Review your active sessions below.</p>
+    <AgentPanel labelledBy="agent-heading" profileRef={profile} signingOut={leaving}
+      onChangePassword={() => { setPasswordError(null); setError(null); setChangingPassword(true); }}
+      onSignOut={() => { void signOut(); }}>
+      <section className="admin-card agent-panel-card">
+        <span className="section-kicker">Agent portal</span>
+        <h1 id="agent-heading"><Rainbow>{`Welcome, ${session.name}`}</Rainbow></h1>
+        <FormError>{error}</FormError>
+        <p className="admin-lede" data-testid="text-agent-welcome">You are signed in to the HABLAR agent portal. Review your active sessions below.</p>
           <AgentTraining onSignedOut={() => { if (!signedOut.current) navigate(`${LOGIN}?next=training`, { replace: true }); }} />
           <section className="agent-sessions" aria-labelledby="agent-sessions-heading" aria-busy={portalSessions === null}>
             <h2 id="agent-sessions-heading">Active sessions</h2>
@@ -608,29 +628,33 @@ export function AgentHomePage() {
               </ul>
             )}
           </section>
-          {changingPassword ? (
+      </section>
+      <DialogPrimitive.Root open={changingPassword} onOpenChange={(open) => { if (!open && !savingPassword) setChangingPassword(false); }}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="lm-overlay" />
+          <DialogPrimitive.Content className="lm-dialog ap-dialog" data-testid="dialog-agent-password"
+            onPointerDownOutside={(event) => event.preventDefault()}
+            onCloseAutoFocus={(event) => { event.preventDefault(); profile.current?.focus(); }}>
+            <DialogHeading icon={KeyRound} tone="edit" title="Change password">
+              Changing it signs out all your agent sessions.
+            </DialogHeading>
             <form className="admin-form" onSubmit={changePassword} noValidate>
-              <PasswordField name="currentPassword" label="Current password" autoComplete="current-password" disabled={leaving} />
-              <PasswordField name="newPassword" label="New password" autoComplete="new-password" minLength={8} disabled={leaving} />
-              <PasswordField name="confirmPassword" label="Confirm new password" autoComplete="new-password" disabled={leaving} />
-              <button type="submit" className="button-primary form-submit" disabled={leaving} data-testid="button-agent-change-password">
-                {leaving ? 'Changing…' : 'Change password'} <ArrowUpRight size={17} aria-hidden="true" />
-              </button>
-              <button type="button" className="admin-back" onClick={() => { setChangingPassword(false); setError(null); }} disabled={leaving}>
-                Cancel
-              </button>
+              <PasswordField name="currentPassword" label="Current password" autoComplete="current-password" disabled={savingPassword} />
+              <PasswordField name="newPassword" label="New password" autoComplete="new-password" minLength={8} disabled={savingPassword} />
+              <PasswordField name="confirmPassword" label="Confirm new password" autoComplete="new-password" disabled={savingPassword} />
+              <FormError>{passwordError}</FormError>
+              <div className="lm-dialog-actions">
+                <DialogPrimitive.Close asChild>
+                  <button type="button" className="aw-btn" disabled={savingPassword} data-testid="button-agent-cancel-password">Cancel</button>
+                </DialogPrimitive.Close>
+                <button type="submit" className="aw-btn aw-btn--primary" disabled={savingPassword} data-testid="button-agent-change-password">
+                  {savingPassword ? 'Changing…' : 'Change password'}
+                </button>
+              </div>
             </form>
-          ) : (
-            <button type="button" className="admin-back" onClick={() => { setChangingPassword(true); setError(null); }} data-testid="button-agent-open-password-change">
-              Change password
-            </button>
-          )}
-          <button type="button" className="button-primary form-submit admin-logout" onClick={() => { void signOut(); }} disabled={leaving} data-testid="button-agent-logout">
-            {leaving ? 'Signing out…' : 'Sign out'}
-          </button>
-        </>
-      ) : !error && <p className="admin-lede" role="status">Checking your session…</p>}
-      <FormError>{error}</FormError>
-    </AgentCard>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+    </AgentPanel>
   );
 }

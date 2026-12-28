@@ -177,9 +177,14 @@ test('a caller can request a replacement after a sign-in code expires', async (t
   await page.getByTestId('button-caller-code-submit').click();
   await page.getByTestId('input-caller-code').fill('123456');
 
-  const rejection = page.getByRole('alert').getByText('That code is incorrect or has expired. Request a new code to continue.');
+  const rejection = page.getByRole('alert').getByText(
+    'That code may be incorrect or expired. Try entering it again, or request a new code if it has expired.',
+  );
   await rejection.waitFor();
   await emptied(page, 'input-caller-code');
+  await page.getByTestId('input-caller-code').fill('1');
+  await rejection.waitFor({ state: 'hidden' });
+  await page.getByTestId('input-caller-code').fill('');
   const replacementButton = page.getByTestId('button-caller-code-resend');
   await page.waitForFunction(() => {
     const button = document.querySelector('[data-testid="button-caller-code-resend"]');
@@ -570,7 +575,9 @@ test('the six code boxes take digits and pastes, check once, and colour only the
   await paste('333444');
   await page.locator('.code-input[data-status="wrong"]').waitFor();
   assert.equal(await page.getByTestId('animation-code-error').count(), 0);
-  await page.getByRole('alert').getByText('That code is incorrect or has expired.').waitFor();
+  await page.getByRole('alert').getByText(
+    'That code may be incorrect or expired. Try entering it again, or request a new code if it has expired.',
+  ).waitFor();
   await page.locator('.code-input[data-status="idle"]').waitFor();
   assert.equal(await input.inputValue(), '');
   await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'input-caller-code'

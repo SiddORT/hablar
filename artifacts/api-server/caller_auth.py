@@ -18,7 +18,8 @@ from auth_store import duration, now, stamp
 from coin_wallet import wallet_summary
 from communication_settings import load_email_configuration
 from display_settings import load_display_settings
-from email_codes import check_code, code_message, new_code, reserve_send, sent_response, store_code
+from email_codes import (LOCKED_CODE, check_code, code_message, new_code, reserve_send,
+                         sent_response, store_code)
 from email_delivery import send_email
 from message_templates import load_delivery
 
@@ -30,7 +31,8 @@ CODES = "caller_sign_in_codes"
 BAD_LOGIN = "Email or password is incorrect."
 # The same whether or not there is an account, and never names its address.
 CODE_REPLY = "If a caller account matches, we have emailed a six-digit sign-in code to it."
-BAD_CODE = "That code is not correct or has expired. Check your email or request a new code."
+BAD_CODE = ("That code may be incorrect or expired. Try entering it again, or request a new "
+           "code if it has expired.")
 CANNOT_SEND_CODE = ("We cannot email sign-in codes right now, so no code was sent. "
                     "Sign in with your password or try again later.")
 
@@ -210,6 +212,8 @@ async def code_login(request: Request, payload: CallerCodeLoginInput):
                 session = await start_session(conn, request, listener_id, display)
     # Raised after the transaction, so a wrong attempt stays counted.
     if not session:
+        if code_error == LOCKED_CODE:
+            raise HTTPException(429, LOCKED_CODE)
         raise HTTPException(401, BAD_CODE)
     return signed_in_response(*session)
 

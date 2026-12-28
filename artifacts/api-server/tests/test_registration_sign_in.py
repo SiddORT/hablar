@@ -355,9 +355,14 @@ class RegistrationSignInTests(unittest.IsolatedAsyncioTestCase):
         await self.register_caller()
         await self.request_sign_in()
         code = self.code_from(self.code_send)
-        for _ in range(email_codes.MAX_ATTEMPTS):
-            self.assertEqual((await self.code_login(self.other(code)))[0], 401)
-        self.assertEqual((await self.code_login(code))[0], 401)
+        for attempt in range(email_codes.MAX_ATTEMPTS):
+            status, body, _ = await self.code_login(self.other(code))
+            if attempt + 1 == email_codes.MAX_ATTEMPTS:
+                self.assertEqual((status, body["detail"]), (429, email_codes.LOCKED_CODE))
+            else:
+                self.assertEqual((status, body["detail"]), (401, caller_auth.BAD_CODE))
+        self.assertEqual((await self.code_login(code))[:2],
+                         (429, {"detail": email_codes.LOCKED_CODE}))
         await self.pool.execute("UPDATE caller_sign_in_codes SET sent_at=NULL")
         await self.request_sign_in()
         await self.pool.execute("UPDATE caller_sign_in_codes SET expires_at=now()-interval '1 second'")

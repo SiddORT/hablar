@@ -95,7 +95,7 @@ export function CallerLoginPage() {
       navigate(HOME);
     } catch (err) {
       const wrong = (err as Failure).status === 401;
-      setError(wrong ? 'That code is incorrect or has expired. Request a new code to continue.'
+      setError(wrong ? 'That code may be incorrect or expired. Try entering it again, or request a new code if it has expired.'
         : problem(err, 'We could not sign you in just now. Please try again.'));
       if (wrong) {
         setCodeStatus('wrong');
@@ -177,7 +177,10 @@ export function CallerLoginPage() {
               <>
                 <label className="form-label" htmlFor="caller-code">Six-digit code <span aria-hidden="true">*</span></label>
                 <CodeInput id="caller-code" required autoFocus value={code} status={codeStatus} busy={submitting}
-                  aria-invalid={codeStatus === 'wrong'} onChange={setCode} onComplete={(entered) => { void verifyCode(entered); }}
+                  aria-invalid={codeStatus === 'wrong'} onChange={(next) => {
+                    setCode(next);
+                    setError((current) => current?.startsWith('Too many wrong attempts') ? current : null);
+                  }} onComplete={(entered) => { void verifyCode(entered); }}
                   data-testid="input-caller-code" />
               </>
             ) : emailField}

@@ -37,7 +37,6 @@
 .ap-me-side { display: grid; gap: 14px; min-width: 0; }
 .ap-card { min-width: 0; padding: 16px; border: 1px solid var(--theme-border); border-radius: 20px; }
 .ap-card h2 { margin: 0 0 8px; font: 700 17px/1.3 'Montserrat', sans-serif; }
-.ap-card--wide { grid-column: 1 / -1; }
 .ap-card .agent-form { margin-top: 0; }
 .ap-card .agent-actions .tr-button { min-width: 160px; }
 .ap-card .form-status { margin: 10px 0 0; }
@@ -46,7 +45,7 @@
 .ap-change-form.agent-form { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .ap-change-form .ap-note, .ap-change-form .form-status { margin: 0; }
 .ap-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-.ap-issues.aw-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+.ap-issues.aw-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(164px, calc(50% - 4px))), 1fr)); }
 .ap-issues .aw-choice input { flex: none; }
 .ap-issues .aw-choice span { min-width: 0; overflow-wrap: anywhere; }
 .ap-issues small { display: block; color: var(--theme-muted); font-weight: 400; }

@@ -219,7 +219,7 @@ function IssueChoices({ profile, onSaved, onSignedOut, reload }: Common & { relo
   }
 
   return (
-    <section className="ap-card ap-card--wide" aria-labelledby="profile-issues-heading" data-testid="section-profile-issues">
+    <section className="ap-card" aria-labelledby="profile-issues-heading" data-testid="section-profile-issues">
       <h2 id="profile-issues-heading"><Rainbow>Issues you want to take calls for</Rainbow></h2>
       {!profile.issues.length ? (
         <p className="ap-note" data-testid="text-profile-no-issues">There are no issues to choose from yet.</p>
@@ -308,8 +308,8 @@ export function AgentProfile({ onSignedOut, onRenamed }: { onSignedOut: () => vo
             <ContactChange kind="email" profile={profile} onSaved={setProfile} onSignedOut={onSignedOut} />
             {/* A code for the mobile number went to the old email, so a new email starts this again. */}
             <ContactChange key={profile.email} kind="mobile" profile={profile} onSaved={setProfile} onSignedOut={onSignedOut} />
+            <IssueChoices profile={profile} onSaved={setProfile} onSignedOut={onSignedOut} reload={load} />
           </div>
-          <IssueChoices profile={profile} onSaved={setProfile} onSignedOut={onSignedOut} reload={load} />
         </div>
       )}
     </div>

@@ -239,10 +239,10 @@ function IssueChoices({ profile, onSaved, onSignedOut, reload }: Common & { relo
           {saved && <p className="form-status form-status--success" role="status" data-testid="status-profile-issues">Your choices have been saved.</p>}
           <div className="ap-actions">
             <button type="submit" className="tr-button tr-button--primary" disabled={busy} data-testid="button-profile-issues-save">
-              {busy ? 'Saving…' : 'Save choices'}
+              {busy ? 'Saving…' : error ? 'Try saving again' : 'Save choices'}
             </button>
             <button type="button" className="tr-button" disabled={busy || !chosen.length} data-testid="button-profile-issues-clear"
-              onClick={() => { setChosen([]); setSaved(false); }}>
+              onClick={() => { setChosen([]); setError(null); setSaved(false); }}>
               Clear selection
             </button>
           </div>

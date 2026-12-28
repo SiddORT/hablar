@@ -269,9 +269,33 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
   await page.getByTestId('button-profile-save').click();
   await page.getByTestId('status-profile-saved').waitFor();
 
-  await page.getByRole('checkbox', { name: 'Feeling stuck' }).check();
+  const feelingStuck = page.getByRole('checkbox', { name: 'Feeling stuck' });
+  const feelingStuckId = (await feelingStuck.getAttribute('data-testid')).replace('checkbox-profile-issue-', '');
+  let issueSaveAttempts = 0;
+  let retriedIssueIds;
+  await page.route('**/api/agent/profile/issues', async (route) => {
+    if (route.request().method() !== 'PUT') return route.continue();
+    issueSaveAttempts += 1;
+    retriedIssueIds = route.request().postDataJSON().issueIds;
+    if (issueSaveAttempts === 1) {
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'Service temporarily unavailable.' }),
+      });
+    }
+    return route.continue();
+  });
+  await feelingStuck.check();
+  await page.getByTestId('button-profile-issues-save').click();
+  await page.getByRole('alert').getByText('Service temporarily unavailable.').waitFor();
+  assert.equal(await feelingStuck.isChecked(), true, 'a temporary save failure must preserve the selected issue');
+  assert.equal(await page.getByTestId('button-profile-issues-save').textContent(), 'Try saving again');
   await page.getByTestId('button-profile-issues-save').click();
   await page.getByTestId('status-profile-issues').waitFor();
+  assert.equal(issueSaveAttempts, 2, 'retry should send a second save request');
+  assert.deepEqual(retriedIssueIds, [feelingStuckId], 'retry should submit the same selected issue');
+  await page.unroute('**/api/agent/profile/issues');
   await page.reload();
   assert.equal(await page.getByRole('checkbox', { name: 'Feeling stuck' }).isChecked(), true);
   assert.equal(await page.getByTestId('input-agent-name').inputValue(), 'Asha Rao');

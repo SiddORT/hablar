@@ -171,7 +171,8 @@ function ContactChange({ kind, profile, onSaved, onSignedOut }: Common & { kind:
           <div className="ap-actions">
             <button type="submit" className="tr-button tr-button--primary" disabled={busy || (!sent && wait > 0)}
               data-testid={`button-profile-${kind}-submit`}>
-              {busy ? 'Please wait…' : sent ? 'Confirm' : wait > 0 ? `Send code in ${wait}s` : 'Send code'}
+              {busy ? 'Please wait…' : sent && error && code.length === 6 ? 'Try again'
+                : sent ? 'Confirm' : wait > 0 ? `Send code in ${wait}s` : 'Send code'}
             </button>
             {sent && (
               <button type="button" className="tr-button" disabled={busy || wait > 0} onClick={() => { void send(true); }}

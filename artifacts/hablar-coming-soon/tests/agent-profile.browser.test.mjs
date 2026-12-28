@@ -488,11 +488,55 @@ test('an agent edits their details, issues, mobile number and email', { timeout:
 
   await page.getByTestId('button-profile-email-change').click();
   await page.getByTestId('input-profile-email').fill('asha.rao@example.com');
+  let emailCodeRequests = 0;
+  let emailChangeRequests = 0;
+  let retriedEmailChange;
+  await page.route('**/api/agent/profile/email-code', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    emailCodeRequests += 1;
+    if (emailCodeRequests === 1) {
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'Email service temporarily unavailable.' }),
+      });
+    }
+    return route.continue();
+  });
+  await page.route('**/api/agent/profile/email', async (route) => {
+    if (route.request().method() !== 'PUT') return route.continue();
+    emailChangeRequests += 1;
+    retriedEmailChange = route.request().postDataJSON();
+    if (emailChangeRequests === 1) {
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: 'Email service temporarily unavailable.' }),
+      });
+    }
+    return route.continue();
+  });
+  await page.getByTestId('button-profile-email-submit').click();
+  await page.getByTestId('text-profile-email-error').getByText('Email service temporarily unavailable.').waitFor();
+  assert.equal(await page.getByTestId('input-profile-email').inputValue(), 'asha.rao@example.com',
+    'a temporary code-send failure must preserve the entered address');
   await page.getByTestId('button-profile-email-submit').click();
   await page.getByTestId('text-profile-email-sent').waitFor();
   assert.equal(await page.getByTestId('text-profile-email').textContent(), 'asha@example.com');
-  await page.getByTestId('input-profile-email-code').fill(await lastCode('asha.rao@example.com'));
+  const emailCode = await lastCode('asha.rao@example.com');
+  await page.getByTestId('input-profile-email-code').fill(emailCode);
+  await page.getByTestId('text-profile-email-error').getByText('Email service temporarily unavailable.').waitFor();
+  assert.equal(await page.getByTestId('input-profile-email-code').inputValue(), emailCode,
+    'a temporary confirmation failure must preserve the entered code');
+  assert.equal(await page.getByTestId('button-profile-email-submit').textContent(), 'Try again',
+    'the confirmation retry should be clearly labeled');
+  await page.getByTestId('button-profile-email-submit').click();
   await page.getByTestId('status-profile-email').waitFor();
+  assert.equal(emailCodeRequests, 2, 'retry should request a code for the same address');
+  assert.equal(emailChangeRequests, 2, 'retry should repeat the same contact change');
+  assert.deepEqual(retriedEmailChange, { email: 'asha.rao@example.com', code: emailCode });
+  await page.unroute('**/api/agent/profile/email-code');
+  await page.unroute('**/api/agent/profile/email');
   assert.equal(await page.getByTestId('text-profile-email').textContent(), 'asha.rao@example.com');
 
   const listed = await (await adminContext.request.get(`${appUrl}/api/auth/agents`)).json();

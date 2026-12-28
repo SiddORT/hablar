@@ -219,7 +219,6 @@ export function PlanMaster({ onAuthLost, when }: Props) {
     <section className="lm cp" aria-labelledby="cp-heading">
       <div className="aw-logs-head">
         <div>
-          <span className="section-kicker">Masters</span>
           <h1 id="cp-heading" ref={headingRef} tabIndex={-1}><Rainbow>Coin Plan Master</Rainbow></h1>
           <p className="aw-muted">Prepaid coin packs. Callers cannot buy them yet. Plans are deactivated, never deleted.</p>
         </div>

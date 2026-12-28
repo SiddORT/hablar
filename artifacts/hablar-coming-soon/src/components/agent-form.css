@@ -224,10 +224,9 @@ html .agent-auth-card .admin-form .contact-input:focus-visible { background: #ff
 .listener-card .agent-form--stepped > .agent-field--dob { grid-column: span 5; }
 .listener-card .agent-form--stepped > .agent-field--age { grid-column: span 2; }
 .listener-card .agent-form--stepped > .listener-age-rule { grid-column: span 5; align-self: end; margin: 0 0 6px; line-height: 1.35; }
-/* The two password fields share a row, and so do the generator and the rule. */
+/* The two password fields share a row. */
 .listener-card .agent-form--stepped > .agent-field:has(> .new-password) { grid-column: span 6; }
-.listener-card .agent-form--stepped > .new-password__tools { grid-column: span 8; gap: 6px; align-self: center; }
-.listener-card .agent-form--stepped > #listener-password-rule { grid-column: span 4; margin: 0; align-self: center; line-height: 1.35; }
+.listener-card .new-password__tools { gap: 6px; }
 .listener-card .new-password__tool { padding: 0 10px; gap: 4px; }
 /* An empty status line takes no room, but stays in place to be announced. */
 .listener-card .new-password__notice:empty, .listener-card [data-testid="text-listener-notice"]:empty { position: absolute; margin: 0; }
@@ -250,8 +249,6 @@ html .agent-auth-card .admin-form .contact-input:focus-visible { background: #ff
   .listener-card .agent-form--stepped > .agent-field--dob { grid-column: span 7; }
   .listener-card .agent-form--stepped > .agent-field--age { grid-column: span 4; }
   .listener-card .agent-form--stepped > .listener-age-rule { grid-column: span 8; }
-  .listener-card .agent-form--stepped > .new-password__tools { grid-column: 1 / -1; }
-  .listener-card .agent-form--stepped > #listener-password-rule { grid-column: 1 / -1; }
   .listener-card .new-password__tool { min-height: 34px; font-size: 12px; }
   html .listener-card .agent-form.agent-form--stepped .themed-select { height: 42px; }
 }
@@ -280,6 +277,33 @@ html .agent-auth-card .admin-form .contact-input:focus-visible { background: #ff
   .listener-card .new-password__tool { padding: 0 7px; font-size: 11px; }
   .listener-card .agent-form--stepped .agent-actions .button-primary { font-size: 12px; padding-inline: 6px; }
   .listener-card .agent-back { padding: 0 8px; font-size: 13px; }
+}
+/* Caller step 2: close spacing inside a group, and one even gap between groups
+   (language, passwords with their rule and tools, consent, actions). */
+.listener-card .agent-form.agent-form--stepped:has(> .new-password__tools) { --caller-group: 10px; row-gap: 4px; }
+.listener-card .agent-form--stepped:has(> .new-password__tools) > :is(.agent-field:has(#listener-languageId), .agent-field:has(> .new-password), .consent, .form-status) { margin: var(--caller-group) 0 0; }
+.listener-card .agent-form--stepped:has(> .new-password__tools) > .agent-actions { margin-top: var(--caller-group); }
+.listener-card .agent-form--stepped:has(> .new-password__tools) > .form-status + .agent-actions { margin-top: 4px; }
+.listener-card .agent-form--stepped > #listener-password-rule { margin: 0; line-height: 1.35; }
+.listener-card .agent-form--stepped > .new-password__tools { margin-top: 2px; }
+.listener-card .new-password__notice:not(:empty) { margin: 0; }
+/* The box sits on the form's left edge, level with the first line of its text. */
+.listener-card .consent input { flex: none; width: 13px; height: 13px; margin: 1.5px 0 0; }
+@media (min-width: 901px) and (max-height: 800px) {
+  .listener-card .agent-form.agent-form--stepped:has(> .new-password__tools) { --caller-group: 6px; }
+}
+@media (max-width: 560px) {
+  .listener-card .agent-form.agent-form--stepped:has(> .new-password__tools) { --caller-group: 8px; }
+}
+@media (max-width: 560px) and (max-height: 760px) {
+  .listener-card .agent-form.agent-form--stepped:has(> .new-password__tools) { --caller-group: 4px; row-gap: 3px; }
+  .listener-card .agent-form--stepped > .new-password__tools { margin-top: 0; }
+  .listener-card .consent input { margin-top: .5px; }
+}
+/* The narrowest phones: Generate and Copy still share a row. */
+@media (max-width: 340px) {
+  .listener-card .new-password__tools { gap: 4px; }
+  .listener-card .new-password__tool { padding: 0 4px; gap: 3px; }
 }
 
 /* Agent registration: the two password fields share a row, and so do the generator and the rule.

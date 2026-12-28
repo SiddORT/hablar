@@ -389,7 +389,7 @@ export default function ListenerRegisterPage() {
                     <ThemedSelect {...attributes('languageId')} value={values.languageId} placeholder="Choose a language"
                       options={languages.map((item) => ({ value: item.id, label: item.name }))} onChange={(value) => set('languageId', value)} />
                   </div>
-                  <NewPasswordFields prefix="listener" values={passwords} invalid={problem?.field} errorId="listener-form-error"
+                  <NewPasswordFields prefix="listener" ruleFirst values={passwords} invalid={problem?.field} errorId="listener-form-error"
                     onChange={(next) => { setPasswords(next); setProblem(null); }} />
                   <label className="consent agent-consent agent-field--wide">
                     <input type="checkbox" name="consent" id="listener-consent" checked={consent} required data-testid="input-listener-consent"

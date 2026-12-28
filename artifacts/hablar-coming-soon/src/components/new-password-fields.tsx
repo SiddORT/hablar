@@ -9,13 +9,15 @@ type Name = keyof PasswordValues;
 const LABELS: Record<Name, string> = { password: 'Password', confirmPassword: 'Confirm password' };
 
 /** Password, confirmation and generator for a registration form. */
-export function NewPasswordFields({ prefix, values, onChange, invalid, errorId }: {
+export function NewPasswordFields({ prefix, values, onChange, invalid, errorId, ruleFirst = false }: {
   /** Start of the ids and test ids: "agent" or "listener". */
   prefix: string;
   values: PasswordValues;
   onChange: (values: PasswordValues) => void;
   invalid: string | undefined;
   errorId: string;
+  /** Puts the password rule straight under the fields, above the generator. */
+  ruleFirst?: boolean;
 }) {
   const [shown, setShown] = useState<Record<Name, boolean>>({ password: false, confirmPassword: false });
   const [notice, setNotice] = useState('');
@@ -36,6 +38,8 @@ export function NewPasswordFields({ prefix, values, onChange, invalid, errorId }
       setNotice('It could not be copied. Select the password and copy it yourself.');
     }
   }
+
+  const rule = <p className="agent-hint agent-field--wide" id={`${prefix}-password-rule`}>At least 8 characters. Avoid common passwords such as “password”.</p>;
 
   return (
     <>
@@ -59,6 +63,7 @@ export function NewPasswordFields({ prefix, values, onChange, invalid, errorId }
           </div>
         );
       })}
+      {ruleFirst && rule}
       <div className="new-password__tools agent-field--wide">
         <button type="button" className="new-password__tool" onClick={generate} data-testid={`button-${prefix}-generate-password`}>
           <KeyRound size={16} aria-hidden="true" /> Generate password
@@ -69,7 +74,7 @@ export function NewPasswordFields({ prefix, values, onChange, invalid, errorId }
           </button>
         )}
       </div>
-      <p className="agent-hint agent-field--wide" id={`${prefix}-password-rule`}>At least 8 characters. Avoid common passwords such as “password”.</p>
+      {!ruleFirst && rule}
       <p className="new-password__notice agent-field--wide" role="status" data-testid={`text-${prefix}-password-notice`}>{notice}</p>
     </>
   );

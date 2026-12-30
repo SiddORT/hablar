@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 runtime_env="$(mktemp)"
 export SMOKE_IMAGE_PREFIX="hablar-smoke-$(date +%s)-$$"
-export HTTP_PORT="${HTTP_PORT:-18080}"
+export HTTP_PORT="${HTTP_PORT:-18081}"
 export BIND_ADDRESS=127.0.0.1
 export POSTGRES_DB=hablar_smoke
 export POSTGRES_USER=hablar_smoke

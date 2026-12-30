@@ -187,8 +187,13 @@ async def login(request: Request, payload: LoginInput):
         raise HTTPException(401, "Email or password is incorrect.")
     token, sid, event_id = secrets.token_urlsafe(32), uuid.uuid4(), uuid.uuid4()
     async with pool.acquire() as conn, conn.transaction():
-        # Serialize against account changes and re-check server-owned authorization.
-        await conn.fetchrow("SELECT id FROM users WHERE id=$1 FOR UPDATE", user["id"])
+        # Serialize against account changes. A reset may have happened while the
+        # password KDF ran; reject that stale verification before creating a session.
+        locked_user = await conn.fetchrow("SELECT * FROM users WHERE id=$1 FOR UPDATE", user["id"])
+        verifier_columns = ("password_algorithm", "password_salt", "password_digest", "key_version")
+        if (not locked_user
+                or any(locked_user[column] != user[column] for column in verifier_columns)):
+            raise HTTPException(401, "Email or password is incorrect.")
         if not await authorized(conn, {"user_id": user["id"]}):
             raise HTTPException(401, "Email or password is incorrect.")
         previous, old_data = await locked_session(conn, request)

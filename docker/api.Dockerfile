@@ -24,7 +24,7 @@ COPY artifacts/api-server/waitlist_export.py artifacts/api-server/download_log.p
 COPY artifacts/api-server/training.py artifacts/api-server/agent_tests.py artifacts/api-server/qualification.py ./
 COPY --chmod=0755 artifacts/api-server/assets/ ./assets/
 RUN chmod 0644 /app/assets/hablar-email-logo.png
-COPY artifacts/api-server/migrate.py artifacts/api-server/encrypted_columns.py ./
+COPY artifacts/api-server/migrate.py artifacts/api-server/encrypted_columns.py artifacts/api-server/reset_admin_password.py ./
 COPY lib/db/drizzle/ /app/migrations/
 USER 10001:10001
 EXPOSE 8080

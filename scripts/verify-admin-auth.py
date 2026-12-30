@@ -11,13 +11,16 @@ import secrets
 import sys
 import uuid
 from datetime import timedelta
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "artifacts/api-server"))
 import asyncpg
 from fastapi_app import app, _database_connection_args
 from auth_crypto import decrypt, lookup
-from auth_store import provision, reconcile, revoke_session, now, stamp, update_record
+import admin_auth
+from auth_store import (provision, reconcile, reset_admin_password, revoke_session,
+                        now, stamp, update_record)
 from migrate import CONVERSIONS
 from admin_auth import COOKIE
 
@@ -129,6 +132,30 @@ async def run():
         assert decrypt("auth_sessions", await pool.fetchrow("SELECT * FROM auth_sessions WHERE id=$1", row["id"]))["stop_reason"] == "revocation"
         token = rotated
         print("PASS: same-origin/CSRF, bounded input, login, refresh, deliberate activity and rotation")
+
+        old_password = creds["password"]
+        reset_password = secrets.token_urlsafe(24)
+        original_check = admin_auth.check_password
+        revoked_counts = []
+
+        async def verified_before_reset(attempted, verifier):
+            valid = await original_check(attempted, verifier)
+            revoked_counts.append(await reset_admin_password(pool, reset_password))
+            return valid
+
+        # Simulate an old password verification finishing just as the operator
+        # resets credentials. The login transaction must reject the stale verifier.
+        with patch.object(admin_auth, "check_password", side_effect=verified_before_reset):
+            stale_status, _, _ = await request("POST", "/api/auth/login", creds)
+        assert stale_status == 401 and revoked_counts[0] >= 1
+        assert (await request("GET", "/api/auth/session", token=token))[0] == 401
+        assert (await request("POST", "/api/auth/login",
+                              {"email": creds["email"], "password": old_password}))[0] == 401
+        await provision(pool)
+        creds["password"] = reset_password
+        token = await sign_in()
+        assert (await request("GET", "/api/auth/session", token=token))[0] == 200
+        print("PASS: operator reset, session revocation, stale-login rejection and bootstrap idempotence")
 
         for reason in ["idle_timeout", "absolute_expiry"]:
             row = await session_row(token)

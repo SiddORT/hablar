@@ -13,6 +13,7 @@
 !artifacts/api-server/fastapi_app.py
 !artifacts/api-server/email_delivery.py
 !artifacts/api-server/agent_auth.py
+!artifacts/api-server/agent_profile.py
 !artifacts/api-server/admin_auth.py
 !artifacts/api-server/auth_crypto.py
 !artifacts/api-server/auth_store.py
@@ -34,6 +35,7 @@
 !artifacts/api-server/qualification.py
 !artifacts/api-server/migrate.py
 !artifacts/api-server/encrypted_columns.py
+!artifacts/api-server/reset_admin_password.py
 !artifacts/api-server/caller_auth.py
 !artifacts/api-server/email_codes.py
 !artifacts/api-server/coin_plans.py

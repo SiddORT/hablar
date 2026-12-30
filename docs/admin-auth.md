@@ -117,6 +117,30 @@ never resets an existing user's password. Missing configuration creates no
 default account/password. Remove the bootstrap secret after provisioning if
 desired; keep it available securely for a new, empty environment.
 
+### One-time operator password reset
+
+The API deliberately has no public admin-password reset route. For an existing
+UAT superadmin, deploy the matching API image first, then run the interactive
+operator command from the directory containing the UAT Compose configuration:
+
+```sh
+docker compose run --rm --no-deps api python reset_admin_password.py
+```
+
+Run it from a terminal without `-T`. It requires confirmation of the fixed
+superadmin email, prompts for the new password twice without echoing either
+entry, and refuses non-interactive input. It connects only to the `DATABASE_URL`
+and `SESSION_SECRET` already supplied to the API service. The transaction updates
+the encrypted password verifier and revokes every session token for that account
+together; a database failure rolls back both. It does not create a missing admin,
+enable a disabled account, or change any other account. For a missing admin, use
+the bootstrap procedure above instead.
+
+The reset command writes no password to arguments or logs and exposes no HTTP
+endpoint. Record the operator and reset time in the VPS change log. Afterward,
+verify signed-out `GET /api/auth/session` returns 401 rather than 404, then sign
+in at `/admin` using the new password. Do not change `SESSION_SECRET`.
+
 Keep the **existing** `SESSION_SECRET` unchanged. Auth uses new HKDF domain
 separation, independent of contact protection, and AES-256-GCM with fresh 96-bit
 nonces and table/record/column/version binding. Email, role label, scrypt

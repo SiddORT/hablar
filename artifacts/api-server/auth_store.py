@@ -5,9 +5,10 @@ import os
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from auth_crypto import VERSION, decrypt, lookup, password_hash, seal
+from auth_crypto import VERSION, decrypt, encrypt_value, lookup, password_hash, seal
 
 logger = logging.getLogger("hablar.auth")
+ADMIN_EMAIL = "admin@hablar.co.in"
 
 
 def now():
@@ -58,7 +59,7 @@ async def provision(pool):
         else:
             rid = role["id"]
         existing = await conn.fetchval("SELECT id FROM users WHERE email_lookup_hash=$1",
-                                       lookup("email", "admin@hablar.co.in"))
+                                       lookup("email", ADMIN_EMAIL))
         if existing:
             return
         password = os.environ.get("ADMIN_BOOTSTRAP_PASSWORD", "")
@@ -71,10 +72,68 @@ async def provision(pool):
         verifier = await asyncio.to_thread(password_hash, password)
         uid = uuid.uuid4()
         await insert_record(conn, "users", uid,
-                            {"email": "admin@hablar.co.in", "verifier": verifier,
+                            {"email": ADMIN_EMAIL, "verifier": verifier,
                              "enabled": True, "created_at": stamp(now())},
                             id=uid, role_id=rid,
-                            email_lookup_hash=lookup("email", "admin@hablar.co.in"))
+                            email_lookup_hash=lookup("email", ADMIN_EMAIL))
+
+
+async def reset_admin_password(pool, password):
+    """Replace the fixed superadmin verifier and revoke its sessions atomically."""
+    if not isinstance(password, str) or not 8 <= len(password) <= 1024:
+        raise ValueError("The new password must contain 8–1024 characters.")
+    verifier = await asyncio.to_thread(password_hash, password)
+    async with pool.acquire() as conn, conn.transaction():
+        # Serialize reset with startup provisioning and other operator resets.
+        await conn.execute("SELECT pg_advisory_xact_lock(726184204)")
+        user = await conn.fetchrow(
+            "SELECT * FROM users WHERE email_lookup_hash=$1 FOR UPDATE",
+            lookup("email", ADMIN_EMAIL),
+        )
+        if not user:
+            raise LookupError("The superadmin account does not exist; bootstrap it first.")
+        data = decrypt("users", user)
+        role = await conn.fetchrow("SELECT * FROM roles WHERE id=$1", user["role_id"])
+        role_data = decrypt("roles", role) if role else {}
+        if (data.get("email") != ADMIN_EMAIL or data.get("enabled") is not True
+                or role_data.get("label") != "superadmin"):
+            raise RuntimeError("The configured superadmin account is not active; no changes were made.")
+
+        user_id = user["id"]
+        password_columns = {
+            "password_algorithm": encrypt_value(
+                "users", user_id, "password_algorithm", verifier["algorithm"]),
+            "password_salt": encrypt_value(
+                "users", user_id, "password_salt", verifier["salt"]),
+            "password_digest": encrypt_value(
+                "users", user_id, "password_digest", verifier["digest"]),
+        }
+        updated_id = await conn.fetchval(
+            "UPDATE users SET password_algorithm=$1, password_salt=$2, password_digest=$3, "
+            "key_version=$4 WHERE id=$5 RETURNING id",
+            password_columns["password_algorithm"],
+            password_columns["password_salt"],
+            password_columns["password_digest"],
+            VERSION,
+            user_id,
+        )
+        if updated_id != user_id:
+            raise RuntimeError("The superadmin account could not be updated.")
+
+        sessions = await conn.fetch(
+            "SELECT * FROM auth_sessions WHERE user_id=$1 AND token_hash IS NOT NULL FOR UPDATE",
+            user_id,
+        )
+        at = now()
+        for row in sessions:
+            session = decrypt("auth_sessions", row)
+            end = expired(session, at)
+            if end:
+                stop(session, *end, at)
+            elif session["stop_time"] is None:
+                stop(session, at, "revocation", at)
+            await save_session(conn, row, session, None)
+    return len(sessions)
 
 
 async def save_session(conn, row, data, token_hash):

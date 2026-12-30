@@ -11,6 +11,7 @@ export POSTGRES_USER=hablar_smoke
 export POSTGRES_PASSWORD=smoke_test_password
 export DATABASE_URL='postgresql://smoke:smoke-only-not-production@smoke-db:5432/smoke?sslmode=disable'
 export SESSION_SECRET="smoke_test_session_secret_only_for_CI_0123456789"
+export ADMIN_BOOTSTRAP_PASSWORD="smoke_test_admin_password_only_for_CI_0123456789"
 compose=(docker compose --env-file "$runtime_env" --project-name "$SMOKE_IMAGE_PREFIX" -f compose.yaml -f docker/compose.smoke.yaml)
 cleanup() {
   status=$?
